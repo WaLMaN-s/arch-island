@@ -9,53 +9,67 @@ pub struct MediaState {
     pub artist: String,
     pub album: String,
     pub art_url: String,
+    pub url: String,
     pub position_sec: f64,
     pub duration_sec: f64,
 }
 
 pub fn get_media_state() -> Option<MediaState> {
-    // Check if playerctl exists and any player is running
-    let status_output = Command::new("playerctl")
-        .arg("status")
+    // Query all MPRIS metadata in a single playerctl invocation to avoid spawning 8 processes
+    let output = Command::new("playerctl")
+        .args([
+            "metadata",
+            "--format",
+            "{{status}}|||{{playerName}}|||{{title}}|||{{artist}}|||{{album}}|||{{mpris:artUrl}}|||{{position}}|||{{mpris:length}}|||{{xesam:url}}",
+        ])
         .output()
         .ok()?;
 
-    if !status_output.status.success() {
+    if !output.status.success() {
         return None;
     }
 
-    let status_str = String::from_utf8_lossy(&status_output.stdout).trim().to_string();
+    let raw = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if raw.is_empty() {
+        return None;
+    }
+
+    let parts: Vec<&str> = raw.splitn(9, "|||").collect();
+    if parts.len() < 9 {
+        return None;
+    }
+
+    let status_str = parts[0].trim().to_string();
     if status_str.is_empty() {
         return None;
     }
 
-    // Query player name
-    let player = Command::new("playerctl")
-        .args(["metadata", "--format", "{{playerName}}"])
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .unwrap_or_else(|_| "Unknown".to_string());
+    let player = if parts[1].trim().is_empty() {
+        "Unknown".to_string()
+    } else {
+        parts[1].trim().to_string()
+    };
 
-    // Query title
-    let mut title = Command::new("playerctl")
-        .args(["metadata", "--format", "{{title}}"])
-        .output()
-        .map(|o| clean_meta(&String::from_utf8_lossy(&o.stdout)))
-        .unwrap_or_default();
+    let mut title = clean_meta(parts[2]);
+    let mut artist = clean_meta(parts[3]);
+    let album = clean_meta(parts[4]);
+    let raw_art_url = parts[5].trim().to_string();
+    let position_sec: f64 = parts[6]
+        .trim()
+        .parse::<f64>()
+        .map(|micro| micro / 1_000_000.0)
+        .unwrap_or(0.0);
+    let duration_sec: f64 = parts[7]
+        .trim()
+        .parse::<f64>()
+        .map(|micro| micro / 1_000_000.0)
+        .unwrap_or(0.0);
+    let url = parts[8].trim().to_string();
 
-    if title.is_empty() {
-        // Fallback: extract filename from xesam:url
-        let url = Command::new("playerctl")
-            .args(["metadata", "--format", "{{xesam:url}}"])
-            .output()
-            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-            .unwrap_or_default();
-
-        if !url.is_empty() {
-            if let Some(filename) = url.split('/').last() {
-                let decoded = percent_decode(filename);
-                title = clean_meta(&decoded);
-            }
+    if title.is_empty() && !url.is_empty() {
+        if let Some(filename) = url.split('/').last() {
+            let decoded = percent_decode(filename);
+            title = clean_meta(&decoded);
         }
     }
 
@@ -70,19 +84,27 @@ pub fn get_media_state() -> Option<MediaState> {
         return None;
     }
 
-    // Query artist
-    let mut artist = Command::new("playerctl")
-        .args(["metadata", "--format", "{{artist}}"])
-        .output()
-        .map(|o| clean_meta(&String::from_utf8_lossy(&o.stdout)))
-        .unwrap_or_default();
+    // Clean YouTube channel suffixes like " - Topic"
+    if artist.ends_with(" - Topic") {
+        artist = artist.trim_end_matches(" - Topic").trim().to_string();
+    }
 
-    // If artist is empty but title has "Artist - Song", split them
-    if artist.is_empty() && title.contains(" - ") {
-        let parts: Vec<&str> = title.splitn(2, " - ").collect();
-        if parts.len() == 2 && !parts[0].trim().is_empty() {
-            artist = parts[0].trim().to_string();
-            title = parts[1].trim().to_string();
+    // If title has "Artist - Song", split them when artist is empty or from YouTube/browser
+    if title.contains(" - ") {
+        let split_parts: Vec<&str> = title.splitn(2, " - ").collect();
+        if split_parts.len() == 2 && !split_parts[0].trim().is_empty() && !split_parts[1].trim().is_empty() {
+            let left = split_parts[0].trim();
+            let right = split_parts[1].trim();
+            let is_youtube = url.contains("youtube.com") || url.contains("youtu.be");
+            let artist_matches_left = !artist.is_empty()
+                && (left.eq_ignore_ascii_case(&artist)
+                    || left.to_lowercase().contains(&artist.to_lowercase())
+                    || artist.to_lowercase().contains(&left.to_lowercase()));
+
+            if artist.is_empty() || is_youtube || artist_matches_left {
+                artist = left.to_string();
+                title = right.to_string();
+            }
         }
     }
 
@@ -90,39 +112,7 @@ pub fn get_media_state() -> Option<MediaState> {
         artist = "USB / Local Audio".to_string();
     }
 
-    // Query album
-    let album = Command::new("playerctl")
-        .args(["metadata", "--format", "{{album}}"])
-        .output()
-        .map(|o| clean_meta(&String::from_utf8_lossy(&o.stdout)))
-        .unwrap_or_default();
-
-    // Query art url
-    let art_url = Command::new("playerctl")
-        .args(["metadata", "--format", "{{mpris:artUrl}}"])
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .unwrap_or_default();
-
-    // Query position (seconds)
-    let position_sec: f64 = Command::new("playerctl")
-        .arg("position")
-        .output()
-        .ok()
-        .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse().ok())
-        .unwrap_or(0.0);
-
-    // Query length (microseconds in mpris:length)
-    let duration_sec: f64 = Command::new("playerctl")
-        .args(["metadata", "--format", "{{mpris:length}}"])
-        .output()
-        .ok()
-        .and_then(|o| {
-            let str_val = String::from_utf8_lossy(&o.stdout).trim().to_string();
-            let micro: f64 = str_val.parse().ok()?;
-            Some(micro / 1_000_000.0)
-        })
-        .unwrap_or(0.0);
+    let art_url = resolve_art_url(&raw_art_url);
 
     Some(MediaState {
         player,
@@ -131,9 +121,52 @@ pub fn get_media_state() -> Option<MediaState> {
         artist,
         album,
         art_url,
+        url,
         position_sec,
         duration_sec,
     })
+}
+
+fn resolve_art_url(raw_url: &str) -> String {
+    if let Some(file_path) = raw_url.strip_prefix("file://") {
+        let decoded_path = percent_decode(file_path);
+        if let Ok(bytes) = std::fs::read(&decoded_path) {
+            let mime = if decoded_path.ends_with(".png") {
+                "image/png"
+            } else if decoded_path.ends_with(".webp") {
+                "image/webp"
+            } else {
+                "image/jpeg"
+            };
+            return format!("data:{};base64,{}", mime, base64_encode(&bytes));
+        }
+    }
+    raw_url.to_string()
+}
+
+fn base64_encode(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity((input.len() + 2) / 3 * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+
+        out.push(TABLE[((triple >> 18) & 0x3F) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3F) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[((triple >> 6) & 0x3F) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(triple & 0x3F) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
 }
 
 pub fn play_pause() -> Result<(), String> {

@@ -5,6 +5,7 @@ export interface MediaState {
   artist: string;
   album: string;
   art_url: string;
+  url?: string;
   position_sec: number;
   duration_sec: number;
 }

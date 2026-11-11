@@ -82,6 +82,19 @@ class SystemStore {
   }
 
   async refreshAll() {
+    // When tucked (hidden), only do a lightweight check unless expanded/compact
+    if (islandState.mode === 'tucked') {
+      const [media, battery, network] = await Promise.all([
+        tauriBridge.fetchMediaState(),
+        tauriBridge.fetchBatteryState(),
+        tauriBridge.fetchNetworkState(),
+      ]);
+      this.media = media;
+      this.battery = battery;
+      this.network = network;
+      return;
+    }
+
     const [media, battery, network, volume, mic, brightness, system, bluetooth, airplaneMode, usbDrives] = await Promise.all([
       tauriBridge.fetchMediaState(),
       tauriBridge.fetchBatteryState(),

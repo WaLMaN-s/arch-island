@@ -63,9 +63,9 @@ export const tauriBridge = {
     await invoke('media_seek', { offsetSec });
   },
 
-  async openSpotifyLyrics(): Promise<void> {
+  async openSpotifyLyrics(player?: string): Promise<void> {
     if (!isTauri()) return;
-    await invoke('open_spotify_lyrics');
+    await invoke('open_spotify_lyrics', { player: player || null });
   },
 
   async fetchBatteryState(): Promise<BatteryState | null> {
@@ -276,18 +276,75 @@ export const tauriBridge = {
 
   async fetchLyrics(title: string, artist: string): Promise<{ syncedLyrics?: string; plainLyrics?: string } | null> {
     try {
-      // Clean title and artist of extra tags like (Remastered), - Single, etc.
-      const cleanTitle = title.replace(/\([^)]*\)/g, '').replace(/\[[^\]]*\]/g, '').trim();
-      const cleanArtist = artist.split(',')[0].trim();
-      const url = `https://lrclib.net/api/get?track_name=${encodeURIComponent(cleanTitle)}&artist_name=${encodeURIComponent(cleanArtist)}`;
-      
-      const res = await fetch(url);
-      if (!res.ok) return null;
-      const data = await res.json();
-      return {
-        syncedLyrics: data.syncedLyrics || undefined,
-        plainLyrics: data.plainLyrics || undefined,
-      };
+      // Clean title and artist of extra YouTube/streaming tags like (Official Music Video), [Lyrics], - Topic, etc.
+      let cleanTitle = title
+        .replace(/^\(\d+\)\s*/, '')
+        .replace(/\([^)]*\)/g, '')
+        .replace(/\[[^\]]*\]/g, '')
+        .replace(/\b(official\s+(music\s+)?video|official\s+audio|lyric\s+video|lyrics|visualizer|hd|4k|remastered)\b/gi, '')
+        .replace(/\s*\|\s*.*$/, '')
+        .trim();
+
+      let cleanArtist = artist
+        .replace(/\s*-\s*Topic$/i, '')
+        .replace(/VEVO$/i, '')
+        .split(',')[0]
+        .split(/\s+(?:feat\.?|ft\.?|&|x)\s+/i)[0]
+        .trim();
+
+      if (cleanTitle.includes(' - ')) {
+        const [left, right] = cleanTitle.split(' - ', 2).map((s) => s.trim());
+        if (left && right) {
+          if (!cleanArtist || cleanArtist === 'USB / Local Audio' || left.toLowerCase().includes(cleanArtist.toLowerCase()) || cleanArtist.toLowerCase().includes(left.toLowerCase())) {
+            cleanArtist = left;
+            cleanTitle = right;
+          } else {
+            cleanTitle = right;
+          }
+        }
+      }
+
+      cleanTitle = cleanTitle.replace(/^[-–—:\s]+|[-–—:\s]+$/g, '').trim();
+
+      // 1. Try exact match via /api/get
+      if (cleanTitle && cleanArtist && cleanArtist !== 'USB / Local Audio') {
+        const getUrl = `https://lrclib.net/api/get?track_name=${encodeURIComponent(cleanTitle)}&artist_name=${encodeURIComponent(cleanArtist)}`;
+        const res = await fetch(getUrl);
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.syncedLyrics || data?.plainLyrics) {
+            return {
+              syncedLyrics: data.syncedLyrics || undefined,
+              plainLyrics: data.plainLyrics || undefined,
+            };
+          }
+        }
+      }
+
+      // 2. Fallback to /api/search (works great for YouTube videos with slightly different titles/channel names)
+      const queries = [
+        cleanArtist && cleanArtist !== 'USB / Local Audio' ? `${cleanTitle} ${cleanArtist}` : cleanTitle,
+        cleanTitle,
+      ].filter(Boolean);
+
+      for (const q of queries) {
+        const searchUrl = `https://lrclib.net/api/search?q=${encodeURIComponent(q)}`;
+        const sRes = await fetch(searchUrl);
+        if (!sRes.ok) continue;
+        const list = await sRes.json();
+        if (Array.isArray(list) && list.length > 0) {
+          const syncedMatch = list.find((item) => item?.syncedLyrics);
+          const best = syncedMatch || list.find((item) => item?.plainLyrics);
+          if (best) {
+            return {
+              syncedLyrics: best.syncedLyrics || undefined,
+              plainLyrics: best.plainLyrics || undefined,
+            };
+          }
+        }
+      }
+
+      return null;
     } catch {
       return null;
     }

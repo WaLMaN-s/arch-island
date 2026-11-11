@@ -1,7 +1,7 @@
 use crate::services::brightness::{self, BrightnessState};
 
 #[tauri::command]
-pub fn get_brightness_state() -> BrightnessState {
+pub async fn get_brightness_state() -> BrightnessState {
     brightness::get_brightness_state()
 }
 

@@ -19,7 +19,7 @@ pub fn run() {
             // Configure window position initially - starts tucked at y=0, height=2
             if let Some(window) = app.get_webview_window("main") {
                 let width = 180.0;
-                let height = 4.0;
+                let height = 2.0;
                 let x = (1920.0 - width) / 2.0;
                 let y = 0.0;
 

@@ -1,7 +1,7 @@
 use crate::services::audio::{self, VolumeState};
 
 #[tauri::command]
-pub fn get_volume_state() -> VolumeState {
+pub async fn get_volume_state() -> VolumeState {
     audio::get_volume_state()
 }
 
@@ -21,7 +21,7 @@ pub fn toggle_mute() -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn get_mic_state() -> VolumeState {
+pub async fn get_mic_state() -> VolumeState {
     audio::get_mic_state()
 }
 

@@ -35,9 +35,30 @@
   }
 
   async function handleOpenSpotifyLyrics() {
+    const targetPlayer = media?.player;
     islandState.collapse();
-    await tauriBridge.openSpotifyLyrics();
+    await tauriBridge.openSpotifyLyrics(targetPlayer);
   }
+
+  let isYoutube = $derived(
+    Boolean(media?.url && (media.url.includes('youtube.com') || media.url.includes('youtu.be')))
+  );
+
+  let isSpotify = $derived(Boolean(media?.player && media.player.toLowerCase().includes('spotify')));
+
+  let playerButtonLabel = $derived(() => {
+    if (!media?.player) return 'Buka Player';
+    const p = media.player.toLowerCase();
+    if (media.url?.includes('music.youtube.com')) return 'YouTube Music';
+    if (isYoutube) return `YouTube (${media.player})`;
+    if (p.includes('spotify')) return 'Spotify Lirik';
+    if (p.includes('firefox')) return 'Buka Firefox';
+    if (p.includes('chrom')) return 'Buka Chrome';
+    if (p.includes('brave')) return 'Buka Brave';
+    if (p.includes('vlc')) return 'Buka VLC';
+    if (p.includes('mpv')) return 'Buka MPV';
+    return `Buka ${media.player}`;
+  });
 
   // Lyrics state
   interface LyricLine {
@@ -174,7 +195,7 @@
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="artwork-container" onclick={openLyrics} title="Klik untuk lihat Lirik">
-          {#if media.art_url && media.art_url.startsWith('http')}
+          {#if media.art_url && (media.art_url.startsWith('http') || media.art_url.startsWith('data:'))}
             <img src={media.art_url} alt="Album Art" class="album-art" />
           {:else}
             <div class="art-placeholder" class:playing={isPlaying}>
@@ -193,7 +214,7 @@
         <!-- Right: Track Info & Controls -->
         <div class="track-details">
           <div class="meta-row">
-            <span class="player-pill">{media.player}</span>
+            <span class="player-pill">{isYoutube ? `YOUTUBE • ${media.player}` : media.player}</span>
             <div class="meta-actions">
               <button
                 class="lyrics-badge-btn"
@@ -272,11 +293,13 @@
 
             <button
               class="expand-spotify-btn"
+              class:youtube={isYoutube}
+              class:generic={!isSpotify && !isYoutube}
               onclick={handleOpenSpotifyLyrics}
-              title="Lebarkan ke Layar Penuh Spotify Lirik"
+              title="Buka / Fokus ke {playerButtonLabel()}"
             >
               <Maximize2 size={11} />
-              <span>Spotify Lirik</span>
+              <span>{playerButtonLabel()}</span>
             </button>
           </div>
         </div>
@@ -710,6 +733,26 @@
   .expand-spotify-btn:hover {
     background: rgba(30, 215, 96, 0.25);
     transform: scale(1.04);
+  }
+
+  .expand-spotify-btn.youtube {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(239, 68, 68, 0.35);
+    color: #f87171;
+  }
+
+  .expand-spotify-btn.youtube:hover {
+    background: rgba(239, 68, 68, 0.25);
+  }
+
+  .expand-spotify-btn.generic {
+    background: rgba(122, 162, 247, 0.14);
+    border-color: rgba(122, 162, 247, 0.35);
+    color: #7aa2f7;
+  }
+
+  .expand-spotify-btn.generic:hover {
+    background: rgba(122, 162, 247, 0.25);
   }
 
   .lyrics-scroll-box {

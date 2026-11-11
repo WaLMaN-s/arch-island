@@ -58,11 +58,11 @@
   class:mode-tucked={islandState.mode === 'tucked'}
   class:mode-compact={islandState.mode === 'compact'}
   onmouseenter={() => {
-    systemStore.setPollingRate(1500);
+    systemStore.setPollingRate(2000);
     islandState.onMouseEnter();
   }}
   onmouseleave={() => {
-    systemStore.setPollingRate(5000);
+    systemStore.setPollingRate(6000);
     islandState.onMouseLeave();
   }}
   onclick={(e) => {
@@ -75,7 +75,11 @@
     <!-- Ultra-slim notch lip at screen top edge (doesn't obstruct screen clicks) -->
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="tuck-indicator" onclick={() => islandState.onMouseEnter()}></div>
+    <div
+      class="tuck-indicator"
+      onmouseenter={() => islandState.onMouseEnter()}
+      onclick={() => islandState.onMouseEnter()}
+    ></div>
   {:else if islandState.mode === 'compact'}
     <div class="notch-spring-wrapper" class:retracting={islandState.isRetracting}>
       <CompactIsland />
@@ -121,19 +125,19 @@
   /* Tucked: completely clear trigger zone at top edge, no blur, no obstruction */
   .tuck-indicator {
     width: 100%;
-    height: 100%;
+    height: 2px;
     background: transparent;
     cursor: pointer;
   }
 
   /* Smooth gentle drop-down and retraction like Nusa (slow & nyaman, tidak kaget tiba-tiba) */
   .notch-spring-wrapper {
-    animation: dropDownSmooth 0.5s cubic-bezier(0.34, 1.32, 0.5, 1) forwards;
+    animation: dropDownSmooth 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     transform-origin: top center;
   }
 
   .notch-spring-wrapper.retracting {
-    animation: slideUpSmooth 0.44s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    animation: slideUpSmooth 0.22s cubic-bezier(0.4, 0, 0.2, 1) forwards;
   }
 
   @keyframes dropDownSmooth {

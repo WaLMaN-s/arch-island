@@ -8,8 +8,8 @@ pub fn resize_island(window: Window, mode: String, custom_width: Option<f64>, cu
         match mode.as_str() {
             "expanded" => (480.0, 385.0),
             "compact" => (330.0, 32.0),
-            "tucked" => (180.0, 4.0),
-            _ => (180.0, 4.0),
+            "tucked" => (180.0, 2.0),
+            _ => (180.0, 2.0),
         }
     };
 
