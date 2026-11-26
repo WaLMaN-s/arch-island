@@ -33,7 +33,9 @@ pub fn start_notification_monitor(app_handle: AppHandle) {
         if let Some(stdout) = child.stdout {
             let reader = BufReader::new(stdout);
             let mut in_notify = false;
-            let mut string_count = 0;
+            let mut in_multiline_string = false;
+            let mut multiline_buf = String::new();
+            let mut string_count: u8 = 0;
             let mut app_name = String::new();
             let mut icon = String::new();
             let mut summary = String::new();
@@ -48,6 +50,8 @@ pub fn start_notification_monitor(app_handle: AppHandle) {
 
                 if trimmed.contains("interface=org.freedesktop.Notifications; member=Notify") {
                     in_notify = true;
+                    in_multiline_string = false;
+                    multiline_buf.clear();
                     string_count = 0;
                     app_name.clear();
                     icon.clear();
@@ -56,34 +60,57 @@ pub fn start_notification_monitor(app_handle: AppHandle) {
                     continue;
                 }
 
-                if in_notify {
-                    if trimmed.starts_with("string \"") && trimmed.ends_with('"') {
-                        let inner = &trimmed[8..trimmed.len() - 1];
-                        string_count += 1;
-                        match string_count {
-                            1 => app_name = inner.to_string(),
-                            2 => icon = inner.to_string(),
-                            3 => summary = inner.to_string(),
-                            4 => {
-                                body = inner.to_string();
-                                in_notify = false; // captured all 4 strings!
+                if !in_notify {
+                    continue;
+                }
 
-                                let id = NOTIF_COUNTER.fetch_add(1, Ordering::SeqCst);
-                                let payload = NotificationPayload {
-                                    id,
-                                    app_name: app_name.clone(),
-                                    summary: summary.clone(),
-                                    body: body.clone(),
-                                    icon: icon.clone(),
-                                };
+                let mut completed_val: Option<String> = None;
 
-                                let _ = app_handle.emit("notification_received", payload);
-                            }
-                            _ => {}
+                if in_multiline_string {
+                    if line.ends_with('"') {
+                        multiline_buf.push('\n');
+                        multiline_buf.push_str(&line[..line.len() - 1]);
+                        in_multiline_string = false;
+                        completed_val = Some(std::mem::take(&mut multiline_buf));
+                    } else {
+                        multiline_buf.push('\n');
+                        multiline_buf.push_str(&line);
+                    }
+                } else if let Some(rest) = trimmed.strip_prefix("string \"") {
+                    if rest.ends_with('"') {
+                        completed_val = Some(rest[..rest.len() - 1].to_string());
+                    } else {
+                        multiline_buf = rest.to_string();
+                        in_multiline_string = true;
+                    }
+                } else if trimmed.starts_with("method call") || trimmed.starts_with("signal") {
+                    in_notify = false;
+                    in_multiline_string = false;
+                    multiline_buf.clear();
+                }
+
+                if let Some(val) = completed_val {
+                    string_count += 1;
+                    match string_count {
+                        1 => app_name = val,
+                        2 => icon = val,
+                        3 => summary = val,
+                        4 => {
+                            body = val;
+                            in_notify = false;
+
+                            let id = NOTIF_COUNTER.fetch_add(1, Ordering::SeqCst);
+                            let payload = NotificationPayload {
+                                id,
+                                app_name: app_name.clone(),
+                                summary: summary.clone(),
+                                body: body.clone(),
+                                icon: icon.clone(),
+                            };
+
+                            let _ = app_handle.emit("notification_received", payload);
                         }
-                    } else if trimmed.starts_with("method call") || trimmed.starts_with("signal") {
-                        // next message started before 4 strings completed
-                        in_notify = false;
+                        _ => {}
                     }
                 }
             }

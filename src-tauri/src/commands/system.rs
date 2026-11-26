@@ -126,3 +126,34 @@ pub fn send_desktop_notification(title: String, body: String, icon: Option<Strin
     let _ = cmd.spawn();
     Ok(())
 }
+
+#[tauri::command]
+pub async fn focus_app_window(app_name: String) -> Result<(), String> {
+    let trimmed = app_name.trim();
+    if trimmed.is_empty() {
+        return Ok(());
+    }
+
+    let safe_pattern: String = trimmed
+        .chars()
+        .filter(|c| c.is_alphanumeric() || *c == '-' || *c == '_' || *c == ' ')
+        .collect();
+
+    if safe_pattern.is_empty() {
+        return Ok(());
+    }
+
+    // Try focusing by window class or title in i3wm
+    let class_cmd = format!("[class=\"(?i){}\"] focus", safe_pattern);
+    let res = Command::new("i3-msg").arg(&class_cmd).output();
+    let focused_by_class = res
+        .map(|o| String::from_utf8_lossy(&o.stdout).contains("\"success\":true"))
+        .unwrap_or(false);
+
+    if !focused_by_class {
+        let title_cmd = format!("[title=\"(?i){}\"] focus", safe_pattern);
+        let _ = Command::new("i3-msg").arg(&title_cmd).spawn();
+    }
+
+    Ok(())
+}

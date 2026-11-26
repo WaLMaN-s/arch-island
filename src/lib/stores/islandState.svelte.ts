@@ -5,6 +5,8 @@ class IslandStateStore {
   mode = $state<IslandMode>('tucked');
   subView = $state<IslandSubView>('auto');
   activeNotification = $state<NotificationPayload | null>(null);
+  selectedNotification = $state<NotificationPayload | null>(null);
+  requestedScheduleDay = $state<string | null>(null);
   activeHardwareEvent = $state<HardwareEventPayload | null>(null);
   hudType = $state<'volume' | 'brightness' | null>(null);
   hudValue = $state<number>(0);
@@ -19,11 +21,7 @@ class IslandStateStore {
   private leaveDebounceTimer: number | null = null;
 
   async init() {
-    // Listen for system notifications
-    tauriBridge.listenNotification((payload) => {
-      this.triggerNotification(payload);
-    });
-
+    // System notifications are forwarded via systemStore so they are stored & triggered once
     // Listen for hardware plug/unplug events (Charger, USB, Headphones)
     tauriBridge.listenHardwareEvent((payload) => {
       this.triggerHardwareEvent(payload);
@@ -105,6 +103,7 @@ class IslandStateStore {
       this.leaveDebounceTimer = null;
     }
     this.subView = 'auto';
+    this.selectedNotification = null;
     this.hudType = null;
     this.isLyricsOpen = false;
     this.hasModalOpen = false;
@@ -151,11 +150,15 @@ class IslandStateStore {
 
     this.notifTimer = window.setTimeout(async () => {
       this.activeNotification = null;
-      if (!this.isHovered && this.mode === 'compact') {
-        this.mode = 'tucked';
-        await tauriBridge.resizeIsland('tucked');
+      if (this.mode === 'compact') {
+        if (!this.isHovered) {
+          this.mode = 'tucked';
+          await tauriBridge.resizeIsland('tucked');
+        } else {
+          await tauriBridge.resizeIsland('compact');
+        }
       }
-    }, 4500);
+    }, 5500);
   }
 
   async triggerHardwareEvent(payload: HardwareEventPayload) {
@@ -182,10 +185,85 @@ class IslandStateStore {
     this.activeHardwareEvent = null;
     if (this.notifTimer) clearTimeout(this.notifTimer);
     if (this.hwTimer) clearTimeout(this.hwTimer);
-    if (!this.isHovered && this.mode === 'compact') {
-      this.mode = 'tucked';
-      tauriBridge.resizeIsland('tucked');
+    if (this.mode === 'compact') {
+      if (!this.isHovered) {
+        this.mode = 'tucked';
+        tauriBridge.resizeIsland('tucked');
+      } else {
+        tauriBridge.resizeIsland('compact');
+      }
     }
+  }
+
+  getNotificationTarget(payload: NotificationPayload): 'kuliah' | 'tasks' | 'music' | 'notification' {
+    const combined = `${payload.app_name} ${payload.summary} ${payload.body}`.toLowerCase();
+    if (
+      payload.icon === 'appointment-soon' ||
+      combined.includes('jadwal kuliah') ||
+      combined.includes('mata kuliah')
+    ) {
+      return 'kuliah';
+    }
+    if (
+      combined.includes('pengingat tugas') ||
+      combined.includes('(task)') ||
+      combined.includes('tab tasks')
+    ) {
+      return 'tasks';
+    }
+    if (combined.includes('spotify') || combined.includes('now playing')) {
+      return 'music';
+    }
+    return 'notification';
+  }
+
+  async openNotification(payload: NotificationPayload) {
+    if (this.notifTimer) {
+      clearTimeout(this.notifTimer);
+      this.notifTimer = null;
+    }
+    if (this.hwTimer) {
+      clearTimeout(this.hwTimer);
+      this.hwTimer = null;
+    }
+    this.activeNotification = null;
+    this.activeHardwareEvent = null;
+
+    const target = this.getNotificationTarget(payload);
+
+    if (target === 'kuliah') {
+      const dayMatch = `${payload.summary} ${payload.body}`.match(
+        /\b(Senin|Selasa|Rabu|Kamis|Jumat|Sabtu)\b/i
+      );
+      if (dayMatch) {
+        const matched = dayMatch[1];
+        this.requestedScheduleDay = matched.charAt(0).toUpperCase() + matched.slice(1).toLowerCase();
+      }
+      this.selectedNotification = null;
+      await this.expand('kuliah');
+      return;
+    }
+
+    if (target === 'tasks') {
+      this.selectedNotification = null;
+      await this.expand('tasks');
+      return;
+    }
+
+    if (target === 'music') {
+      this.selectedNotification = null;
+      await this.expand('music');
+      return;
+    }
+
+    // General notification: expand into full Notification Detail view
+    this.selectedNotification = payload;
+    await this.expand('notification');
+  }
+
+  closeNotificationDetail() {
+    this.selectedNotification = null;
+    this.subView = 'controls';
   }
 
   async showHud(type: 'volume' | 'brightness', value: number) {

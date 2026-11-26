@@ -20,6 +20,10 @@
   } from 'lucide-svelte';
 
   function handleClick() {
+    if (islandState.activeNotification) {
+      islandState.openNotification(islandState.activeNotification);
+      return;
+    }
     window.focus();
     islandState.toggle();
   }
@@ -30,7 +34,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="notch-island" onclick={handleClick}>
+<div class="notch-island" class:has-notification={Boolean(islandState.activeNotification)} onclick={handleClick}>
   <!-- Inverted ear wings connecting flush to top edge (Nusa style) -->
   <div class="ear-wing left"></div>
   <div class="ear-wing right"></div>
@@ -169,6 +173,13 @@
   .notch-island:hover {
     background: rgba(22, 25, 38, 0.92);
     border-color: rgba(122, 162, 247, 0.35);
+  }
+
+  .notch-island.has-notification {
+    width: 424px;
+    height: 52px;
+    padding: 0 8px;
+    border-radius: 0 0 18px 18px;
   }
 
   /* Concave ear wings connecting smoothly to top screen bezel (Nusa formula) */

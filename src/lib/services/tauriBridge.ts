@@ -274,6 +274,15 @@ export const tauriBridge = {
     }
   },
 
+  async focusAppWindow(appName: string): Promise<void> {
+    if (!isTauri()) return;
+    try {
+      await invoke('focus_app_window', { appName });
+    } catch (e) {
+      console.warn('focusAppWindow error:', e);
+    }
+  },
+
   async fetchLyrics(title: string, artist: string): Promise<{ syncedLyrics?: string; plainLyrics?: string } | null> {
     try {
       // Clean title and artist of extra YouTube/streaming tags like (Official Music Video), [Lyrics], - Topic, etc.

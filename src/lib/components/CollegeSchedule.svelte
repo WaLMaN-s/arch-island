@@ -52,6 +52,14 @@
     schedule = reminderService.getSchedule();
   });
 
+  $effect(() => {
+    const reqDay = islandState.requestedScheduleDay;
+    if (reqDay && (DAYS as readonly string[]).includes(reqDay)) {
+      selectedDay = reqDay as DayType;
+      islandState.requestedScheduleDay = null;
+    }
+  });
+
   onDestroy(() => {
     islandState.hasModalOpen = false;
   });

@@ -27,6 +27,7 @@
     Plane,
     Usb,
     FolderOpen,
+    ChevronRight,
     X,
   } from 'lucide-svelte';
   import ArchLogo from './ArchLogo.svelte';
@@ -435,10 +436,19 @@
     {:else}
       <div class="notif-scroll-list">
         {#each systemStore.notifications as notif (notif.id)}
+          {@const target = islandState.getNotificationTarget(notif)}
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
           <div
-            class="notif-card"
+            class="notif-card clickable"
             class:whatsapp={notif.app_name.toLowerCase().includes('whatsapp') || notif.summary.toLowerCase().includes('whatsapp')}
             class:firefox={notif.app_name.toLowerCase().includes('firefox')}
+            onclick={() => islandState.openNotification(notif)}
+            title={target === 'kuliah'
+              ? 'Klik untuk buka Jadwal Kuliah'
+              : target === 'tasks'
+                ? 'Klik untuk buka Tab Tasks'
+                : 'Klik untuk memperbesar & baca selengkapnya'}
           >
             <div class="notif-card-header">
               <div class="notif-card-app">
@@ -446,9 +456,22 @@
                 <span class="notif-app">{notif.app_name}</span>
                 <span class="notif-time">{notif.time}</span>
               </div>
-              <button class="notif-dismiss-btn" onclick={() => systemStore.dismissNotification(notif.id)} title="Hapus">
-                <X size={11} />
-              </button>
+              <div class="notif-card-actions">
+                <span class="notif-open-chip">
+                  <span>{target === 'kuliah' ? 'Buka Jadwal' : target === 'tasks' ? 'Buka Tasks' : 'Perbesar'}</span>
+                  <ChevronRight size={10} />
+                </span>
+                <button
+                  class="notif-dismiss-btn"
+                  onclick={(e) => {
+                    e.stopPropagation();
+                    systemStore.dismissNotification(notif.id);
+                  }}
+                  title="Hapus"
+                >
+                  <X size={11} />
+                </button>
+              </div>
             </div>
 
             <div class="notif-card-content">
@@ -1459,11 +1482,40 @@
     flex-direction: column;
     gap: 3px;
     transition: all 0.2s ease;
+    cursor: pointer;
   }
 
   .notif-card:hover {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(56, 189, 248, 0.4);
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(56, 189, 248, 0.45);
+    transform: translateY(-1px);
+  }
+
+  .notif-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .notif-open-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 8.5px;
+    font-weight: 700;
+    color: #7aa2f7;
+    background: rgba(122, 162, 247, 0.14);
+    border: 1px solid rgba(122, 162, 247, 0.25);
+    padding: 1px 5px;
+    border-radius: 99px;
+    opacity: 0.8;
+    transition: all 0.15s ease;
+  }
+
+  .notif-card:hover .notif-open-chip {
+    opacity: 1;
+    background: rgba(122, 162, 247, 0.25);
+    color: #c0caf5;
   }
 
   .notif-card.whatsapp {

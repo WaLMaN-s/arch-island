@@ -7,23 +7,47 @@
   import ControlCenter from './ControlCenter.svelte';
   import TodoList from './TodoList.svelte';
   import CollegeSchedule from './CollegeSchedule.svelte';
-  import { Disc, Sliders, ListTodo, GraduationCap, Power, Lock, Moon, RotateCw, X } from 'lucide-svelte';
+  import {
+    Disc,
+    Sliders,
+    ListTodo,
+    GraduationCap,
+    Power,
+    Lock,
+    Moon,
+    RotateCw,
+    X,
+    Bell,
+    ArrowLeft,
+    ExternalLink,
+    Trash2,
+  } from 'lucide-svelte';
 
-  let currentTab = $state<'music' | 'controls' | 'tasks' | 'kuliah'>(
-    systemStore.media?.status === 'Playing' ? 'music' : 'controls'
-  );
+  type TabType = 'music' | 'controls' | 'tasks' | 'kuliah' | 'notification';
+
+  function resolveInitialTab(): TabType {
+    const sv = islandState.subView;
+    if (sv === 'music' || sv === 'controls' || sv === 'tasks' || sv === 'kuliah' || sv === 'notification') {
+      return sv;
+    }
+    return systemStore.media?.status === 'Playing' ? 'music' : 'controls';
+  }
+
+  let currentTab = $state<TabType>(resolveInitialTab());
 
   let isLyricsMode = $state(false);
   let showPowerMenu = $state(false);
   let pendingPowerAction = $state<'lock' | 'suspend' | 'reboot' | 'shutdown' | null>(null);
 
-  function getTargetDimensions(tab: 'music' | 'controls' | 'tasks' | 'kuliah', lyrics: boolean) {
+  function getTargetDimensions(tab: TabType, lyrics: boolean) {
     if (tab === 'controls') {
       return { w: 430, h: 320 };
     } else if (tab === 'tasks') {
       return { w: 400, h: 330 };
     } else if (tab === 'kuliah') {
       return { w: 440, h: 350 };
+    } else if (tab === 'notification') {
+      return { w: 440, h: 290 };
     } else {
       if (lyrics) {
         return { w: 465, h: 360 };
@@ -34,20 +58,33 @@
   }
 
   // Initialize dimensions matching the initial tab immediately (no mount jump)
-  const initialDims = getTargetDimensions(
-    systemStore.media?.status === 'Playing' ? 'music' : 'controls',
-    false
-  );
+  const initialDims = getTargetDimensions(resolveInitialTab(), false);
   let cardWidth = $state(initialDims.w);
   let cardHeight = $state(initialDims.h);
 
-  function applyMorph(tab: 'music' | 'controls' | 'tasks' | 'kuliah', lyrics: boolean) {
+  function applyMorph(tab: TabType, lyrics: boolean) {
     const { w, h } = getTargetDimensions(tab, lyrics);
     cardWidth = w;
     cardHeight = h;
   }
 
+  $effect(() => {
+    const sv = islandState.subView;
+    if (sv === 'music' || sv === 'controls' || sv === 'tasks' || sv === 'kuliah' || sv === 'notification') {
+      if (currentTab !== sv) {
+        currentTab = sv;
+        if (sv !== 'music' && isLyricsMode) {
+          isLyricsMode = false;
+          islandState.isLyricsOpen = false;
+        }
+        applyMorph(sv, sv === 'music' ? isLyricsMode : false);
+      }
+    }
+  });
+
   function handleSelectTab(tab: 'music' | 'controls' | 'tasks' | 'kuliah') {
+    islandState.selectedNotification = null;
+    islandState.subView = tab;
     if (currentTab === tab) {
       if (tab === 'music' && isLyricsMode) {
         handleLyricsToggle(false);
@@ -171,6 +208,10 @@
     // Left and Right arrows: cycle tabs including Power menu
     if (e.key === 'ArrowRight') {
       e.preventDefault();
+      if (currentTab === 'notification') {
+        handleSelectTab('controls');
+        return;
+      }
       const idx = TABS.indexOf(currentTab);
       if (idx === TABS.length - 1) {
         // Dari tab Kuliah, panah kanan lanjut membuka menu Power
@@ -182,6 +223,10 @@
       }
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault();
+      if (currentTab === 'notification') {
+        handleSelectTab('controls');
+        return;
+      }
       const idx = TABS.indexOf(currentTab);
       if (idx === 0) {
         // Dari tab Control, panah kiri mundur membuka menu Power
@@ -352,6 +397,77 @@
       class:inactive={currentTab !== 'kuliah'}
     >
       <CollegeSchedule />
+    </div>
+
+    <div
+      class="tab-pane"
+      class:active={currentTab === 'notification'}
+      class:inactive={currentTab !== 'notification'}
+    >
+      {#if islandState.selectedNotification}
+        {@const notif = islandState.selectedNotification}
+        {@const storedItem = systemStore.notifications.find((n) => n.id === notif.id)}
+        <div class="notif-detail-pane">
+          <div class="notif-detail-topbar">
+            <button
+              type="button"
+              class="notif-back-btn"
+              onclick={() => islandState.closeNotificationDetail()}
+            >
+              <ArrowLeft size={12} />
+              <span>Kembali</span>
+            </button>
+
+            <div class="notif-detail-meta">
+              <Bell size={11} color="#38bdf8" />
+              <span class="notif-detail-app">{notif.app_name || 'System'}</span>
+              {#if storedItem?.time}
+                <span class="notif-detail-time">• {storedItem.time}</span>
+              {/if}
+            </div>
+          </div>
+
+          <div class="notif-detail-body-card">
+            <h3 class="notif-detail-title">{notif.summary}</h3>
+            {#if notif.body}
+              <div class="notif-detail-scroll">
+                <p class="notif-detail-text">{notif.body}</p>
+              </div>
+            {:else}
+              <p class="notif-detail-empty">Tidak ada isi detail tambahan.</p>
+            {/if}
+          </div>
+
+          <div class="notif-detail-actions">
+            {#if notif.app_name && notif.app_name.toLowerCase() !== 'notify-send'}
+              <button
+                type="button"
+                class="notif-action-btn primary"
+                onclick={async () => {
+                  const app = notif.app_name;
+                  islandState.collapse();
+                  await tauriBridge.focusAppWindow(app);
+                }}
+              >
+                <ExternalLink size={12} />
+                <span>Buka {notif.app_name}</span>
+              </button>
+            {/if}
+
+            <button
+              type="button"
+              class="notif-action-btn danger"
+              onclick={() => {
+                systemStore.dismissNotification(notif.id);
+                islandState.closeNotificationDetail();
+              }}
+            >
+              <Trash2 size={12} />
+              <span>Hapus Notifikasi</span>
+            </button>
+          </div>
+        </div>
+      {/if}
     </div>
   </div>
 </div>
@@ -563,5 +679,152 @@
     transform: translateY(6px);
     pointer-events: none;
     z-index: 1;
+  }
+
+  /* Expanded Notification Detail View */
+  .notif-detail-pane {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    gap: 8px;
+    padding: 2px;
+    box-sizing: border-box;
+  }
+
+  .notif-detail-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .notif-back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 99px;
+    padding: 4px 10px;
+    color: #c0caf5;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .notif-back-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+  }
+
+  .notif-detail-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    border-radius: 99px;
+    padding: 3px 10px;
+  }
+
+  .notif-detail-app {
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #38bdf8;
+  }
+
+  .notif-detail-time {
+    font-size: 10px;
+    color: #94a3b8;
+    font-weight: 600;
+  }
+
+  .notif-detail-body-card {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-left: 3px solid #38bdf8;
+    border-radius: 14px;
+    padding: 12px 14px;
+  }
+
+  .notif-detail-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.3;
+  }
+
+  .notif-detail-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  .notif-detail-text {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #cbd5e1;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .notif-detail-empty {
+    margin: 0;
+    font-size: 11px;
+    color: #64748b;
+    font-style: italic;
+  }
+
+  .notif-detail-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .notif-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border-radius: 9px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    border: 1px solid transparent;
+  }
+
+  .notif-action-btn.primary {
+    background: rgba(122, 162, 247, 0.16);
+    border-color: rgba(122, 162, 247, 0.35);
+    color: #7aa2f7;
+  }
+
+  .notif-action-btn.primary:hover {
+    background: #1793d1;
+    color: #ffffff;
+  }
+
+  .notif-action-btn.danger {
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(239, 68, 68, 0.3);
+    color: #f87171;
+  }
+
+  .notif-action-btn.danger:hover {
+    background: rgba(239, 68, 68, 0.25);
+    color: #ffffff;
   }
 </style>

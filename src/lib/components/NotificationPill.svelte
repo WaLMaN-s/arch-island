@@ -1,9 +1,14 @@
 <script lang="ts">
   import type { NotificationPayload } from '$lib/types';
   import { islandState } from '$lib/stores/islandState.svelte';
-  import { Bell, X } from 'lucide-svelte';
+  import { Bell, Maximize2, X } from 'lucide-svelte';
 
   let { notification }: { notification: NotificationPayload } = $props();
+
+  function openNotif(e: MouseEvent) {
+    e.stopPropagation();
+    islandState.openNotification(notification);
+  }
 
   function dismiss(e: MouseEvent) {
     e.stopPropagation();
@@ -13,7 +18,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="notification-pill" onclick={dismiss}>
+<div class="notification-pill" onclick={openNotif} title="Klik untuk memperbesar & buka notifikasi">
   <div class="notif-icon-badge">
     <Bell size={13} color="#38bdf8" />
   </div>
@@ -28,9 +33,14 @@
     {/if}
   </div>
 
-  <button class="dismiss-btn" onclick={dismiss} title="Dismiss">
-    <X size={13} color="#e2e8f0" />
-  </button>
+  <div class="pill-actions">
+    <span class="expand-hint" title="Perbesar">
+      <Maximize2 size={11} color="#7dd3fc" />
+    </span>
+    <button class="dismiss-btn" onclick={dismiss} title="Tutup">
+      <X size={13} color="#e2e8f0" />
+    </button>
+  </div>
 </div>
 
 <style>
@@ -107,14 +117,34 @@
   }
 
   .body-text {
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 500;
     color: #f1f5f9;
-    margin: 0;
+    margin: 1px 0 0 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    opacity: 0.95;
+    opacity: 0.92;
+  }
+
+  .pill-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .expand-hint {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.7;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+  }
+
+  .notification-pill:hover .expand-hint {
+    opacity: 1;
+    transform: scale(1.12);
   }
 
   .dismiss-btn {

@@ -100,4 +100,4 @@ export interface HardwareEventPayload {
 }
 
 export type IslandMode = 'tucked' | 'compact' | 'expanded';
-export type IslandSubView = 'auto' | 'music' | 'controls' | 'battery' | 'notification' | 'hud-volume' | 'hud-brightness';
+export type IslandSubView = 'auto' | 'music' | 'controls' | 'tasks' | 'kuliah' | 'battery' | 'notification' | 'hud-volume' | 'hud-brightness';
