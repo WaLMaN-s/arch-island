@@ -1,4 +1,7 @@
 use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::path::Path;
 use std::process::Command;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -27,6 +30,16 @@ pub struct UsbDriveInfo {
     pub label: Option<String>,
     pub model: Option<String>,
     pub mountpoint: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PrinterInfo {
+    pub name: String,
+    pub queue_name: Option<String>,
+    pub status: String,
+    pub connected: bool,
+    pub is_default: bool,
+    pub active_jobs: u32,
 }
 
 pub fn get_bluetooth_state() -> BluetoothState {
@@ -270,5 +283,211 @@ pub fn open_file_manager(target_path: Option<String>) -> Result<(), String> {
     }
 
     let _ = cmd.spawn().or_else(|_| Command::new("xdg-open").arg(std::env::var("HOME").unwrap_or_else(|_| "/home/man".to_string())).spawn());
+    Ok(())
+}
+
+fn detect_connected_usb_printers() -> Vec<(String, String)> {
+    // Returns Vec<(sysfs_dev_id, display_name)> for physically connected USB Printer Class (07) devices
+    let mut found = Vec::new();
+    let mut seen_devs = HashSet::new();
+    let usb_dir = Path::new("/sys/bus/usb/devices");
+
+    if let Ok(entries) = fs::read_dir(usb_dir) {
+        for entry in entries.flatten() {
+            let iface_name = entry.file_name().to_string_lossy().to_string();
+            if !iface_name.contains(':') {
+                continue;
+            }
+            let class_path = entry.path().join("bInterfaceClass");
+            if let Ok(class_val) = fs::read_to_string(&class_path) {
+                if class_val.trim().eq_ignore_ascii_case("07") {
+                    if let Some(dev_id) = iface_name.split(':').next() {
+                        if seen_devs.insert(dev_id.to_string()) {
+                            let dev_path = usb_dir.join(dev_id);
+                            let product = fs::read_to_string(dev_path.join("product"))
+                                .map(|s| s.trim().to_string())
+                                .unwrap_or_default();
+                            let manufacturer = fs::read_to_string(dev_path.join("manufacturer"))
+                                .map(|s| s.trim().to_string())
+                                .unwrap_or_default();
+                            let display_name = if !product.is_empty() {
+                                product
+                            } else if !manufacturer.is_empty() {
+                                format!("{} Printer", manufacturer)
+                            } else {
+                                "USB Printer".to_string()
+                            };
+                            found.push((dev_id.to_string(), display_name));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    found
+}
+
+pub fn get_printers() -> Vec<PrinterInfo> {
+    let usb_printers = detect_connected_usb_printers();
+
+    // Query CUPS default destination
+    let default_queue = Command::new("lpstat")
+        .arg("-d")
+        .output()
+        .ok()
+        .and_then(|o| {
+            let s = String::from_utf8_lossy(&o.stdout);
+            s.lines()
+                .find_map(|l| l.split(':').nth(1).map(|v| v.trim().to_string()))
+                .filter(|v| !v.is_empty())
+        });
+
+    // Query CUPS active print jobs per queue
+    let mut jobs_per_queue: HashMap<String, u32> = HashMap::new();
+    if let Ok(output) = Command::new("lpstat").arg("-o").output() {
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        for line in stdout.lines() {
+            if let Some(job_id) = line.split_whitespace().next() {
+                if let Some((queue, _)) = job_id.rsplit_once('-') {
+                    *jobs_per_queue.entry(queue.to_string()).or_insert(0) += 1;
+                }
+            }
+        }
+    }
+
+    // Query CUPS device URIs (queue -> uri)
+    let mut queue_uris: HashMap<String, String> = HashMap::new();
+    if let Ok(output) = Command::new("lpstat").arg("-v").output() {
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        for line in stdout.lines() {
+            // e.g. "device for HP_Laser_107a: usb://HP/Laser%20103%20107%20108?serial=..."
+            if let Some(rest) = line.strip_prefix("device for ") {
+                if let Some((queue, uri)) = rest.split_once(':') {
+                    queue_uris.insert(queue.trim().to_string(), uri.trim().to_string());
+                }
+            }
+        }
+    }
+
+    // Query CUPS printer states (queue -> status)
+    let mut queue_states: HashMap<String, String> = HashMap::new();
+    if let Ok(output) = Command::new("lpstat").arg("-p").output() {
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        for line in stdout.lines() {
+            if let Some(rest) = line.strip_prefix("printer ") {
+                let mut parts = rest.split_whitespace();
+                if let Some(queue) = parts.next() {
+                    let lower = rest.to_lowercase();
+                    let status = if lower.contains("now printing") {
+                        "Mencetak".to_string()
+                    } else if lower.contains("disabled") || lower.contains("paused") {
+                        "Dijeda".to_string()
+                    } else if lower.contains("idle") {
+                        "Siap".to_string()
+                    } else {
+                        "Terhubung".to_string()
+                    };
+                    queue_states.insert(queue.to_string(), status);
+                }
+            }
+        }
+    }
+
+    let mut printers = Vec::new();
+    let mut matched_queues = HashSet::new();
+
+    // 1. Add all physically connected USB printers, pairing with matching CUPS USB queue if registered
+    for (_dev_id, usb_name) in &usb_printers {
+        let usb_lower = usb_name.to_lowercase();
+        let matched_queue = queue_uris
+            .iter()
+            .find(|(q, uri)| {
+                !matched_queues.contains(*q)
+                    && uri.starts_with("usb://")
+                    && (q.to_lowercase().replace('_', " ").contains(&usb_lower)
+                        || usb_lower.contains(&q.to_lowercase().replace('_', " "))
+                        || uri
+                            .to_lowercase()
+                            .replace("%20", " ")
+                            .contains(usb_lower.split_whitespace().next().unwrap_or("")))
+            })
+            .or_else(|| {
+                // Fallback: first unmatched CUPS usb:// queue when a USB printer is connected
+                queue_uris
+                    .iter()
+                    .find(|(q, uri)| !matched_queues.contains(*q) && uri.starts_with("usb://"))
+            })
+            .map(|(q, _)| q.clone());
+
+        if let Some(queue) = matched_queue {
+            matched_queues.insert(queue.clone());
+            let active_jobs = *jobs_per_queue.get(&queue).unwrap_or(&0);
+            let base_status = queue_states
+                .get(&queue)
+                .cloned()
+                .unwrap_or_else(|| "Siap".to_string());
+            let status = if active_jobs > 0 {
+                format!("Mencetak ({})", active_jobs)
+            } else {
+                base_status
+            };
+            let is_default = default_queue.as_deref() == Some(queue.as_str());
+            printers.push(PrinterInfo {
+                name: usb_name.clone(),
+                queue_name: Some(queue),
+                status,
+                connected: true,
+                is_default,
+                active_jobs,
+            });
+        } else {
+            printers.push(PrinterInfo {
+                name: usb_name.clone(),
+                queue_name: None,
+                status: "Terhubung (USB)".to_string(),
+                connected: true,
+                is_default: false,
+                active_jobs: 0,
+            });
+        }
+    }
+
+    // 2. Also include any enabled network CUPS printers (non-usb://) that are not disabled
+    for (queue, uri) in &queue_uris {
+        if matched_queues.contains(queue) || uri.starts_with("usb://") {
+            continue;
+        }
+        let active_jobs = *jobs_per_queue.get(queue).unwrap_or(&0);
+        let base_status = queue_states
+            .get(queue)
+            .cloned()
+            .unwrap_or_else(|| "Siap".to_string());
+        if base_status == "Dijeda" && active_jobs == 0 {
+            continue;
+        }
+        let status = if active_jobs > 0 {
+            format!("Mencetak ({})", active_jobs)
+        } else {
+            base_status
+        };
+        let is_default = default_queue.as_deref() == Some(queue.as_str());
+        printers.push(PrinterInfo {
+            name: queue.replace('_', " "),
+            queue_name: Some(queue.clone()),
+            status,
+            connected: true,
+            is_default,
+            active_jobs,
+        });
+    }
+
+    printers
+}
+
+pub fn open_printer_settings() -> Result<(), String> {
+    let _ = Command::new("system-config-printer")
+        .spawn()
+        .or_else(|_| Command::new("xdg-open").arg("http://localhost:631/printers").spawn());
     Ok(())
 }

@@ -1,4 +1,4 @@
-import type { BatteryState, BluetoothState, BrightnessState, MediaState, NetworkState, StoredNotification, SystemState, UsbDriveInfo, VolumeState } from '$lib/types';
+import type { BatteryState, BluetoothState, BrightnessState, MediaState, NetworkState, PrinterInfo, StoredNotification, SystemState, UsbDriveInfo, VolumeState } from '$lib/types';
 import { tauriBridge } from '$lib/services/tauriBridge';
 import { islandState } from './islandState.svelte';
 
@@ -16,6 +16,7 @@ class SystemStore {
   bluetooth = $state<BluetoothState>({ enabled: false, connected_device: null, devices: [] });
   airplaneMode = $state<boolean>(false);
   usbDrives = $state<UsbDriveInfo[]>([]);
+  printers = $state<PrinterInfo[]>([]);
   notifications = $state<StoredNotification[]>([]);
 
   volume = $state<VolumeState>({ volume: 50, muted: false });
@@ -35,6 +36,7 @@ class SystemStore {
   private pollInterval: number | null = null;
   private timeInterval: number | null = null;
   private unlistenNotification: (() => void) | null = null;
+  private unlistenHardware: (() => void) | null = null;
 
   init() {
     this.updateClock();
@@ -62,6 +64,19 @@ class SystemStore {
     }).then((unlisten) => {
       this.unlistenNotification = unlisten;
     });
+
+    // Immediately refresh printers / USB drives on plug/unplug events
+    tauriBridge.listenHardwareEvent((payload) => {
+      if (payload.kind === 'printer') {
+        this.refreshPrinters();
+      } else if (payload.kind === 'usb') {
+        tauriBridge.fetchUsbDrives().then((drives) => {
+          this.usbDrives = drives;
+        });
+      }
+    }).then((unlisten) => {
+      this.unlistenHardware = unlisten;
+    });
   }
 
   setPollingRate(ms: number) {
@@ -73,6 +88,7 @@ class SystemStore {
     if (this.pollInterval) clearInterval(this.pollInterval);
     if (this.timeInterval) clearInterval(this.timeInterval);
     if (this.unlistenNotification) this.unlistenNotification();
+    if (this.unlistenHardware) this.unlistenHardware();
   }
 
   private updateClock() {
@@ -95,7 +111,7 @@ class SystemStore {
       return;
     }
 
-    const [media, battery, network, volume, mic, brightness, system, bluetooth, airplaneMode, usbDrives] = await Promise.all([
+    const [media, battery, network, volume, mic, brightness, system, bluetooth, airplaneMode, usbDrives, printers] = await Promise.all([
       tauriBridge.fetchMediaState(),
       tauriBridge.fetchBatteryState(),
       tauriBridge.fetchNetworkState(),
@@ -106,6 +122,7 @@ class SystemStore {
       tauriBridge.fetchBluetoothState(),
       tauriBridge.fetchAirplaneMode(),
       tauriBridge.fetchUsbDrives(),
+      tauriBridge.fetchPrinters(),
     ]);
 
     this.media = media;
@@ -118,6 +135,7 @@ class SystemStore {
     this.bluetooth = bluetooth;
     this.airplaneMode = airplaneMode;
     this.usbDrives = usbDrives;
+    this.printers = printers;
   }
 
   async fetchSystemData() {
@@ -211,6 +229,14 @@ class SystemStore {
 
   async openFileManager(path?: string) {
     await tauriBridge.openFileManager(path);
+  }
+
+  async openPrinterSettings() {
+    await tauriBridge.openPrinterSettings();
+  }
+
+  async refreshPrinters() {
+    this.printers = await tauriBridge.fetchPrinters();
   }
 
   private async refreshMedia() {

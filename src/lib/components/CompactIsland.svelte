@@ -10,6 +10,7 @@
     BatteryMedium,
     Headphones,
     Monitor,
+    Printer,
     Sun,
     Usb,
     Volume2,
@@ -45,9 +46,11 @@
   {#if islandState.activeHardwareEvent}
     <!-- Transient Hardware Notification: Pops down only for 2.8s when plugged/unplugged -->
     <div class="hardware-banner">
-      <div class="hw-icon-circle" class:charging={islandState.activeHardwareEvent.kind === 'charger'}>
+      <div class="hw-icon-circle" class:charging={islandState.activeHardwareEvent.kind === 'charger' || islandState.activeHardwareEvent.kind === 'printer'}>
         {#if islandState.activeHardwareEvent.kind === 'charger'}
           <Zap size={11} color="#10b981" fill="#10b981" />
+        {:else if islandState.activeHardwareEvent.kind === 'printer'}
+          <Printer size={11} color="#10b981" />
         {:else if islandState.activeHardwareEvent.kind === 'usb'}
           <Usb size={11} color="#7aa2f7" />
         {:else if islandState.activeHardwareEvent.kind === 'display'}
@@ -119,8 +122,14 @@
         <span class="clock-display">{systemStore.currentTime}</span>
       </div>
 
-      <!-- Right: Battery Icon + Percentage (and Bluetooth battery if connected) -->
+      <!-- Right: Battery Icon + Percentage (and Printer / Bluetooth badge if connected) -->
       <div class="right-cluster">
+        {#if systemStore.printers.length > 0}
+          <div class="printer-compact-pill" title="{systemStore.printers[0].name} • {systemStore.printers[0].status}">
+            <Printer size={11} color="#10b981" />
+          </div>
+        {/if}
+
         {#if systemStore.bluetooth.connected_device && systemStore.bluetooth.battery_percent !== null && systemStore.bluetooth.battery_percent !== undefined}
           <div class="bt-compact-pill" title="{systemStore.bluetooth.connected_device}: {systemStore.bluetooth.battery_percent}%">
             <Headphones size={11} color="#7aa2f7" />
@@ -291,6 +300,16 @@
     background: rgba(122, 162, 247, 0.12);
     border: 1px solid rgba(122, 162, 247, 0.2);
     padding: 1px 5px;
+    border-radius: 99px;
+  }
+
+  .printer-compact-pill {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    padding: 2px 5px;
     border-radius: 99px;
   }
 

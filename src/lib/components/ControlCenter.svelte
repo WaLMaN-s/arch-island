@@ -25,6 +25,7 @@
     Bluetooth,
     BluetoothOff,
     Plane,
+    Printer,
     Usb,
     FolderOpen,
     ChevronRight,
@@ -307,6 +308,36 @@
           </span>
         </div>
       </div>
+
+      <!-- Printers Section (Shows when USB/Network printer is connected) -->
+      {#if systemStore.printers.length > 0}
+        <div class="printers-list">
+          {#each systemStore.printers as printer}
+            <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div
+              class="printer-card"
+              onclick={() => systemStore.openPrinterSettings()}
+              title="Kelola printer {printer.name} ({printer.status})"
+            >
+              <div class="printer-left">
+                <div class="printer-icon-dot">
+                  <Printer size={13} color="#10b981" />
+                </div>
+                <div class="usb-meta">
+                  <span class="usb-name">{printer.name}</span>
+                  <span class="printer-status">
+                    {printer.status}{printer.is_default ? ' • Default' : ''}
+                  </span>
+                </div>
+              </div>
+              <div class="printer-badge">
+                <span>Kelola</span>
+              </div>
+            </div>
+          {/each}
+        </div>
+      {/if}
 
       <!-- USB Drives Section (Shows when flashdisk is connected) -->
       {#if systemStore.usbDrives.length > 0}
@@ -836,6 +867,72 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  /* Printer Connected Card */
+  .printers-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .printer-card {
+    background: rgba(16, 185, 129, 0.09);
+    border: 1px solid rgba(16, 185, 129, 0.28);
+    border-radius: 10px;
+    padding: 6px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .printer-card:hover {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(16, 185, 129, 0.45);
+    transform: translateY(-1px);
+  }
+
+  .printer-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .printer-icon-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: rgba(16, 185, 129, 0.16);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .printer-status {
+    font-size: 8.5px;
+    color: #10b981;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .printer-badge {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 9px;
+    font-weight: 700;
+    color: #a7f3d0;
+    background: rgba(16, 185, 129, 0.16);
+    padding: 2px 7px;
+    border-radius: 99px;
+    flex-shrink: 0;
   }
 
   /* USB Drives Card */

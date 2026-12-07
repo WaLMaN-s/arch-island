@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -57,15 +57,36 @@ fn read_bat_percentage() -> u8 {
         .unwrap_or(70)
 }
 
-fn get_active_usb_devices() -> HashSet<String> {
-    let mut devices = HashSet::new();
+fn is_usb_printer(dev: &str) -> bool {
+    let prefix = format!("{}:", dev);
+    let usb_dir = Path::new("/sys/bus/usb/devices");
+    if let Ok(entries) = fs::read_dir(usb_dir) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.starts_with(&prefix) {
+                let class_path = entry.path().join("bInterfaceClass");
+                if let Ok(class_val) = fs::read_to_string(class_path) {
+                    if class_val.trim().eq_ignore_ascii_case("07") {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
+}
+
+fn get_active_usb_devices() -> HashMap<String, (String, bool)> {
+    let mut devices = HashMap::new();
     let usb_dir = Path::new("/sys/bus/usb/devices");
     if let Ok(entries) = fs::read_dir(usb_dir) {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
             // Filter out root hubs and interface descriptors (which contain ':')
             if !name.contains(':') && !name.starts_with("usb") {
-                devices.insert(name);
+                let product = get_usb_product_name(&name);
+                let printer = is_usb_printer(&name);
+                devices.insert(name, (product, printer));
             }
         }
     }
@@ -158,34 +179,69 @@ pub fn start_hardware_monitor(app_handle: AppHandle) {
                 }
             }
 
-            // 2. Check USB Devices
-            let current_usb = get_active_usb_devices();
+            // 2. Check USB Devices (with dedicated Printer detection)
+            let mut current_usb = get_active_usb_devices();
             // Detected new device
-            for added in current_usb.difference(&last_usb) {
-                let product = get_usb_product_name(added);
-                play_sound("device-added");
-                let payload = HardwareEventPayload {
-                    kind: "usb".to_string(),
-                    status: "connected".to_string(),
-                    title: "USB Connected".to_string(),
-                    subtitle: product,
-                    icon: "usb".to_string(),
-                    percentage: None,
-                };
-                let _ = app_handle.emit("hardware_event", payload);
+            let added_ids: Vec<String> = current_usb
+                .keys()
+                .filter(|dev_id| !last_usb.contains_key(*dev_id))
+                .cloned()
+                .collect();
+            if !added_ids.is_empty() {
+                // Brief settle delay so sysfs product & interface class (07 = printer) are populated
+                thread::sleep(Duration::from_millis(180));
+                current_usb = get_active_usb_devices();
+            }
+            for dev_id in &added_ids {
+                if let Some((product, is_printer)) = current_usb.get(dev_id) {
+                    play_sound("device-added");
+                    let payload = if *is_printer {
+                        HardwareEventPayload {
+                            kind: "printer".to_string(),
+                            status: "connected".to_string(),
+                            title: "Printer Terhubung".to_string(),
+                            subtitle: product.clone(),
+                            icon: "printer".to_string(),
+                            percentage: None,
+                        }
+                    } else {
+                        HardwareEventPayload {
+                            kind: "usb".to_string(),
+                            status: "connected".to_string(),
+                            title: "USB Connected".to_string(),
+                            subtitle: product.clone(),
+                            icon: "usb".to_string(),
+                            percentage: None,
+                        }
+                    };
+                    let _ = app_handle.emit("hardware_event", payload);
+                }
             }
             // Detected removed device
-            for _removed in last_usb.difference(&current_usb) {
-                play_sound("device-removed");
-                let payload = HardwareEventPayload {
-                    kind: "usb".to_string(),
-                    status: "disconnected".to_string(),
-                    title: "USB Disconnected".to_string(),
-                    subtitle: "Device removed".to_string(),
-                    icon: "usb".to_string(),
-                    percentage: None,
-                };
-                let _ = app_handle.emit("hardware_event", payload);
+            for (dev_id, (product, is_printer)) in &last_usb {
+                if !current_usb.contains_key(dev_id) {
+                    play_sound("device-removed");
+                    let payload = if *is_printer {
+                        HardwareEventPayload {
+                            kind: "printer".to_string(),
+                            status: "disconnected".to_string(),
+                            title: "Printer Dicabut".to_string(),
+                            subtitle: product.clone(),
+                            icon: "printer".to_string(),
+                            percentage: None,
+                        }
+                    } else {
+                        HardwareEventPayload {
+                            kind: "usb".to_string(),
+                            status: "disconnected".to_string(),
+                            title: "USB Disconnected".to_string(),
+                            subtitle: product.clone(),
+                            icon: "usb".to_string(),
+                            percentage: None,
+                        }
+                    };
+                    let _ = app_handle.emit("hardware_event", payload);
+                }
             }
             last_usb = current_usb;
 

@@ -1,7 +1,7 @@
 use crate::services::battery::{self, BatteryState};
 use crate::services::network::{self, NetworkState, WifiNetworkInfo};
 use crate::services::system_stats::{self, SystemState};
-use crate::services::system_toggles::{self, BluetoothState, UsbDriveInfo};
+use crate::services::system_toggles::{self, BluetoothState, PrinterInfo, UsbDriveInfo};
 use std::process::Command;
 
 #[tauri::command]
@@ -83,6 +83,16 @@ pub async fn get_usb_drives() -> Vec<UsbDriveInfo> {
 #[tauri::command]
 pub fn open_file_manager(target_path: Option<String>) -> Result<(), String> {
     system_toggles::open_file_manager(target_path)
+}
+
+#[tauri::command]
+pub async fn get_printers() -> Vec<PrinterInfo> {
+    system_toggles::get_printers()
+}
+
+#[tauri::command]
+pub fn open_printer_settings() -> Result<(), String> {
+    system_toggles::open_printer_settings()
 }
 
 #[tauri::command]

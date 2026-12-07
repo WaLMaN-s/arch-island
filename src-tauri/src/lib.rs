@@ -75,6 +75,8 @@ pub fn run() {
             commands::system::toggle_airplane_mode,
             commands::system::get_usb_drives,
             commands::system::open_file_manager,
+            commands::system::get_printers,
+            commands::system::open_printer_settings,
             commands::system::execute_power_action,
             commands::system::send_desktop_notification,
             commands::system::focus_app_window,

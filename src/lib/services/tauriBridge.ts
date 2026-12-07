@@ -9,6 +9,7 @@ import type {
   MediaState,
   NetworkState,
   NotificationPayload,
+  PrinterInfo,
   SystemState,
   UsbDriveInfo,
   VolumeState,
@@ -258,6 +259,20 @@ export const tauriBridge = {
   async openFileManager(targetPath?: string): Promise<void> {
     if (!isTauri()) return;
     await invoke('open_file_manager', { targetPath: targetPath || null });
+  },
+
+  async fetchPrinters(): Promise<PrinterInfo[]> {
+    if (!isTauri()) return [];
+    try {
+      return await invoke<PrinterInfo[]>('get_printers');
+    } catch {
+      return [];
+    }
+  },
+
+  async openPrinterSettings(): Promise<void> {
+    if (!isTauri()) return;
+    await invoke('open_printer_settings');
   },
 
   async executePowerAction(action: 'lock' | 'suspend' | 'reboot' | 'shutdown'): Promise<void> {

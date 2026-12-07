@@ -77,6 +77,15 @@ export interface UsbDriveInfo {
   mountpoint: string | null;
 }
 
+export interface PrinterInfo {
+  name: string;
+  queue_name: string | null;
+  status: string;
+  connected: boolean;
+  is_default: boolean;
+  active_jobs: number;
+}
+
 export interface NotificationPayload {
   id: number;
   app_name: string;
@@ -91,7 +100,7 @@ export interface StoredNotification extends NotificationPayload {
 }
 
 export interface HardwareEventPayload {
-  kind: 'charger' | 'usb' | 'audio' | string;
+  kind: 'charger' | 'usb' | 'audio' | 'display' | 'printer' | string;
   status: 'connected' | 'disconnected' | string;
   title: string;
   subtitle: string;
