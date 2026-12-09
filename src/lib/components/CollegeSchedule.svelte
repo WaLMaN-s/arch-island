@@ -14,6 +14,7 @@
     Check,
     RotateCcw,
     Settings,
+    ChevronDown,
   } from 'lucide-svelte';
   import { reminderService, DEFAULT_SCHEDULE, type CollegeClass } from '$lib/services/reminderService';
   import { tauriBridge } from '$lib/services/tauriBridge';
@@ -40,6 +41,7 @@
 
   // Form Modal State
   let showForm = $state(false);
+  let showDayDropdown = $state(false);
   let editingId = $state<string | null>(null);
   let formDay = $state<DayType>('Senin');
   let formTitle = $state('');
@@ -76,6 +78,7 @@
     formLecturer = '';
     formJamKe = '';
     showForm = true;
+    showDayDropdown = false;
     islandState.hasModalOpen = true;
   }
 
@@ -89,11 +92,13 @@
     formLecturer = cls.lecturer;
     formJamKe = cls.jamKe || '';
     showForm = true;
+    showDayDropdown = false;
     islandState.hasModalOpen = true;
   }
 
   function closeForm() {
     showForm = false;
+    showDayDropdown = false;
     editingId = null;
     islandState.hasModalOpen = false;
   }
@@ -314,7 +319,7 @@
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="form-overlay" onclick={closeForm}>
-      <div class="form-card" onclick={(e) => e.stopPropagation()}>
+      <div class="form-card" onclick={(e) => { e.stopPropagation(); showDayDropdown = false; }}>
         <div class="form-header">
           <span class="form-title">{editingId ? '✏️ Ubah Jadwal Kuliah' : '➕ Tambah Jadwal Baru'}</span>
           <button type="button" class="form-close" onclick={closeForm}>
@@ -326,11 +331,41 @@
           <div class="form-grid">
             <div class="form-group">
               <label for="hari-select">Hari:</label>
-              <select id="hari-select" bind:value={formDay} class="form-input select">
-                {#each DAYS as d}
-                  <option value={d}>{d}</option>
-                {/each}
-              </select>
+              <div class="day-select-wrapper" onclick={(e) => e.stopPropagation()}>
+                <button
+                  id="hari-select"
+                  type="button"
+                  class="form-input select-trigger"
+                  class:open={showDayDropdown}
+                  onclick={() => (showDayDropdown = !showDayDropdown)}
+                >
+                  <span>{formDay}</span>
+                  <ChevronDown size={12} class="select-chevron" />
+                </button>
+
+                {#if showDayDropdown}
+                  <div class="day-dropdown-menu" role="listbox">
+                    {#each DAYS as d}
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={formDay === d}
+                        class="day-option"
+                        class:selected={formDay === d}
+                        onclick={() => {
+                          formDay = d;
+                          showDayDropdown = false;
+                        }}
+                      >
+                        <span>{d}</span>
+                        {#if formDay === d}
+                          <Check size={11} />
+                        {/if}
+                      </button>
+                    {/each}
+                  </div>
+                {/if}
+              </div>
             </div>
 
             <div class="form-group">
@@ -836,13 +871,82 @@
     background: rgba(23, 147, 209, 0.08);
   }
 
-  .form-input.select {
-    cursor: pointer;
+  .day-select-wrapper {
+    position: relative;
+    width: 100%;
   }
 
-  .form-input.select option {
-    background: #1a1e2e;
-    color: #fff;
+  .select-trigger {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    text-align: left;
+    box-sizing: border-box;
+    background: rgba(255, 255, 255, 0.08);
+    color: #f8fafc;
+  }
+
+  .select-trigger:hover,
+  .select-trigger.open {
+    border-color: #1793d1;
+    background: rgba(23, 147, 209, 0.12);
+  }
+
+  :global(.select-chevron) {
+    color: #94a3b8;
+    transition: transform 0.15s ease;
+    flex-shrink: 0;
+  }
+
+  .select-trigger.open :global(.select-chevron) {
+    transform: rotate(180deg);
+    color: #38bdf8;
+  }
+
+  .day-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    background: #141722;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 8px;
+    padding: 4px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.85);
+    z-index: 80;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .day-option {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: #f8fafc;
+    font-size: 11px;
+    padding: 5px 8px;
+    cursor: pointer;
+    text-align: left;
+    font-family: inherit;
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+
+  .day-option:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+  }
+
+  .day-option.selected {
+    background: rgba(23, 147, 209, 0.28);
+    color: #38bdf8;
+    font-weight: 600;
   }
 
   .form-footer {
