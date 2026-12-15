@@ -152,7 +152,7 @@ impl TasksView {
 
                 for item in filtered {
                     let row = GtkBox::new(Orientation::Horizontal, 8);
-                    row.add_css_class("glass-tile");
+                    row.add_css_class("soft-row");
                     row.set_valign(Align::Center);
 
                     let check_btn = Button::with_label(if item.completed { "✓" } else { " " });

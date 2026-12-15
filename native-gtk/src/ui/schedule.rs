@@ -22,6 +22,8 @@ impl ScheduleView {
         ));
 
         let view_stack = Stack::new();
+        view_stack.set_hhomogeneous(false);
+        view_stack.set_vhomogeneous(false);
         view_stack.set_vexpand(true);
         root.append(&view_stack);
 

@@ -49,6 +49,8 @@ impl ControlCenterView {
         root.set_vexpand(true);
 
         let stack = Stack::new();
+        stack.set_hhomogeneous(false);
+        stack.set_vhomogeneous(false);
         stack.set_vexpand(true);
         root.append(&stack);
 
@@ -79,10 +81,13 @@ impl ControlCenterView {
         stats_box.set_valign(Align::Center);
         let cpu_lbl = Label::new(Some("CPU 0%"));
         cpu_lbl.add_css_class("stat-chip");
+        cpu_lbl.add_css_class("cpu");
         let ram_lbl = Label::new(Some("RAM 0%"));
         ram_lbl.add_css_class("stat-chip");
+        ram_lbl.add_css_class("ram");
         let bat_lbl = Label::new(Some("🔋 --%"));
         bat_lbl.add_css_class("stat-chip");
+        bat_lbl.add_css_class("bat");
         stats_box.append(&cpu_lbl);
         stats_box.append(&ram_lbl);
         stats_box.append(&bat_lbl);
@@ -151,8 +156,8 @@ impl ControlCenterView {
         main_col.append(&toggles_row);
 
         // 3. Sliders (Volume, Mic, Brightness)
-        let sliders_card = GtkBox::new(Orientation::Vertical, 6);
-        sliders_card.add_css_class("glass-tile");
+        let sliders_card = GtkBox::new(Orientation::Vertical, 7);
+        sliders_card.add_css_class("soft-panel");
 
         // Volume row
         let vol_row = GtkBox::new(Orientation::Horizontal, 6);
@@ -209,6 +214,7 @@ impl ControlCenterView {
 
         // 5. Notification History
         let notif_hdr = GtkBox::new(Orientation::Horizontal, 6);
+        notif_hdr.add_css_class("section-divider");
         let notif_sec = Label::new(Some("🔔 RIWAYAT NOTIFIKASI"));
         notif_sec.add_css_class("section-title");
         notif_sec.set_hexpand(true);
@@ -781,7 +787,7 @@ impl ControlCenterView {
         } else {
             for n in data.notifications.iter().take(6) {
                 let row = GtkBox::new(Orientation::Horizontal, 6);
-                row.add_css_class("glass-tile");
+                row.add_css_class("soft-row");
                 let col = GtkBox::new(Orientation::Vertical, 1);
                 col.set_hexpand(true);
                 let title = Label::new(Some(&format!("{} • {}", n.summary, n.time_str)));

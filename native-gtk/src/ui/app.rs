@@ -80,22 +80,22 @@ fn dimensions_for(data: &AppData) -> (i32, i32, bool) {
         IslandMode::Tucked => (180, 2, false),
         IslandMode::Compact => {
             if data.active_notification.is_some() {
-                (440, 74, false)
+                (444, 76, false)
             } else {
-                (330, 34, false)
+                (332, 34, false)
             }
         }
         IslandMode::Expanded => {
             let (w, h) = match data.tab {
-                ExpandedTab::Controls => (440, 355),
-                ExpandedTab::Tasks => (415, 345),
-                ExpandedTab::Kuliah => (450, 365),
-                ExpandedTab::Notification => (440, 290),
+                ExpandedTab::Controls => (446, 360),
+                ExpandedTab::Tasks => (412, 345),
+                ExpandedTab::Kuliah => (456, 365),
+                ExpandedTab::Notification => (440, 280),
                 ExpandedTab::Music => {
                     if data.is_lyrics_open {
-                        (465, 365)
+                        (480, 440)
                     } else {
-                        (395, 225)
+                        (396, 206)
                     }
                 }
             };
@@ -504,8 +504,10 @@ pub fn build_ui(app: &Application) {
     hdr_bar.append(&close_btn);
     expanded_card.append(&hdr_bar);
 
-    // Tab content stack
+    // Tab content stack (non-homogeneous so window dynamically resizes width & height per tab!)
     let tab_stack = Stack::new();
+    tab_stack.set_hhomogeneous(false);
+    tab_stack.set_vhomogeneous(false);
     tab_stack.set_vexpand(true);
     tab_stack.set_transition_type(StackTransitionType::Crossfade);
     tab_stack.set_transition_duration(110);
@@ -707,24 +709,19 @@ pub fn build_ui(app: &Application) {
             let data = st.borrow().clone();
             let (w, h, focus) = dimensions_for(&data);
 
-            if *lg.borrow() != (w, h, focus) {
-                *lg.borrow_mut() = (w, h, focus);
-                win.set_default_size(w, h);
-                if data.mode == IslandMode::Expanded {
-                    ecard.set_size_request(w - 16, h - 10);
-                }
-                window_ops::i3_configure_window(w, h, focus, data.screen_width);
-            }
-
+            // Switch visible views FIRST so GTK4 computes accurate minimum size for the target tab
             match data.mode {
                 IslandMode::Tucked => {
+                    ecard.set_size_request(-1, -1);
                     mstack.set_visible_child_name("tucked");
                 }
                 IslandMode::Compact => {
+                    ecard.set_size_request(-1, -1);
                     cw.update(&data);
                     mstack.set_visible_child_name("compact");
                 }
                 IslandMode::Expanded => {
+                    ecard.set_size_request(w - 10, h - 8);
                     mstack.set_visible_child_name("expanded");
                     for (btn, tab) in [
                         (&b_ctrl, ExpandedTab::Controls),
@@ -769,6 +766,16 @@ pub fn build_ui(app: &Application) {
                         }
                     }
                 }
+            }
+
+            if *lg.borrow() != (w, h, focus) {
+                *lg.borrow_mut() = (w, h, focus);
+                win.set_default_size(w, h);
+                win.queue_resize();
+                let sw = data.screen_width;
+                glib::idle_add_local_once(move || {
+                    window_ops::i3_configure_window(w, h, focus, sw);
+                });
             }
         });
         *sync_ui_holder.borrow_mut() = Some(sync);
@@ -1045,16 +1052,24 @@ pub fn build_ui(app: &Application) {
     }
 
     // === LOW-POWER PERIODIC POLLING ===
-    // Lightweight poll: every 3s when visible, every 9s when tucked
+    // When Music lyrics are open, poll every 1s so synced lyric highlighting tracks smoothly!
+    // Otherwise 3s when visible, 9s when tucked
     {
         let st = state.clone();
         let tr_l = trigger_light_refresh.clone();
         let tick_counter = Rc::new(RefCell::new(0u32));
-        glib::timeout_add_local(Duration::from_secs(3), move || {
-            let mode = st.borrow().mode;
+        glib::timeout_add_local(Duration::from_secs(1), move || {
+            let (mode, lyrics_open, is_music) = {
+                let d = st.borrow();
+                (d.mode, d.is_lyrics_open, d.tab == ExpandedTab::Music)
+            };
             let mut c = tick_counter.borrow_mut();
             *c += 1;
-            if mode != IslandMode::Tucked || (*c % 3 == 0) {
+            if mode == IslandMode::Expanded && is_music && lyrics_open {
+                tr_l();
+            } else if mode != IslandMode::Tucked && (*c % 3 == 0) {
+                tr_l();
+            } else if *c % 9 == 0 {
                 tr_l();
             }
             glib::ControlFlow::Continue
