@@ -1,0 +1,143 @@
+pub mod app;
+pub mod compact;
+pub mod control_center;
+pub mod music;
+pub mod schedule;
+pub mod tasks;
+
+use crate::services::{
+    audio::VolumeState,
+    battery::BatteryState,
+    brightness::BrightnessState,
+    hardware::HardwareEventPayload,
+    mpris::MediaState,
+    network::NetworkState,
+    notifications::NotificationPayload,
+    system_stats::SystemState,
+    system_toggles::{BluetoothState, PrinterInfo, UsbDriveInfo},
+};
+
+const ARCH_LOGO_PNG: &[u8] = include_bytes!("arch_logo.png");
+
+/// Crisp official Arch Linux logo image (#1793d1) rendered from embedded 32x32 PNG
+pub fn arch_logo_image(pixel_size: i32) -> gtk4::Image {
+    let img = if let Ok(tex) = gtk4::gdk::Texture::from_bytes(&gtk4::glib::Bytes::from_static(ARCH_LOGO_PNG)) {
+        gtk4::Image::from_paintable(Some(&tex))
+    } else {
+        gtk4::Image::from_icon_name("network-wireless-symbolic")
+    };
+    img.set_pixel_size(pixel_size);
+    img
+}
+
+/// Remove GTK4 Scale's built-in wheel scroll controller so scrolling inside Control Center
+/// scrolls the page cleanly instead of accidentally changing volume/mic/brightness!
+pub fn disable_scale_scroll(scale: &gtk4::Scale) {
+    use gtk4::prelude::*;
+    let model = scale.observe_controllers();
+    let mut to_remove: Vec<gtk4::EventController> = Vec::new();
+    for i in 0..model.n_items() {
+        if let Some(obj) = model.item(i) {
+            if obj.downcast_ref::<gtk4::EventControllerScroll>().is_some() {
+                if let Ok(ctrl) = obj.downcast::<gtk4::EventController>() {
+                    to_remove.push(ctrl);
+                }
+            }
+        }
+    }
+    for ctrl in to_remove {
+        scale.remove_controller(&ctrl);
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IslandMode {
+    Tucked,
+    Compact,
+    Expanded,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExpandedTab {
+    Controls,
+    Music,
+    Tasks,
+    Kuliah,
+    Notification,
+}
+
+#[derive(Debug, Clone)]
+pub struct AppData {
+    pub mode: IslandMode,
+    pub tab: ExpandedTab,
+    pub is_hovered: bool,
+    pub has_modal_open: bool,
+    pub is_lyrics_open: bool,
+    pub screen_width: i32,
+
+    pub media: Option<MediaState>,
+    pub battery: Option<BatteryState>,
+    pub network: NetworkState,
+    pub volume: VolumeState,
+    pub mic: VolumeState,
+    pub brightness: BrightnessState,
+    pub system: SystemState,
+    pub bluetooth: BluetoothState,
+    pub airplane_mode: bool,
+    pub usb_drives: Vec<UsbDriveInfo>,
+    pub printers: Vec<PrinterInfo>,
+
+    pub active_notification: Option<NotificationPayload>,
+    pub selected_notification: Option<NotificationPayload>,
+    pub notifications: Vec<NotificationPayload>,
+    pub active_hardware: Option<HardwareEventPayload>,
+    pub hud_label: Option<(String, u8)>, // (type: "volume"|"brightness", value)
+}
+
+impl Default for AppData {
+    fn default() -> Self {
+        Self {
+            mode: IslandMode::Tucked,
+            tab: ExpandedTab::Controls,
+            is_hovered: false,
+            has_modal_open: false,
+            is_lyrics_open: false,
+            screen_width: 1920,
+            media: None,
+            battery: None,
+            network: NetworkState {
+                connected: false,
+                network_type: "disconnected".into(),
+                ssid: None,
+                signal_percent: 0,
+                ethernet_connected: false,
+                wifi_enabled: true,
+            },
+            volume: VolumeState { volume: 50, muted: false },
+            mic: VolumeState { volume: 50, muted: false },
+            brightness: BrightnessState { brightness: 50 },
+            system: SystemState {
+                cpu_percent: 0,
+                ram_used_mb: 0,
+                ram_total_mb: 0,
+                ram_percent: 0,
+                uptime_secs: 0,
+            },
+            bluetooth: BluetoothState {
+                enabled: false,
+                connected_device: None,
+                connected_mac: None,
+                battery_percent: None,
+                devices: Vec::new(),
+            },
+            airplane_mode: false,
+            usb_drives: Vec::new(),
+            printers: Vec::new(),
+            active_notification: None,
+            selected_notification: None,
+            notifications: Vec::new(),
+            active_hardware: None,
+            hud_label: None,
+        }
+    }
+}

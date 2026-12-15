@@ -1,0 +1,26 @@
+[package]
+name = "arch-island-gtk"
+version = "0.2.0"
+edition = "2024"
+description = "Ultra-lightweight native GTK4 Dynamic Island for Arch Linux + i3wm"
+
+[[bin]]
+name = "arch-island"
+path = "src/main.rs"
+
+[build-dependencies]
+cc = "1.0"
+
+[dependencies]
+gtk4 = { version = "0.9", features = ["v4_12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = "0.4"
+ureq = { version = "2", features = ["json"] }
+
+[profile.release]
+codegen-units = 16
+lto = false
+opt-level = 2
+panic = "abort"
+strip = true
