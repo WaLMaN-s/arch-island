@@ -51,7 +51,8 @@ pub struct ControlCenterView {
     bt_btn: Button,
     bt_sub_lbl: Label,
     rec_tile: GtkBox,
-    rec_main_btn: Button,
+    rec_icon_lbl: Label,
+    rec_title_lbl: Label,
     rec_sub_lbl: Label,
     air_tile: GtkBox,
     air_btn: Button,
@@ -179,130 +180,181 @@ impl ControlCenterView {
         top_row.append(&stats_box);
         main_col.append(&top_row);
 
-        // 2. Fedora-style 2x2 Quick Toggles Grid (Wi-Fi/QR, Bluetooth, Display/Proyektor, Pesawat)
-        let toggles_row1 = GtkBox::new(Orientation::Horizontal, 6);
+        // 2. Fedora GNOME-style Unified 2x2 Quick Settings Pills (ZERO box-in-box!)
+        let toggles_row1 = GtkBox::new(Orientation::Horizontal, 8);
         toggles_row1.set_homogeneous(true);
 
-        // Tile 1: Wi-Fi / Arch Network + QR
-        let wifi_tile = GtkBox::new(Orientation::Vertical, 2);
-        wifi_tile.add_css_class("glass-tile");
-        let wifi_hdr = GtkBox::new(Orientation::Horizontal, 4);
+        // Pill 1: Wi-Fi / Arch Network + QR
+        let wifi_tile = GtkBox::new(Orientation::Horizontal, 0);
+        wifi_tile.add_css_class("qs-pill");
         let wifi_btn = Button::new();
-        wifi_btn.add_css_class("pill-btn");
+        wifi_btn.add_css_class("qs-main");
         wifi_btn.set_hexpand(true);
         wifi_btn.set_cursor_from_name(Some("pointer"));
-        let wifi_btn_content = GtkBox::new(Orientation::Horizontal, 5);
-        wifi_btn_content.set_halign(Align::Center);
-        let wifi_arch_img = crate::ui::arch_logo_image(14);
+        let wifi_inner = GtkBox::new(Orientation::Horizontal, 8);
+        wifi_inner.set_valign(Align::Center);
+        let wifi_arch_img = crate::ui::arch_logo_image(16);
         wifi_arch_img.set_visible(false);
         let wifi_off_ico = Label::new(Some("📶"));
+        wifi_off_ico.add_css_class("qs-icon");
+        let wifi_txt_col = GtkBox::new(Orientation::Vertical, 0);
+        wifi_txt_col.set_hexpand(true);
         let wifi_title_lbl = Label::new(Some("Wi-Fi"));
-        wifi_btn_content.append(&wifi_arch_img);
-        wifi_btn_content.append(&wifi_off_ico);
-        wifi_btn_content.append(&wifi_title_lbl);
-        wifi_btn.set_child(Some(&wifi_btn_content));
-        let wifi_list_btn = Button::with_label("▾");
-        wifi_list_btn.add_css_class("icon-btn");
-        wifi_list_btn.set_cursor_from_name(Some("pointer"));
-        wifi_list_btn.set_tooltip_text(Some("Pilih Wi-Fi / Share & Scan QR"));
-        wifi_hdr.append(&wifi_btn);
-        wifi_hdr.append(&wifi_list_btn);
+        wifi_title_lbl.add_css_class("qs-title");
+        wifi_title_lbl.set_xalign(0.0);
+        wifi_title_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
         let wifi_sub_lbl = Label::new(Some("Terputus"));
-        wifi_sub_lbl.add_css_class("sub-label");
+        wifi_sub_lbl.add_css_class("qs-sub");
         wifi_sub_lbl.set_xalign(0.0);
         wifi_sub_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-        wifi_tile.append(&wifi_hdr);
-        wifi_tile.append(&wifi_sub_lbl);
+        wifi_txt_col.append(&wifi_title_lbl);
+        wifi_txt_col.append(&wifi_sub_lbl);
+        wifi_inner.append(&wifi_arch_img);
+        wifi_inner.append(&wifi_off_ico);
+        wifi_inner.append(&wifi_txt_col);
+        wifi_btn.set_child(Some(&wifi_inner));
+        let wifi_list_btn = Button::with_label("›");
+        wifi_list_btn.add_css_class("qs-chevron");
+        wifi_list_btn.set_cursor_from_name(Some("pointer"));
+        wifi_list_btn.set_tooltip_text(Some("Pilih Wi-Fi / Share & Scan QR"));
+        wifi_tile.append(&wifi_btn);
+        wifi_tile.append(&wifi_list_btn);
 
-        // Tile 2: Bluetooth
-        let bt_tile = GtkBox::new(Orientation::Vertical, 2);
-        bt_tile.add_css_class("glass-tile");
-        let bt_hdr = GtkBox::new(Orientation::Horizontal, 4);
-        let bt_btn = Button::with_label("🎧 Bluetooth");
-        bt_btn.add_css_class("pill-btn");
+        // Pill 2: Bluetooth
+        let bt_tile = GtkBox::new(Orientation::Horizontal, 0);
+        bt_tile.add_css_class("qs-pill");
+        let bt_btn = Button::new();
+        bt_btn.add_css_class("qs-main");
         bt_btn.set_hexpand(true);
         bt_btn.set_cursor_from_name(Some("pointer"));
-        let bt_list_btn = Button::with_label("▾");
-        bt_list_btn.add_css_class("icon-btn");
-        bt_list_btn.set_cursor_from_name(Some("pointer"));
-        bt_list_btn.set_tooltip_text(Some("Perangkat Bluetooth"));
-        bt_hdr.append(&bt_btn);
-        bt_hdr.append(&bt_list_btn);
+        let bt_inner = GtkBox::new(Orientation::Horizontal, 8);
+        bt_inner.set_valign(Align::Center);
+        let bt_ico = Label::new(Some("🎧"));
+        bt_ico.add_css_class("qs-icon");
+        let bt_txt_col = GtkBox::new(Orientation::Vertical, 0);
+        bt_txt_col.set_hexpand(true);
+        let bt_title_lbl = Label::new(Some("Bluetooth"));
+        bt_title_lbl.add_css_class("qs-title");
+        bt_title_lbl.set_xalign(0.0);
         let bt_sub_lbl = Label::new(Some("Mati"));
-        bt_sub_lbl.add_css_class("sub-label");
+        bt_sub_lbl.add_css_class("qs-sub");
         bt_sub_lbl.set_xalign(0.0);
         bt_sub_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-        bt_tile.append(&bt_hdr);
-        bt_tile.append(&bt_sub_lbl);
+        bt_txt_col.append(&bt_title_lbl);
+        bt_txt_col.append(&bt_sub_lbl);
+        bt_inner.append(&bt_ico);
+        bt_inner.append(&bt_txt_col);
+        bt_btn.set_child(Some(&bt_inner));
+        let bt_list_btn = Button::with_label("›");
+        bt_list_btn.add_css_class("qs-chevron");
+        bt_list_btn.set_cursor_from_name(Some("pointer"));
+        bt_list_btn.set_tooltip_text(Some("Perangkat Bluetooth"));
+        bt_tile.append(&bt_btn);
+        bt_tile.append(&bt_list_btn);
 
         toggles_row1.append(&wifi_tile);
         toggles_row1.append(&bt_tile);
         main_col.append(&toggles_row1);
 
-        let toggles_row2 = GtkBox::new(Orientation::Horizontal, 6);
+        let toggles_row2 = GtkBox::new(Orientation::Horizontal, 8);
         toggles_row2.set_homogeneous(true);
 
-        // Tile 3: Rekam Layar (Screen Recorder)
-        let rec_tile = GtkBox::new(Orientation::Vertical, 2);
-        rec_tile.add_css_class("glass-tile");
-        let rec_hdr = GtkBox::new(Orientation::Horizontal, 4);
-        let rec_main_btn = Button::with_label("⏺ Rekam Layar");
-        rec_main_btn.add_css_class("pill-btn");
+        // Pill 3: Rekam Layar (Screen Recorder)
+        let rec_tile = GtkBox::new(Orientation::Horizontal, 0);
+        rec_tile.add_css_class("qs-pill");
+        let rec_main_btn = Button::new();
+        rec_main_btn.add_css_class("qs-main");
         rec_main_btn.set_hexpand(true);
         rec_main_btn.set_cursor_from_name(Some("pointer"));
-        rec_main_btn.set_tooltip_text(Some("Buka menu Rekam Layar (atau klik untuk Stop)"));
-        let rec_arrow = Button::with_label("›");
-        rec_arrow.add_css_class("icon-btn");
-        rec_arrow.set_cursor_from_name(Some("pointer"));
-        rec_hdr.append(&rec_main_btn);
-        rec_hdr.append(&rec_arrow);
+        rec_main_btn.set_tooltip_text(Some("Buka Rekam Layar (atau klik langsung untuk Stop)"));
+        let rec_inner = GtkBox::new(Orientation::Horizontal, 8);
+        rec_inner.set_valign(Align::Center);
+        let rec_icon_lbl = Label::new(Some("⏺"));
+        rec_icon_lbl.add_css_class("qs-icon");
+        let rec_txt_col = GtkBox::new(Orientation::Vertical, 0);
+        rec_txt_col.set_hexpand(true);
+        let rec_title_lbl = Label::new(Some("Rekam Layar"));
+        rec_title_lbl.add_css_class("qs-title");
+        rec_title_lbl.set_xalign(0.0);
+        rec_title_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
         let rec_sub_lbl = Label::new(Some("Siap • MP4"));
-        rec_sub_lbl.add_css_class("sub-label");
+        rec_sub_lbl.add_css_class("qs-sub");
         rec_sub_lbl.set_xalign(0.0);
         rec_sub_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-        rec_tile.append(&rec_hdr);
-        rec_tile.append(&rec_sub_lbl);
+        rec_txt_col.append(&rec_title_lbl);
+        rec_txt_col.append(&rec_sub_lbl);
+        rec_inner.append(&rec_icon_lbl);
+        rec_inner.append(&rec_txt_col);
+        rec_main_btn.set_child(Some(&rec_inner));
+        let rec_arrow = Button::with_label("›");
+        rec_arrow.add_css_class("qs-chevron");
+        rec_arrow.set_cursor_from_name(Some("pointer"));
+        rec_tile.append(&rec_main_btn);
+        rec_tile.append(&rec_arrow);
 
-        // Tile 4: Airplane Mode
-        let air_tile = GtkBox::new(Orientation::Vertical, 2);
-        air_tile.add_css_class("glass-tile");
-        let air_btn = Button::with_label("✈ Mode Pesawat");
-        air_btn.add_css_class("pill-btn");
+        // Pill 4: Airplane Mode
+        let air_tile = GtkBox::new(Orientation::Horizontal, 0);
+        air_tile.add_css_class("qs-pill");
+        let air_btn = Button::new();
+        air_btn.add_css_class("qs-main");
+        air_btn.add_css_class("full-pill");
         air_btn.set_hexpand(true);
         air_btn.set_cursor_from_name(Some("pointer"));
         air_btn.set_tooltip_text(Some("Nyalakan / matikan Mode Pesawat"));
+        let air_inner = GtkBox::new(Orientation::Horizontal, 8);
+        air_inner.set_valign(Align::Center);
+        let air_ico = Label::new(Some("✈"));
+        air_ico.add_css_class("qs-icon");
+        let air_txt_col = GtkBox::new(Orientation::Vertical, 0);
+        air_txt_col.set_hexpand(true);
+        let air_title_lbl = Label::new(Some("Mode Pesawat"));
+        air_title_lbl.add_css_class("qs-title");
+        air_title_lbl.set_xalign(0.0);
         let air_sub_lbl = Label::new(Some("Mati"));
-        air_sub_lbl.add_css_class("sub-label");
+        air_sub_lbl.add_css_class("qs-sub");
         air_sub_lbl.set_xalign(0.0);
+        air_txt_col.append(&air_title_lbl);
+        air_txt_col.append(&air_sub_lbl);
+        air_inner.append(&air_ico);
+        air_inner.append(&air_txt_col);
+        air_btn.set_child(Some(&air_inner));
         air_tile.append(&air_btn);
-        air_tile.append(&air_sub_lbl);
 
         toggles_row2.append(&rec_tile);
         toggles_row2.append(&air_tile);
         main_col.append(&toggles_row2);
 
-        // Conditional Hardware Banner: Display / Proyektor (ONLY visible when HDMI/DP/VGA/USB-C display is connected!)
-        let disp_tile = GtkBox::new(Orientation::Horizontal, 8);
-        disp_tile.add_css_class("glass-tile");
+        // Conditional Unified Banner: Display / Proyektor (ONLY visible when external monitor/projector is connected!)
+        let disp_tile = GtkBox::new(Orientation::Horizontal, 0);
+        disp_tile.add_css_class("qs-pill");
         disp_tile.add_css_class("active-green");
-        disp_tile.set_valign(Align::Center);
-        let disp_info_col = GtkBox::new(Orientation::Vertical, 1);
+        let disp_open_btn = Button::new();
+        disp_open_btn.add_css_class("qs-main");
+        disp_open_btn.add_css_class("full-pill");
+        disp_open_btn.set_hexpand(true);
+        disp_open_btn.set_cursor_from_name(Some("pointer"));
+        let disp_inner = GtkBox::new(Orientation::Horizontal, 8);
+        disp_inner.set_valign(Align::Center);
+        let disp_ico = Label::new(Some("🖥"));
+        disp_ico.add_css_class("qs-icon");
+        let disp_info_col = GtkBox::new(Orientation::Vertical, 0);
         disp_info_col.set_hexpand(true);
-        let disp_title_lbl = Label::new(Some("🖥 Display / Proyektor Terhubung"));
-        disp_title_lbl.add_css_class("notif-title");
+        let disp_title_lbl = Label::new(Some("Proyektor / Monitor Terhubung"));
+        disp_title_lbl.add_css_class("qs-title");
         disp_title_lbl.set_xalign(0.0);
         disp_title_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-        let disp_sub_lbl = Label::new(Some("Siap diatur"));
-        disp_sub_lbl.add_css_class("sub-label");
+        let disp_sub_lbl = Label::new(Some("Klik untuk atur Mirror / Extend"));
+        disp_sub_lbl.add_css_class("qs-sub");
         disp_sub_lbl.set_xalign(0.0);
         disp_sub_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
         disp_info_col.append(&disp_title_lbl);
         disp_info_col.append(&disp_sub_lbl);
-        let disp_open_btn = Button::with_label("Atur ›");
-        disp_open_btn.add_css_class("pill-btn");
-        disp_open_btn.add_css_class("success");
-        disp_open_btn.set_cursor_from_name(Some("pointer"));
-        disp_tile.append(&disp_info_col);
+        let disp_chev = Label::new(Some("Atur ›"));
+        disp_chev.add_css_class("qs-sub");
+        disp_inner.append(&disp_ico);
+        disp_inner.append(&disp_info_col);
+        disp_inner.append(&disp_chev);
+        disp_open_btn.set_child(Some(&disp_inner));
         disp_tile.append(&disp_open_btn);
         disp_tile.set_visible(false);
         main_col.append(&disp_tile);
@@ -788,7 +840,8 @@ impl ControlCenterView {
         aud_lbl.set_xalign(0.0);
         rec_page.append(&aud_lbl);
 
-        let aud_row = GtkBox::new(Orientation::Horizontal, 4);
+        let aud_row = GtkBox::new(Orientation::Horizontal, 3);
+        aud_row.add_css_class("seg-bar");
         aud_row.set_homogeneous(true);
         let btn_aud_none = Button::with_label("🔇 Tanpa");
         let btn_aud_sys = Button::with_label("🔊 Sistem");
@@ -1240,7 +1293,7 @@ impl ControlCenterView {
                         status_c.set_text(&format!("Ditemukan {} jaringan", nets.len()));
                         for net in nets {
                             let row = GtkBox::new(Orientation::Horizontal, 6);
-                            row.add_css_class("glass-tile");
+                            row.add_css_class("flat-row");
                             if net.in_use {
                                 row.add_css_class("active-green");
                             }
@@ -1807,7 +1860,8 @@ impl ControlCenterView {
             bt_btn,
             bt_sub_lbl,
             rec_tile,
-            rec_main_btn,
+            rec_icon_lbl,
+            rec_title_lbl,
             rec_sub_lbl,
             air_tile,
             air_btn,
@@ -1923,9 +1977,9 @@ impl ControlCenterView {
         if data.recorder.is_recording {
             let dur = screen_recorder::fmt_duration(data.recorder.elapsed_secs);
             self.rec_tile.add_css_class("active-red");
-            self.rec_main_btn.add_css_class("danger");
-            self.rec_main_btn.set_label(&format!("⏹ Stop ({})", dur));
-            self.rec_sub_lbl.set_text("🔴 Sedang merekam layar...");
+            self.rec_icon_lbl.set_text("⏹");
+            self.rec_title_lbl.set_text(&format!("Stop ({})", dur));
+            self.rec_sub_lbl.set_text("Sedang merekam...");
             self.rec_start_box.set_visible(false);
             self.rec_stop_btn.set_visible(true);
             self.rec_stop_btn
@@ -1934,8 +1988,8 @@ impl ControlCenterView {
                 .set_text(&format!("🔴 Merekam aktif • Durasi {}", dur));
         } else {
             self.rec_tile.remove_css_class("active-red");
-            self.rec_main_btn.remove_css_class("danger");
-            self.rec_main_btn.set_label("⏺ Rekam Layar");
+            self.rec_icon_lbl.set_text("⏺");
+            self.rec_title_lbl.set_text("Rekam Layar");
             self.rec_sub_lbl.set_text("Siap • MP4");
             self.rec_start_box.set_visible(true);
             self.rec_stop_btn.set_visible(false);
@@ -1947,7 +2001,7 @@ impl ControlCenterView {
         if let Some(ref ext) = data.display.external_name {
             self.disp_tile.set_visible(true);
             self.disp_title_lbl
-                .set_text(&format!("🖥 Proyektor / Monitor ({})", ext));
+                .set_text(&format!("Proyektor / Monitor ({})", ext));
             let disp_lbl = if data.display.mode_label.is_empty() {
                 "Terhubung • Klik Atur"
             } else {
@@ -2079,7 +2133,7 @@ impl ControlCenterView {
         }
         for drive in &data.usb_drives {
             let row = GtkBox::new(Orientation::Horizontal, 6);
-            row.add_css_class("glass-tile");
+            row.add_css_class("flat-row");
             row.add_css_class("active-blue");
             let lbl = Label::new(Some(&format!(
                 "🔌 {} ({})",
@@ -2104,7 +2158,7 @@ impl ControlCenterView {
         }
         for prn in &data.printers {
             let row = GtkBox::new(Orientation::Horizontal, 6);
-            row.add_css_class("glass-tile");
+            row.add_css_class("flat-row");
             row.add_css_class("active-green");
             let lbl = Label::new(Some(&format!("🖨 {} • {}", prn.name, prn.status)));
             lbl.set_hexpand(true);
@@ -2134,7 +2188,7 @@ impl ControlCenterView {
         } else {
             for dev in &data.bluetooth.devices {
                 let row = GtkBox::new(Orientation::Horizontal, 6);
-                row.add_css_class("glass-tile");
+                row.add_css_class("flat-row");
                 if dev.connected {
                     row.add_css_class("active-blue");
                 }
@@ -2187,7 +2241,7 @@ impl ControlCenterView {
         } else {
             for n in data.notifications.iter().take(6) {
                 let row = GtkBox::new(Orientation::Horizontal, 6);
-                row.add_css_class("soft-row");
+                row.add_css_class("flat-row");
                 let col = GtkBox::new(Orientation::Vertical, 1);
                 col.set_hexpand(true);
                 let title = Label::new(Some(&format!("{} • {}", n.summary, n.time_str)));

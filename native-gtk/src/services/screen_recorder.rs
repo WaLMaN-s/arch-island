@@ -225,7 +225,7 @@ pub fn start_recording(
     let out_path = dir.join(format!("arch-rec-{}.mp4", ts));
     let out_str = out_path.to_string_lossy().to_string();
 
-    let display = std::env::var("DISPLAY").unwrap_or_else(|_| ":0.0".into());
+    let display = std::env::var("DISPLAY").unwrap_or_else(|_| ":0".into());
     let video_size = format!("{}x{}", reg.width, reg.height);
     let grab_input = format!("{}+{},{}", display, reg.x, reg.y);
 
@@ -234,8 +234,6 @@ pub fn start_recording(
         "-hide_banner".into(),
         "-loglevel".into(),
         "error".into(),
-        "-thread_queue_size".into(),
-        "512".into(),
         "-f".into(),
         "x11grab".into(),
         "-framerate".into(),
@@ -251,51 +249,23 @@ pub fn start_recording(
         RecordAudioMode::None => {}
         RecordAudioMode::System => {
             if let Some(mon) = get_default_pulse_monitor() {
-                args.extend([
-                    "-thread_queue_size".into(),
-                    "512".into(),
-                    "-f".into(),
-                    "pulse".into(),
-                    "-i".into(),
-                    mon,
-                ]);
+                args.extend(["-f".into(), "pulse".into(), "-i".into(), mon]);
                 audio_inputs = 1;
             }
         }
         RecordAudioMode::Mic => {
             if let Some(mic) = get_default_pulse_mic() {
-                args.extend([
-                    "-thread_queue_size".into(),
-                    "512".into(),
-                    "-f".into(),
-                    "pulse".into(),
-                    "-i".into(),
-                    mic,
-                ]);
+                args.extend(["-f".into(), "pulse".into(), "-i".into(), mic]);
                 audio_inputs = 1;
             }
         }
         RecordAudioMode::Both => {
             if let Some(mon) = get_default_pulse_monitor() {
-                args.extend([
-                    "-thread_queue_size".into(),
-                    "512".into(),
-                    "-f".into(),
-                    "pulse".into(),
-                    "-i".into(),
-                    mon,
-                ]);
+                args.extend(["-f".into(), "pulse".into(), "-i".into(), mon]);
                 audio_inputs += 1;
             }
             if let Some(mic) = get_default_pulse_mic() {
-                args.extend([
-                    "-thread_queue_size".into(),
-                    "512".into(),
-                    "-f".into(),
-                    "pulse".into(),
-                    "-i".into(),
-                    mic,
-                ]);
+                args.extend(["-f".into(), "pulse".into(), "-i".into(), mic]);
                 audio_inputs += 1;
             }
         }
@@ -329,13 +299,30 @@ pub fn start_recording(
 
     args.extend(["-movflags".into(), "+faststart".into(), out_str.clone()]);
 
-    let child = Command::new("ffmpeg")
+    let mut child = Command::new("ffmpeg")
         .args(&args)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("Gagal menjalankan ffmpeg: {}", e))?;
+
+    // Verify ffmpeg stays alive (catches any immediate input/audio/display errors cleanly)
+    std::thread::sleep(std::time::Duration::from_millis(280));
+    if let Ok(Some(status)) = child.try_wait() {
+        let mut err_msg = String::new();
+        if let Some(mut se) = child.stderr.take() {
+            use std::io::Read;
+            let _ = se.read_to_string(&mut err_msg);
+        }
+        let first_line = err_msg
+            .lines()
+            .find(|l| !l.trim().is_empty())
+            .unwrap_or("ffmpeg berhenti tiba-tiba")
+            .trim()
+            .to_string();
+        return Err(format!("Gagal rekam ({}): {}", status, first_line));
+    }
 
     {
         let mut guard = state_lock()
