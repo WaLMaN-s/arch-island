@@ -1,0 +1,161 @@
+use crate::services::notifications::{self, NotificationPayload};
+use std::process::Command;
+
+pub fn get_primary_screen_width() -> i32 {
+    if let Ok(out) = Command::new("i3-msg").args(["-t", "get_outputs"]).output() {
+        let s = String::from_utf8_lossy(&out.stdout);
+        if let Ok(val) = serde_json::from_str::<serde_json::Value>(&s) {
+            if let Some(arr) = val.as_array() {
+                for o in arr {
+                    if o.get("active").and_then(|v| v.as_bool()) == Some(true) {
+                        if let Some(w) = o.pointer("/rect/width").and_then(|v| v.as_i64()) {
+                            return w as i32;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    1920
+}
+
+pub fn i3_configure_window(width: i32, height: i32, focus: bool, screen_w: i32) {
+    let x = ((screen_w - width) / 2).max(0);
+    let y = 0;
+    let focus_cmd = if focus { ", focus" } else { "" };
+    let i3_cmd = format!(
+        "[class=\"(?i)arch-island|com\\.arch\\.island\"] floating enable, border pixel 0, sticky enable, resize set {} {}, move position {} {}{}",
+        width, height, x, y, focus_cmd
+    );
+    let mut cmd = Command::new("i3-msg");
+    cmd.arg(&i3_cmd);
+    notifications::run_detached(cmd);
+}
+
+pub fn send_desktop_notification(title: &str, body: &str, icon: Option<&str>) {
+    let mut cmd = Command::new("notify-send");
+    cmd.arg(title).arg(body);
+    if let Some(ic) = icon {
+        cmd.arg("-i").arg(ic);
+    }
+    notifications::run_detached(cmd);
+}
+
+pub fn execute_power_action(action: &str) {
+    let action_owned = action.to_string();
+    std::thread::spawn(move || match action_owned.as_str() {
+        "lock" => {
+            if Command::new("loginctl").arg("lock-session").status().is_err() {
+                let _ = Command::new("i3lock").status();
+            }
+        }
+        "suspend" => {
+            let _ = Command::new("systemctl").arg("suspend").status();
+        }
+        "reboot" => {
+            let _ = Command::new("systemctl").arg("reboot").status();
+        }
+        "shutdown" => {
+            let _ = Command::new("systemctl").arg("poweroff").status();
+        }
+        _ => {}
+    });
+}
+
+fn try_i3_focus(criteria: &str) -> bool {
+    Command::new("i3-msg")
+        .arg(format!("{} focus", criteria))
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).contains("\"success\":true"))
+        .unwrap_or(false)
+}
+
+pub fn focus_window_smart(app_name: &str, combined_hint: &str) {
+    let lower = app_name.trim().to_lowercase();
+
+    let known_class: Option<&str> = if lower.contains("firefox") || lower.contains("mozilla") {
+        Some("(?i)firefox|navigator")
+    } else if lower.contains("chromium") || lower.contains("chrome") {
+        Some("(?i)chromium|google-chrome|chrome")
+    } else if lower.contains("brave") {
+        Some("(?i)brave")
+    } else if lower.contains("zen") {
+        Some("(?i)zen")
+    } else if lower.contains("discord") {
+        Some("(?i)discord|vesktop")
+    } else if lower.contains("telegram") {
+        Some("(?i)telegram")
+    } else if lower.contains("whatsapp") {
+        Some("(?i)whatsapp|wasistlos")
+    } else if lower.contains("spotify") {
+        Some("(?i)spotify")
+    } else if lower.contains("code") || lower.contains("vscode") {
+        Some("(?i)code|vscodium")
+    } else {
+        None
+    };
+
+    if combined_hint.contains("whatsapp") && try_i3_focus("[title=\"(?i)whatsapp\"]") {
+        return;
+    }
+    if let Some(cls) = known_class {
+        if try_i3_focus(&format!("[class=\"{}\"]", cls)) {
+            return;
+        }
+    }
+
+    let safe_pattern: String = app_name
+        .trim()
+        .chars()
+        .filter(|c| c.is_alphanumeric() || *c == '-' || *c == '_' || *c == ' ')
+        .collect();
+
+    if !safe_pattern.is_empty() {
+        if try_i3_focus(&format!("[class=\"(?i){}\"]", safe_pattern)) {
+            return;
+        }
+        if try_i3_focus(&format!("[title=\"(?i){}\"]", safe_pattern)) {
+            return;
+        }
+    }
+
+    if combined_hint.contains("whatsapp")
+        || combined_hint.contains("http")
+        || combined_hint.contains(".com")
+        || combined_hint.contains(".id")
+    {
+        let _ = try_i3_focus("[class=\"(?i)firefox|navigator|chromium|google-chrome|brave\"]");
+    }
+}
+
+pub fn activate_notification(payload: NotificationPayload) {
+    std::thread::spawn(move || {
+        if payload.has_action {
+            if let Some(did) = payload.dbus_id {
+                notifications::invoke_dunst_action(did);
+            }
+        } else if let Some(did) = payload.dbus_id {
+            notifications::close_dunst_notification(did);
+        }
+
+        let target_name = payload
+            .desktop_entry
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(&payload.app_name)
+            .to_string();
+
+        let hint = format!("{} {} {}", payload.app_name, payload.summary, payload.body).to_lowercase();
+        focus_window_smart(&target_name, &hint);
+    });
+}
+
+pub fn open_media_player(player: Option<String>) {
+    std::thread::spawn(move || {
+        let target = player
+            .filter(|p| !p.trim().is_empty())
+            .unwrap_or_else(|| "spotify".to_string());
+        let p_lower = target.to_lowercase();
+        focus_window_smart(&target, &p_lower);
+    });
+}
