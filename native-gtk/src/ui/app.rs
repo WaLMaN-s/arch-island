@@ -79,15 +79,15 @@ fn classify_notification(p: &NotificationPayload) -> &'static str {
 /// Target card size (inner visible glass card) per tab
 fn card_dimensions_for(tab: ExpandedTab, lyrics_open: bool) -> (i32, i32) {
     match tab {
-        ExpandedTab::Controls => (404, 296),
-        ExpandedTab::Tasks => (388, 304),
-        ExpandedTab::Kuliah => (424, 336),
-        ExpandedTab::Notification => (408, 250),
+        ExpandedTab::Controls => (444, 352),
+        ExpandedTab::Tasks => (424, 352),
+        ExpandedTab::Kuliah => (462, 378),
+        ExpandedTab::Notification => (444, 296),
         ExpandedTab::Music => {
             if lyrics_open {
-                (448, 392)
+                (480, 412)
             } else {
-                (368, 160)
+                (400, 210)
             }
         }
     }
@@ -99,15 +99,15 @@ fn window_dimensions_for(data: &AppData) -> (i32, i32, bool) {
         IslandMode::Tucked => (180, 2, false),
         IslandMode::Compact => {
             if data.active_notification.is_some() {
-                (472, 104, false)
+                (480, 108, false)
             } else {
-                (366, 56, false)
+                (384, 58, false)
             }
         }
         IslandMode::Expanded => {
             // Stable transparent canvas while expanded so 60fps card morphing has zero X11 jitter
             // and deep box-shadow is never clipped!
-            (490, 434, true)
+            (524, 456, true)
         }
     }
 }
@@ -544,7 +544,8 @@ pub fn build_ui(app: &Application) {
 
     // Power Menu
     let power_btn = Button::with_label("⏻");
-    power_btn.add_css_class("icon-btn");
+    power_btn.add_css_class("header-circle-btn");
+    power_btn.set_cursor_from_name(Some("pointer"));
     power_btn.set_tooltip_text(Some("Menu Daya"));
 
     let power_pop = Popover::new();
@@ -601,8 +602,9 @@ pub fn build_ui(app: &Application) {
     }
 
     let close_btn = Button::with_label("✕");
-    close_btn.add_css_class("icon-btn");
+    close_btn.add_css_class("header-circle-btn");
     close_btn.add_css_class("danger");
+    close_btn.set_cursor_from_name(Some("pointer"));
     let col_btn_cb = collapse_fn.clone();
     close_btn.connect_clicked(move |_| col_btn_cb());
 
@@ -788,12 +790,12 @@ pub fn build_ui(app: &Application) {
 
     // === 60 FPS SMOOTH CUBIC EASE-OUT MORPH ANIMATOR FOR EXPANDED CARD ===
     let morph = Rc::new(RefCell::new(MorphAnim {
-        start_w: 368.0,
-        start_h: 160.0,
-        target_w: 368.0,
-        target_h: 160.0,
-        cur_w: 368.0,
-        cur_h: 160.0,
+        start_w: 400.0,
+        start_h: 210.0,
+        target_w: 400.0,
+        target_h: 210.0,
+        cur_w: 400.0,
+        cur_h: 210.0,
         started_at: Instant::now(),
         active: false,
     }));

@@ -17,6 +17,19 @@ use crate::services::{
     system_toggles::{BluetoothState, PrinterInfo, UsbDriveInfo},
 };
 
+const ARCH_LOGO_PNG: &[u8] = include_bytes!("arch_logo.png");
+
+/// Crisp official Arch Linux logo image (#1793d1) rendered from embedded 32x32 PNG
+pub fn arch_logo_image(pixel_size: i32) -> gtk4::Image {
+    let img = if let Ok(tex) = gtk4::gdk::Texture::from_bytes(&gtk4::glib::Bytes::from_static(ARCH_LOGO_PNG)) {
+        gtk4::Image::from_paintable(Some(&tex))
+    } else {
+        gtk4::Image::from_icon_name("network-wireless-symbolic")
+    };
+    img.set_pixel_size(pixel_size);
+    img
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IslandMode {
     Tucked,

@@ -3,12 +3,13 @@ use crate::services::{
     mpris, window_ops,
 };
 use crate::ui::AppData;
+use gtk4::cairo;
 use gtk4::gdk::Texture;
 use gtk4::glib;
 use gtk4::prelude::*;
 use gtk4::{
-    Align, Box as GtkBox, Button, ContentFit, EventControllerMotion, GestureClick, Label,
-    Orientation, Overflow, Overlay, Picture, Scale, ScrolledWindow, Stack,
+    Align, Box as GtkBox, Button, DrawingArea, EventControllerMotion, GestureClick, Label,
+    Orientation, Overflow, Overlay, Scale, ScrolledWindow, Stack,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -17,7 +18,8 @@ pub struct MusicView {
     pub root: GtkBox,
     stack: Stack,
     album_stack: Stack,
-    album_pic: Picture,
+    album_canvas: DrawingArea,
+    album_surface: Rc<RefCell<Option<cairo::ImageSurface>>>,
     title_lbl: Label,
     artist_lbl: Label,
     player_lbl: Label,
@@ -78,6 +80,43 @@ fn load_art_bytes(art_url: &str) -> Option<Vec<u8>> {
     None
 }
 
+/// Decode any GTK-supported image (JPEG/PNG/WebP) via GdkTexture, center-crop to square,
+/// and prescale ONCE into a crisp exact target_px x target_px Cairo ImageSurface (43 KB RAM).
+fn decode_square_surface(bytes: &[u8], target_px: i32) -> Option<cairo::ImageSurface> {
+    let gbytes = glib::Bytes::from(bytes);
+    let tex = Texture::from_bytes(&gbytes).ok()?;
+    let w = tex.width();
+    let h = tex.height();
+    if w <= 0 || h <= 0 {
+        return None;
+    }
+    let stride = cairo::Format::ARgb32.stride_for_width(w as u32).ok()? as usize;
+    let mut buf = vec![0u8; stride * (h as usize)];
+    tex.download(&mut buf, stride);
+    let src = cairo::ImageSurface::create_for_data(
+        buf,
+        cairo::Format::ARgb32,
+        w,
+        h,
+        stride as i32,
+    )
+    .ok()?;
+
+    let dst = cairo::ImageSurface::create(cairo::Format::ARgb32, target_px, target_px).ok()?;
+    {
+        let cr = cairo::Context::new(&dst).ok()?;
+        let scale = (target_px as f64 / w as f64).max(target_px as f64 / h as f64);
+        let dx = (target_px as f64 - (w as f64) * scale) / 2.0;
+        let dy = (target_px as f64 - (h as f64) * scale) / 2.0;
+        cr.translate(dx, dy);
+        cr.scale(scale, scale);
+        cr.set_source_surface(&src, 0.0, 0.0).ok()?;
+        cr.source().set_filter(cairo::Filter::Good);
+        cr.paint().ok()?;
+    }
+    Some(dst)
+}
+
 impl MusicView {
     pub fn new(
         on_lyrics_toggle: Rc<dyn Fn(bool)>,
@@ -103,14 +142,16 @@ impl MusicView {
         let current_duration: Rc<RefCell<f64>> = Rc::new(RefCell::new(0.0));
 
         // === PAGE 1: COMPACT HORIZONTAL CARD (matches WebKit MusicCard.svelte!) ===
-        let player_page = GtkBox::new(Orientation::Horizontal, 10);
+        let player_page = GtkBox::new(Orientation::Horizontal, 12);
         player_page.set_valign(Align::Center);
         player_page.set_vexpand(true);
 
-        // Left: 96x96 Clickable Album Art with Hover "🎤 Lirik" Overlay!
+        // Left: Strictly locked 104x104 Clickable Album Art with Hover "🎤 Lirik" Overlay!
         let album_frame = GtkBox::new(Orientation::Vertical, 0);
         album_frame.add_css_class("album-frame");
-        album_frame.set_size_request(96, 96);
+        album_frame.set_size_request(104, 104);
+        album_frame.set_hexpand(false);
+        album_frame.set_vexpand(false);
         album_frame.set_overflow(Overflow::Hidden);
         album_frame.set_halign(Align::Center);
         album_frame.set_valign(Align::Center);
@@ -118,23 +159,39 @@ impl MusicView {
         album_frame.set_tooltip_text(Some("Klik gambar album untuk lihat Lirik"));
 
         let album_overlay = Overlay::new();
-        album_overlay.set_size_request(96, 96);
+        album_overlay.set_size_request(104, 104);
+        album_overlay.set_hexpand(false);
+        album_overlay.set_vexpand(false);
 
         let album_stack = Stack::new();
-        album_stack.set_size_request(96, 96);
+        album_stack.set_size_request(104, 104);
+        album_stack.set_hexpand(false);
+        album_stack.set_vexpand(false);
 
         let fallback_disc = Label::new(Some("♫"));
         fallback_disc.add_css_class("album-fallback");
         fallback_disc.set_halign(Align::Center);
         fallback_disc.set_valign(Align::Center);
 
-        let album_pic = Picture::new();
-        album_pic.set_size_request(96, 96);
-        album_pic.set_content_fit(ContentFit::Cover);
-        album_pic.set_can_shrink(true);
+        let album_surface: Rc<RefCell<Option<cairo::ImageSurface>>> = Rc::new(RefCell::new(None));
+        let album_canvas = DrawingArea::new();
+        album_canvas.set_content_width(104);
+        album_canvas.set_content_height(104);
+        album_canvas.set_size_request(104, 104);
+        album_canvas.set_hexpand(false);
+        album_canvas.set_vexpand(false);
+        {
+            let surf_ref = album_surface.clone();
+            album_canvas.set_draw_func(move |_, cr, _, _| {
+                if let Some(ref surf) = *surf_ref.borrow() {
+                    let _ = cr.set_source_surface(surf, 0.0, 0.0);
+                    let _ = cr.paint();
+                }
+            });
+        }
 
         album_stack.add_named(&fallback_disc, Some("fallback"));
-        album_stack.add_named(&album_pic, Some("image"));
+        album_stack.add_named(&album_canvas, Some("image"));
         album_stack.set_visible_child_name("fallback");
         album_overlay.set_child(Some(&album_stack));
 
@@ -403,7 +460,8 @@ impl MusicView {
             root,
             stack,
             album_stack,
-            album_pic,
+            album_canvas,
+            album_surface,
             title_lbl,
             artist_lbl,
             player_lbl,
@@ -497,18 +555,20 @@ impl MusicView {
                 std::thread::spawn(move || {
                     let _ = tx.send(load_art_bytes(&art_url));
                 });
-                let pic = self.album_pic.clone();
+                let canvas = self.album_canvas.clone();
+                let surf_holder = self.album_surface.clone();
                 let astack = self.album_stack.clone();
                 glib::timeout_add_local(std::time::Duration::from_millis(80), move || {
                     if let Ok(bytes_opt) = rx.try_recv() {
                         if let Some(bytes) = bytes_opt {
-                            let gbytes = glib::Bytes::from(&bytes);
-                            if let Ok(tex) = Texture::from_bytes(&gbytes) {
-                                pic.set_paintable(Some(&tex));
+                            if let Some(surf) = decode_square_surface(&bytes, 104) {
+                                *surf_holder.borrow_mut() = Some(surf);
+                                canvas.queue_draw();
                                 astack.set_visible_child_name("image");
                                 return glib::ControlFlow::Break;
                             }
                         }
+                        *surf_holder.borrow_mut() = None;
                         astack.set_visible_child_name("fallback");
                         return glib::ControlFlow::Break;
                     }

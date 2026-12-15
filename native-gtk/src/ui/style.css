@@ -202,19 +202,19 @@ window.background {
 
 /* Expanded Card — Floating Frosted Obsidian with Real Deep Drop Shadow */
 .expanded-card {
-  background-image: linear-gradient(180deg, rgba(19, 22, 35, 0.88), rgba(11, 13, 21, 0.94));
+  background-image: linear-gradient(180deg, rgba(19, 22, 35, 0.89), rgba(11, 13, 21, 0.95));
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 20px;
-  padding: 8px 11px 10px 11px;
+  padding: 10px 14px 12px 14px;
   margin: 6px 18px 26px 18px;
   box-shadow: 0 16px 34px rgba(0, 0, 0, 0.78), 0 4px 12px rgba(0, 0, 0, 0.5);
   color: #f8fafc;
 }
 
 .header-bar {
-  padding-bottom: 5px;
+  padding-bottom: 7px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .tab-pill-box {
@@ -227,8 +227,8 @@ window.background {
   background-color: transparent;
   border: none;
   border-radius: 99px;
-  padding: 2px 8px;
-  font-size: 9.5px;
+  padding: 4px 11px;
+  font-size: 11px;
   font-weight: 700;
   color: #7c87a6;
 }
@@ -243,15 +243,36 @@ window.background {
   color: #93c5fd;
 }
 
+.island-root button.header-circle-btn {
+  background-color: rgba(255, 255, 255, 0.065);
+  border: none;
+  border-radius: 99px;
+  padding: 0;
+  min-width: 24px;
+  min-height: 24px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.island-root button.header-circle-btn:hover {
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.island-root button.header-circle-btn.danger:hover {
+  background-color: rgba(239, 68, 68, 0.28);
+  color: #fca5a5;
+}
+
 .island-root button.icon-btn {
   background-color: rgba(255, 255, 255, 0.06);
   border: none;
-  border-radius: 6px;
-  padding: 1px 4px;
-  font-size: 9.5px;
+  border-radius: 7px;
+  padding: 2px 5px;
+  font-size: 10.5px;
   color: #cbd5e1;
-  min-height: 18px;
-  min-width: 18px;
+  min-height: 22px;
+  min-width: 22px;
 }
 
 .island-root button.icon-btn:hover {
@@ -339,18 +360,18 @@ window.background {
 }
 
 .big-clock {
-  font-size: 19px;
+  font-size: 21px;
   font-weight: 800;
   color: #ffffff;
 }
 
 .sub-label {
-  font-size: 9.5px;
+  font-size: 10.5px;
   color: #94a3b8;
 }
 
 .section-title {
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.5px;
   color: #64748b;
@@ -359,8 +380,8 @@ window.background {
 .stat-chip {
   background-color: rgba(255, 255, 255, 0.055);
   border-radius: 99px;
-  padding: 2px 7px;
-  font-size: 9.5px;
+  padding: 3px 8px;
+  font-size: 10px;
   font-weight: 700;
   color: #e2e8f0;
 }
@@ -384,9 +405,9 @@ window.background {
 .island-root button.pill-btn {
   background-color: rgba(255, 255, 255, 0.065);
   border: none;
-  border-radius: 7px;
-  padding: 2px 7px;
-  font-size: 9.5px;
+  border-radius: 8px;
+  padding: 4px 9px;
+  font-size: 10.5px;
   font-weight: 600;
   color: #e2e8f0;
 }
@@ -549,15 +570,15 @@ button.day-btn.active {
 
 /* Music Card — Exact Compact Layout + Clickable Album Art Overlay */
 .album-frame {
-  min-width: 96px;
-  min-height: 96px;
+  min-width: 104px;
+  min-height: 104px;
   border-radius: 14px;
   background-image: linear-gradient(135deg, rgba(31, 35, 53, 0.95), rgba(22, 22, 30, 0.95));
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
 }
 
 .album-fallback {
-  font-size: 30px;
+  font-size: 32px;
   font-weight: 700;
   color: #7aa2f7;
 }
@@ -586,25 +607,25 @@ button.day-btn.active {
 }
 
 .music-title {
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 800;
   color: #ffffff;
 }
 
 .music-artist {
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 500;
   color: #bb9af7;
 }
 
 .music-status-playing {
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
   color: #73daca;
 }
 
 .music-status-paused {
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
   color: #94a3b8;
 }
@@ -613,10 +634,10 @@ button.day-btn.active {
   background-color: rgba(255, 255, 255, 0.05);
   border: none;
   border-radius: 99px;
-  min-width: 24px;
-  min-height: 24px;
+  min-width: 28px;
+  min-height: 28px;
   padding: 0;
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: #c0caf5;
 }
 
@@ -629,10 +650,10 @@ button.day-btn.active {
   background-color: #e2e8f0;
   border: none;
   border-radius: 99px;
-  min-width: 28px;
-  min-height: 28px;
+  min-width: 34px;
+  min-height: 34px;
   padding: 0;
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 800;
   color: #0b0d15;
 }

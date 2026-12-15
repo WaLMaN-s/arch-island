@@ -23,7 +23,11 @@ pub struct ControlCenterView {
     cpu_lbl: Label,
     ram_lbl: Label,
     bat_lbl: Label,
+    wifi_tile: GtkBox,
     wifi_btn: Button,
+    wifi_arch_img: gtk4::Image,
+    wifi_off_ico: Label,
+    wifi_title_lbl: Label,
     wifi_sub_lbl: Label,
     bt_btn: Button,
     bt_sub_lbl: Label,
@@ -99,16 +103,28 @@ impl ControlCenterView {
         // 2. Quick Toggles (Wi-Fi, Bluetooth, Airplane)
         let toggles_row = GtkBox::new(Orientation::Horizontal, 6);
 
-        // Wi-Fi tile
+        // Wi-Fi tile (shows official Arch Linux logo when connected!)
         let wifi_tile = GtkBox::new(Orientation::Vertical, 3);
         wifi_tile.add_css_class("glass-tile");
         wifi_tile.set_hexpand(true);
         let wifi_hdr = GtkBox::new(Orientation::Horizontal, 4);
-        let wifi_btn = Button::with_label("📶 Wi-Fi");
+        let wifi_btn = Button::new();
         wifi_btn.add_css_class("pill-btn");
         wifi_btn.set_hexpand(true);
+        wifi_btn.set_cursor_from_name(Some("pointer"));
+        let wifi_btn_content = GtkBox::new(Orientation::Horizontal, 5);
+        wifi_btn_content.set_halign(Align::Center);
+        let wifi_arch_img = crate::ui::arch_logo_image(14);
+        wifi_arch_img.set_visible(false);
+        let wifi_off_ico = Label::new(Some("📶"));
+        let wifi_title_lbl = Label::new(Some("Wi-Fi"));
+        wifi_btn_content.append(&wifi_arch_img);
+        wifi_btn_content.append(&wifi_off_ico);
+        wifi_btn_content.append(&wifi_title_lbl);
+        wifi_btn.set_child(Some(&wifi_btn_content));
         let wifi_list_btn = Button::with_label("▾");
         wifi_list_btn.add_css_class("icon-btn");
+        wifi_list_btn.set_cursor_from_name(Some("pointer"));
         wifi_list_btn.set_tooltip_text(Some("Pilih jaringan Wi-Fi"));
         wifi_hdr.append(&wifi_btn);
         wifi_hdr.append(&wifi_list_btn);
@@ -592,7 +608,11 @@ impl ControlCenterView {
             cpu_lbl,
             ram_lbl,
             bat_lbl,
+            wifi_tile,
             wifi_btn,
+            wifi_arch_img,
+            wifi_off_ico,
+            wifi_title_lbl,
             wifi_sub_lbl,
             bt_btn,
             bt_sub_lbl,
@@ -630,7 +650,19 @@ impl ControlCenterView {
             }
         }
 
-        // Wi-Fi
+        // Wi-Fi / Arch Network (official Arch Linux logo when connected!)
+        if data.network.connected {
+            self.wifi_tile.add_css_class("active-blue");
+            self.wifi_arch_img.set_visible(true);
+            self.wifi_off_ico.set_visible(false);
+            self.wifi_title_lbl.set_text("Arch Network");
+        } else {
+            self.wifi_tile.remove_css_class("active-blue");
+            self.wifi_arch_img.set_visible(false);
+            self.wifi_off_ico.set_visible(true);
+            self.wifi_title_lbl.set_text("Wi-Fi");
+        }
+
         if data.network.wifi_enabled {
             self.wifi_btn.add_css_class("active");
             self.wifi_sub_lbl.set_text(

@@ -16,7 +16,7 @@ pub struct CompactWidgets {
     pub root: GtkBox,
     stack: Stack,
     // Default view
-    left_label: Label,
+    left_stack: Stack,
     date_label: Label,
     clock_label: Label,
     printer_pill: Label,
@@ -55,13 +55,29 @@ impl CompactWidgets {
 
         // === 1. DEFAULT COMPACT BAR ===
         let default_row = GtkBox::new(Orientation::Horizontal, 8);
-        default_row.set_size_request(302, 32);
+        default_row.set_size_request(320, 34);
         default_row.set_valign(Align::Center);
         default_row.set_cursor_from_name(Some("pointer"));
 
-        let left_label = Label::new(Some(""));
-        left_label.add_css_class("compact-arch");
-        left_label.set_halign(Align::Start);
+        let left_stack = Stack::new();
+        left_stack.set_hhomogeneous(false);
+        left_stack.set_vhomogeneous(false);
+        left_stack.set_halign(Align::Start);
+        left_stack.set_valign(Align::Center);
+
+        let arch_img = crate::ui::arch_logo_image(14);
+        arch_img.set_tooltip_text(Some("Arch Linux • Terhubung"));
+
+        let playing_lbl = Label::new(Some("♫"));
+        playing_lbl.add_css_class("compact-playing");
+
+        let offline_lbl = Label::new(Some("✕"));
+        offline_lbl.add_css_class("compact-offline");
+
+        left_stack.add_named(&arch_img, Some("arch"));
+        left_stack.add_named(&playing_lbl, Some("playing"));
+        left_stack.add_named(&offline_lbl, Some("offline"));
+        left_stack.set_visible_child_name("arch");
 
         let center_box = GtkBox::new(Orientation::Horizontal, 5);
         center_box.set_hexpand(true);
@@ -96,7 +112,7 @@ impl CompactWidgets {
         right_box.append(&bt_pill);
         right_box.append(&bat_label);
 
-        default_row.append(&left_label);
+        default_row.append(&left_stack);
         default_row.append(&center_box);
         default_row.append(&right_box);
 
@@ -260,7 +276,7 @@ impl CompactWidgets {
         Self {
             root,
             stack,
-            left_label,
+            left_stack,
             date_label,
             clock_label,
             printer_pill,
@@ -287,27 +303,13 @@ impl CompactWidgets {
         self.clock_label.set_text(&now.format("%H:%M").to_string());
         self.date_label.set_text(&now.format("%a, %b %d").to_string());
 
-        // Left status icon
-        self.left_label.remove_css_class("compact-arch");
-        self.left_label.remove_css_class("compact-playing");
-        self.left_label.remove_css_class("compact-offline");
-        if let Some(ref m) = data.media {
-            if m.status == "Playing" {
-                self.left_label.set_text("♫");
-                self.left_label.add_css_class("compact-playing");
-            } else if data.network.connected {
-                self.left_label.set_text("◈");
-                self.left_label.add_css_class("compact-arch");
-            } else {
-                self.left_label.set_text("✕");
-                self.left_label.add_css_class("compact-offline");
-            }
+        // Left status icon: Music Playing -> Arch Linux logo when connected -> Offline
+        if data.media.as_ref().map(|m| m.status == "Playing").unwrap_or(false) {
+            self.left_stack.set_visible_child_name("playing");
         } else if data.network.connected {
-            self.left_label.set_text("◈");
-            self.left_label.add_css_class("compact-arch");
+            self.left_stack.set_visible_child_name("arch");
         } else {
-            self.left_label.set_text("✕");
-            self.left_label.add_css_class("compact-offline");
+            self.left_stack.set_visible_child_name("offline");
         }
 
         // Right cluster pills
