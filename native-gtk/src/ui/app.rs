@@ -78,15 +78,15 @@ fn classify_notification(p: &NotificationPayload) -> &'static str {
     }
 }
 
-/// Target card size (inner visible glass card) per tab
-fn card_dimensions_for(tab: ExpandedTab, lyrics_open: bool) -> (i32, i32) {
-    match tab {
+/// Target card size (inner visible glass card) per tab (Tasks & Kuliah dynamically fit content!)
+fn card_dimensions_for(data: &AppData) -> (i32, i32) {
+    match data.tab {
         ExpandedTab::Controls => (450, 386),
-        ExpandedTab::Tasks => (424, 352),
-        ExpandedTab::Kuliah => (462, 378),
+        ExpandedTab::Tasks => (424, data.tasks_target_h.clamp(182, 396)),
+        ExpandedTab::Kuliah => (462, data.kuliah_target_h.clamp(210, 412)),
         ExpandedTab::Notification => (444, 296),
         ExpandedTab::Music => {
-            if lyrics_open {
+            if data.is_lyrics_open {
                 (480, 412)
             } else {
                 (400, 210)
@@ -731,8 +731,42 @@ pub fn build_ui(app: &Application) {
         trigger_light_refresh.clone(),
     ));
 
-    let tasks_view = Rc::new(TasksView::new(set_modal_lock.clone()));
-    let schedule_view = Rc::new(ScheduleView::new(None, set_modal_lock.clone()));
+    let tasks_view = Rc::new(TasksView::new(set_modal_lock.clone(), {
+        let st = state.clone();
+        let sync = call_sync.clone();
+        Rc::new(move |h| {
+            let changed = {
+                let mut d = st.borrow_mut();
+                if d.tasks_target_h != h {
+                    d.tasks_target_h = h;
+                    d.mode == IslandMode::Expanded && d.tab == ExpandedTab::Tasks
+                } else {
+                    false
+                }
+            };
+            if changed {
+                sync();
+            }
+        })
+    }));
+    let schedule_view = Rc::new(ScheduleView::new(None, set_modal_lock.clone(), {
+        let st = state.clone();
+        let sync = call_sync.clone();
+        Rc::new(move |h| {
+            let changed = {
+                let mut d = st.borrow_mut();
+                if d.kuliah_target_h != h {
+                    d.kuliah_target_h = h;
+                    d.mode == IslandMode::Expanded && d.tab == ExpandedTab::Kuliah
+                } else {
+                    false
+                }
+            };
+            if changed {
+                sync();
+            }
+        })
+    }));
 
     // Notification Detail Pane
     let notif_detail_page = GtkBox::new(Orientation::Vertical, 7);
@@ -973,7 +1007,7 @@ pub fn build_ui(app: &Application) {
                 }
                 IslandMode::Expanded => {
                     crev.set_reveal_child(false);
-                    let (tw, th) = card_dimensions_for(data.tab, data.is_lyrics_open);
+                    let (tw, th) = card_dimensions_for(&data);
                     {
                         let mut anim = m_anim.borrow_mut();
                         if prev_mode != IslandMode::Expanded {
@@ -1168,16 +1202,86 @@ pub fn build_ui(app: &Application) {
         widget.add_controller(m);
     }
 
-    // Keyboard shortcuts (Esc to collapse)
+    // Keyboard shortcuts (Capture phase: direct Left/Right tab switch WITHOUT pressing Enter, Esc to collapse)
     let key_ctrl = EventControllerKey::new();
+    key_ctrl.set_propagation_phase(gtk4::PropagationPhase::Capture);
     {
         let st = state.clone();
         let col = collapse_fn.clone();
+        let sync = call_sync.clone();
+        let mv = music_view.clone();
+        let cv = control_view.clone();
+        let tr_h = trigger_heavy_refresh.clone();
+        let win = window.clone();
+        let pop = power_pop.clone();
+        const CYCLE_TABS: [ExpandedTab; 4] = [
+            ExpandedTab::Controls,
+            ExpandedTab::Music,
+            ExpandedTab::Tasks,
+            ExpandedTab::Kuliah,
+        ];
         key_ctrl.connect_key_pressed(move |_, key, _, _| {
-            if key == gtk4::gdk::Key::Escape && st.borrow().mode == IslandMode::Expanded {
-                col();
+            if st.borrow().mode != IslandMode::Expanded {
+                return glib::Propagation::Proceed;
+            }
+
+            if key == gtk4::gdk::Key::Escape {
+                if pop.is_visible() {
+                    pop.popdown();
+                } else {
+                    col();
+                }
                 return glib::Propagation::Stop;
             }
+
+            if key == gtk4::gdk::Key::Right || key == gtk4::gdk::Key::Left {
+                // Keep normal arrow behavior ONLY when typing inside a text input
+                if let Some(fw) = gtk4::prelude::GtkWindowExt::focus(&win) {
+                    if fw.is::<gtk4::Text>()
+                        || fw.is::<gtk4::Entry>()
+                        || fw.is::<gtk4::PasswordEntry>()
+                    {
+                        return glib::Propagation::Proceed;
+                    }
+                }
+
+                if pop.is_visible() {
+                    pop.popdown();
+                }
+
+                let next_tab = {
+                    let mut d = st.borrow_mut();
+                    let cur_idx = CYCLE_TABS
+                        .iter()
+                        .position(|&t| t == d.tab)
+                        .unwrap_or(0);
+                    let next_idx = if key == gtk4::gdk::Key::Right {
+                        (cur_idx + 1) % CYCLE_TABS.len()
+                    } else {
+                        (cur_idx + CYCLE_TABS.len() - 1) % CYCLE_TABS.len()
+                    };
+                    let target = CYCLE_TABS[next_idx];
+                    d.tab = target;
+                    d.selected_notification = None;
+                    if target != ExpandedTab::Music {
+                        d.is_lyrics_open = false;
+                        mv.close_lyrics();
+                    }
+                    if target != ExpandedTab::Controls {
+                        cv.stop_active_scanners();
+                    }
+                    target
+                };
+
+                // Clear button focus ring so arrows never get stuck on a header button
+                gtk4::prelude::GtkWindowExt::set_focus(&win, gtk4::Widget::NONE);
+                if next_tab == ExpandedTab::Controls {
+                    tr_h();
+                }
+                sync();
+                return glib::Propagation::Stop;
+            }
+
             glib::Propagation::Proceed
         });
     }

@@ -9,7 +9,11 @@ pub struct ScheduleView {
 }
 
 impl ScheduleView {
-    pub fn new(initial_day: Option<String>, set_modal_lock: Rc<dyn Fn(bool)>) -> Self {
+    pub fn new(
+        initial_day: Option<String>,
+        set_modal_lock: Rc<dyn Fn(bool)>,
+        on_height_change: Rc<dyn Fn(i32)>,
+    ) -> Self {
         let root = GtkBox::new(Orientation::Vertical, 8);
         root.set_vexpand(true);
 
@@ -66,6 +70,8 @@ impl ScheduleView {
 
         let scroll = ScrolledWindow::new();
         scroll.set_vexpand(true);
+        scroll.set_min_content_height(0);
+        scroll.set_propagate_natural_height(false);
         scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
         let list_box = GtkBox::new(Orientation::Vertical, 6);
         scroll.set_child(Some(&list_box));
@@ -187,6 +193,7 @@ impl ScheduleView {
             let ej = entry_jamke.clone();
             let el = entry_lecturer.clone();
             let lock = set_modal_lock.clone();
+            let on_h = on_height_change.clone();
             Rc::new(move |cls: Option<CollegeClass>| {
                 if let Some(c) = cls {
                     *eid.borrow_mut() = Some(c.id);
@@ -210,15 +217,22 @@ impl ScheduleView {
                 sync();
                 lock(true);
                 st.set_visible_child_name("form");
+                on_h(324);
             })
         };
+
+        let render_fn: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(None));
 
         let close_form_fn = {
             let st = view_stack.clone();
             let lock = set_modal_lock.clone();
+            let rf = render_fn.clone();
             Rc::new(move || {
                 lock(false);
                 st.set_visible_child_name("list");
+                if let Some(ref f) = *rf.borrow() {
+                    f();
+                }
             })
         };
 
@@ -232,7 +246,6 @@ impl ScheduleView {
 
         // Render list function
         let day_buttons = Rc::new(day_buttons);
-        let render_fn: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(None));
         {
             let sched_r = schedule.clone();
             let sday_r = selected_day.clone();
@@ -242,6 +255,8 @@ impl ScheduleView {
             let list_r = list_box.clone();
             let of_r = open_form_fn.clone();
             let self_ref = render_fn.clone();
+            let on_h = on_height_change.clone();
+            let st_v = view_stack.clone();
 
             let f: Rc<dyn Fn()> = Rc::new(move || {
                 while let Some(child) = list_r.first_child() {
@@ -262,9 +277,26 @@ impl ScheduleView {
                 }
 
                 let day_items: Vec<CollegeClass> = items.into_iter().filter(|c| c.day == cur_day).collect();
+
+                // Compute dynamic height matching exact number of classes on this day!
+                if st_v.visible_child_name().as_deref() != Some("form") {
+                    let mut target_h: i32 = 68 + 35 + 41; // card chrome + top bar + day tabs
+                    if day_items.is_empty() {
+                        target_h += 72;
+                    } else {
+                        for cls in &day_items {
+                            let extra_wrap = if cls.title.chars().count() > 28 { 16 } else { 0 };
+                            target_h += 60 + extra_wrap + 6;
+                        }
+                        target_h += 34; // Reset button + bottom breathing room
+                    }
+                    on_h(target_h.clamp(210, 412));
+                }
+
                 if day_items.is_empty() {
                     let empty_box = GtkBox::new(Orientation::Vertical, 8);
-                    empty_box.set_margin_top(26);
+                    empty_box.set_margin_top(10);
+                    empty_box.set_margin_bottom(6);
                     empty_box.set_halign(Align::Center);
                     let lbl = Label::new(Some(&format!("Tidak ada jadwal kuliah hari {}! 🎉", cur_day)));
                     lbl.add_css_class("sub-label");
