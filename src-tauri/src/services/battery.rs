@@ -1,6 +1,5 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::process::Command;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BatteryState {
@@ -10,6 +9,27 @@ pub struct BatteryState {
     pub time_remaining: Option<String>,
     pub power_watts: f64,
     pub warning_level: String,
+}
+
+fn read_sysfs_u64(path: &str) -> Option<u64> {
+    fs::read_to_string(path).ok()?.trim().parse::<u64>().ok()
+}
+
+fn format_hours(hours: f64) -> Option<String> {
+    if !hours.is_finite() || hours <= 0.0 || hours > 99.0 {
+        return None;
+    }
+    let total_mins = (hours * 60.0).round() as u64;
+    if total_mins == 0 {
+        return None;
+    }
+    let h = total_mins / 60;
+    let m = total_mins % 60;
+    if h > 0 {
+        Some(format!("{}h {}m", h, m))
+    } else {
+        Some(format!("{}m", m))
+    }
 }
 
 pub fn get_battery_state() -> Option<BatteryState> {
@@ -36,29 +56,23 @@ pub fn get_battery_state() -> Option<BatteryState> {
         "none".to_string()
     };
 
-    // Quick upower query for time remaining and power rate
-    let mut time_remaining: Option<String> = None;
-    let mut power_watts: f64 = 0.0;
+    // Pure sysfs calculation (0 subprocesses — replaces spawning `upower` every poll)
+    let power_now_uw = read_sysfs_u64(&format!("{}/power_now", bat_path)).unwrap_or(0);
+    let energy_now_uwh = read_sysfs_u64(&format!("{}/energy_now", bat_path)).unwrap_or(0);
+    let energy_full_uwh = read_sysfs_u64(&format!("{}/energy_full", bat_path)).unwrap_or(0);
 
-    if let Ok(output) = Command::new("upower")
-        .args(["-i", "/org/freedesktop/UPower/devices/battery_BAT0"])
-        .output()
-    {
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        for line in stdout.lines() {
-            let line = line.trim();
-            if line.starts_with("time to empty:") {
-                time_remaining = Some(line.replace("time to empty:", "").trim().to_string());
-            } else if line.starts_with("time to full:") {
-                time_remaining = Some(line.replace("time to full:", "").trim().to_string());
-            } else if line.starts_with("energy-rate:") {
-                let parts: Vec<&str> = line.split_whitespace().collect();
-                if parts.len() >= 2 {
-                    power_watts = parts[1].parse().unwrap_or(0.0);
-                }
-            }
+    let power_watts = ((power_now_uw as f64) / 1_000_000.0 * 10.0).round() / 10.0;
+    let time_remaining = if power_now_uw > 100_000 {
+        if status_str == "discharging" && energy_now_uwh > 0 {
+            format_hours(energy_now_uwh as f64 / power_now_uw as f64)
+        } else if status_str == "charging" && energy_full_uwh > energy_now_uwh {
+            format_hours((energy_full_uwh - energy_now_uwh) as f64 / power_now_uw as f64)
+        } else {
+            None
         }
-    }
+    } else {
+        None
+    };
 
     Some(BatteryState {
         percentage,

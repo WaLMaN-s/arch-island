@@ -162,11 +162,9 @@
     width: 330px;
     max-width: 100%;
     height: 32px;
-    /* Elegant translucent dark glassmorphism (not pitch black) */
-    background: rgba(16, 18, 27, 0.85);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    /* Lightweight dark glass (avoids heavy WebKitGTK backdrop-filter GPU churn) */
+    background: rgba(14, 16, 25, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.12);
     border-top: none;
     border-radius: 0 0 16px 16px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);

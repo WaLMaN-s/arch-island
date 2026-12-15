@@ -11,9 +11,12 @@ fn check_single_instance() -> bool {
     if Path::new(lock_path).exists() {
         if let Ok(content) = fs::read_to_string(lock_path) {
             if let Ok(pid) = content.trim().parse::<i32>() {
-                if Path::new(&format!("/proc/{}", pid)).exists() {
-                    eprintln!("arch-island is already running (PID: {}). Exiting.", pid);
-                    return false;
+                let proc_comm = format!("/proc/{}/comm", pid);
+                if let Ok(comm) = fs::read_to_string(proc_comm) {
+                    if comm.trim() == "arch-island" {
+                        eprintln!("arch-island is already running (PID: {}). Exiting.", pid);
+                        return false;
+                    }
                 }
             }
         }

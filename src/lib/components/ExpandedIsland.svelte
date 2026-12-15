@@ -95,6 +95,9 @@
     if (isLyricsMode) {
       handleLyricsToggle(false);
     }
+    if (tab === 'controls') {
+      systemStore.refreshControlCenter();
+    }
     applyMorph(tab, false);
   }
 
@@ -130,6 +133,10 @@
 
   onMount(() => {
     window.focus();
+    systemStore.refreshAll();
+    if (currentTab === 'controls') {
+      systemStore.refreshControlCenter();
+    }
     requestAnimationFrame(() => {
       controlTabBtn?.focus();
     });
@@ -365,45 +372,26 @@
     </div>
   </div>
 
-  <!-- Content Stack: Smooth crossfade transitions -->
+  <!-- Content Stack: Lazy-mounted active tab only (cuts WebKit DOM & RAM) -->
   <div class="card-content-stack">
-    <div
-      class="tab-pane"
-      class:active={currentTab === 'music'}
-      class:inactive={currentTab !== 'music'}
-    >
-      <MusicCard onLyricsToggle={handleLyricsToggle} />
-    </div>
-
-    <div
-      class="tab-pane"
-      class:active={currentTab === 'controls'}
-      class:inactive={currentTab !== 'controls'}
-    >
-      <ControlCenter />
-    </div>
-
-    <div
-      class="tab-pane"
-      class:active={currentTab === 'tasks'}
-      class:inactive={currentTab !== 'tasks'}
-    >
-      <TodoList />
-    </div>
-
-    <div
-      class="tab-pane"
-      class:active={currentTab === 'kuliah'}
-      class:inactive={currentTab !== 'kuliah'}
-    >
-      <CollegeSchedule />
-    </div>
-
-    <div
-      class="tab-pane"
-      class:active={currentTab === 'notification'}
-      class:inactive={currentTab !== 'notification'}
-    >
+    {#if currentTab === 'music'}
+      <div class="tab-pane active">
+        <MusicCard onLyricsToggle={handleLyricsToggle} />
+      </div>
+    {:else if currentTab === 'controls'}
+      <div class="tab-pane active">
+        <ControlCenter />
+      </div>
+    {:else if currentTab === 'tasks'}
+      <div class="tab-pane active">
+        <TodoList />
+      </div>
+    {:else if currentTab === 'kuliah'}
+      <div class="tab-pane active">
+        <CollegeSchedule />
+      </div>
+    {:else if currentTab === 'notification'}
+      <div class="tab-pane active">
       {#if islandState.selectedNotification}
         {@const notif = islandState.selectedNotification}
         {@const storedItem = systemStore.notifications.find((n) => n.id === notif.id)}
@@ -468,7 +456,8 @@
           </div>
         </div>
       {/if}
-    </div>
+      </div>
+    {/if}
   </div>
 </div>
 
@@ -476,10 +465,8 @@
   .expanded-card {
     box-sizing: border-box;
     user-select: none;
-    background: rgba(16, 18, 27, 0.88);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(14, 16, 25, 0.95);
+    border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 20px;
     box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
     display: flex;
@@ -590,7 +577,6 @@
     gap: 2px;
     box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
     z-index: 100;
-    backdrop-filter: blur(16px);
   }
 
   .power-item {

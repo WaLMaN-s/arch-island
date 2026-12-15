@@ -7,37 +7,65 @@ use std::process::Command;
 
 #[tauri::command]
 pub async fn get_battery_state() -> Option<BatteryState> {
-    battery::get_battery_state()
+    tokio::task::spawn_blocking(battery::get_battery_state)
+        .await
+        .ok()
+        .flatten()
 }
 
 #[tauri::command]
 pub async fn get_network_state() -> NetworkState {
-    network::get_network_state()
+    tokio::task::spawn_blocking(network::get_network_state)
+        .await
+        .unwrap_or(NetworkState {
+            connected: false,
+            network_type: "disconnected".to_string(),
+            ssid: None,
+            signal_percent: 0,
+            ethernet_connected: false,
+            wifi_enabled: true,
+        })
 }
 
 #[tauri::command]
 pub async fn get_system_state() -> SystemState {
-    system_stats::get_system_state()
+    tokio::task::spawn_blocking(system_stats::get_system_state)
+        .await
+        .unwrap_or(SystemState {
+            cpu_percent: 0,
+            ram_used_mb: 0,
+            ram_total_mb: 0,
+            ram_percent: 0,
+            uptime_secs: 0,
+        })
 }
 
 #[tauri::command]
 pub async fn toggle_wifi(enabled: bool) -> Result<(), String> {
-    network::toggle_wifi(enabled)
+    tokio::task::spawn_blocking(move || network::toggle_wifi(enabled))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 pub async fn scan_wifi_networks() -> Result<Vec<WifiNetworkInfo>, String> {
-    Ok(network::scan_wifi_networks())
+    tokio::task::spawn_blocking(network::scan_wifi_networks)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub async fn connect_wifi(ssid: String, password: Option<String>) -> Result<(), String> {
-    network::connect_wifi(&ssid, password.as_deref())
+    tokio::task::spawn_blocking(move || network::connect_wifi(&ssid, password.as_deref()))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 pub async fn disconnect_wifi() -> Result<(), String> {
-    network::disconnect_wifi()
+    tokio::task::spawn_blocking(network::disconnect_wifi)
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -94,37 +122,57 @@ pub async fn activate_notification(
 
 #[tauri::command]
 pub async fn get_bluetooth_state() -> BluetoothState {
-    system_toggles::get_bluetooth_state()
+    tokio::task::spawn_blocking(system_toggles::get_bluetooth_state)
+        .await
+        .unwrap_or(BluetoothState {
+            enabled: false,
+            connected_device: None,
+            connected_mac: None,
+            battery_percent: None,
+            devices: Vec::new(),
+        })
 }
 
 #[tauri::command]
 pub async fn toggle_bluetooth(enabled: bool) -> Result<(), String> {
-    system_toggles::toggle_bluetooth(enabled)
+    tokio::task::spawn_blocking(move || system_toggles::toggle_bluetooth(enabled))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 pub async fn connect_bluetooth(mac: String) -> Result<(), String> {
-    system_toggles::connect_bluetooth(mac)
+    tokio::task::spawn_blocking(move || system_toggles::connect_bluetooth(mac))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 pub async fn disconnect_bluetooth(mac: String) -> Result<(), String> {
-    system_toggles::disconnect_bluetooth(mac)
+    tokio::task::spawn_blocking(move || system_toggles::disconnect_bluetooth(mac))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 pub async fn get_airplane_mode() -> bool {
-    system_toggles::get_airplane_mode()
+    tokio::task::spawn_blocking(system_toggles::get_airplane_mode)
+        .await
+        .unwrap_or(false)
 }
 
 #[tauri::command]
 pub async fn toggle_airplane_mode(enabled: bool) -> Result<(), String> {
-    system_toggles::toggle_airplane_mode(enabled)
+    tokio::task::spawn_blocking(move || system_toggles::toggle_airplane_mode(enabled))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 pub async fn get_usb_drives() -> Vec<UsbDriveInfo> {
-    system_toggles::get_usb_drives()
+    tokio::task::spawn_blocking(system_toggles::get_usb_drives)
+        .await
+        .unwrap_or_default()
 }
 
 #[tauri::command]
@@ -134,7 +182,9 @@ pub fn open_file_manager(target_path: Option<String>) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn get_printers() -> Vec<PrinterInfo> {
-    system_toggles::get_printers()
+    tokio::task::spawn_blocking(system_toggles::get_printers)
+        .await
+        .unwrap_or_default()
 }
 
 #[tauri::command]

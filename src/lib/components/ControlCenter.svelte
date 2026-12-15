@@ -1221,8 +1221,7 @@
   .wifi-overlay {
     position: absolute;
     inset: -10px;
-    background: rgba(10, 12, 18, 0.85);
-    backdrop-filter: blur(16px);
+    background: rgba(10, 12, 18, 0.94);
     border-radius: 26px;
     display: flex;
     align-items: center;

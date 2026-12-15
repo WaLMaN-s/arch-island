@@ -1,15 +1,16 @@
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::io::{BufRead, BufReader};
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::thread;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HardwareEventPayload {
-    pub kind: String,        // "charger", "usb", "audio"
+    pub kind: String,        // "charger", "usb", "audio", "display", "printer"
     pub status: String,      // "connected", "disconnected"
     pub title: String,
     pub subtitle: String,
@@ -19,12 +20,36 @@ pub struct HardwareEventPayload {
 
 fn play_sound(sound_name: &str) {
     let sound_path = format!("/usr/share/sounds/freedesktop/stereo/{}.oga", sound_name);
+    let sound_name_owned = sound_name.to_string();
     if Path::new(&sound_path).exists() {
-        let _ = Command::new("pw-play")
-            .arg(&sound_path)
-            .spawn()
-            .or_else(|_| Command::new("paplay").arg(&sound_path).spawn())
-            .or_else(|_| Command::new("canberra-gtk-play").args(["-i", sound_name]).spawn());
+        thread::spawn(move || {
+            let ok = Command::new("pw-play")
+                .arg(&sound_path)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false);
+            if !ok {
+                let ok2 = Command::new("paplay")
+                    .arg(&sound_path)
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status()
+                    .map(|s| s.success())
+                    .unwrap_or(false);
+                if !ok2 {
+                    let _ = Command::new("canberra-gtk-play")
+                        .args(["-i", &sound_name_owned])
+                        .stdin(Stdio::null())
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .status();
+                }
+            }
+        });
     }
 }
 
@@ -41,7 +66,6 @@ fn read_ac_online() -> bool {
         }
     }
 
-    // Fallback: check battery status
     if let Ok(status) = fs::read_to_string("/sys/class/power_supply/BAT0/status") {
         let st = status.trim().to_lowercase();
         return st == "charging" || st == "full";
@@ -57,10 +81,23 @@ fn read_bat_percentage() -> u8 {
         .unwrap_or(70)
 }
 
+/// Fast single-pass scan of USB device IDs from sysfs (no nested O(N^2) directory reads)
+fn get_usb_device_ids() -> HashSet<String> {
+    let mut ids = HashSet::new();
+    if let Ok(entries) = fs::read_dir("/sys/bus/usb/devices") {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if !name.contains(':') && !name.starts_with("usb") {
+                ids.insert(name);
+            }
+        }
+    }
+    ids
+}
+
 fn is_usb_printer(dev: &str) -> bool {
     let prefix = format!("{}:", dev);
-    let usb_dir = Path::new("/sys/bus/usb/devices");
-    if let Ok(entries) = fs::read_dir(usb_dir) {
+    if let Ok(entries) = fs::read_dir("/sys/bus/usb/devices") {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
             if name.starts_with(&prefix) {
@@ -74,23 +111,6 @@ fn is_usb_printer(dev: &str) -> bool {
         }
     }
     false
-}
-
-fn get_active_usb_devices() -> HashMap<String, (String, bool)> {
-    let mut devices = HashMap::new();
-    let usb_dir = Path::new("/sys/bus/usb/devices");
-    if let Ok(entries) = fs::read_dir(usb_dir) {
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().to_string();
-            // Filter out root hubs and interface descriptors (which contain ':')
-            if !name.contains(':') && !name.starts_with("usb") {
-                let product = get_usb_product_name(&name);
-                let printer = is_usb_printer(&name);
-                devices.insert(name, (product, printer));
-            }
-        }
-    }
-    devices
 }
 
 fn get_usb_product_name(dev: &str) -> String {
@@ -135,20 +155,88 @@ fn get_active_external_displays() -> HashSet<String> {
     connected
 }
 
+/// Event-driven headphone jack monitor using `pactl subscribe` (0% idle CPU, replaces 800ms polling!)
+fn start_audio_port_monitor(app_handle: AppHandle) {
+    thread::spawn(move || {
+        let mut last_audio_port = get_audio_port();
+
+        let child = match Command::new("pactl")
+            .arg("subscribe")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+        {
+            Ok(c) => c,
+            Err(_) => return,
+        };
+
+        if let Some(stdout) = child.stdout {
+            let reader = BufReader::new(stdout);
+            for line_res in reader.lines() {
+                let line = match line_res {
+                    Ok(l) => l,
+                    Err(_) => break,
+                };
+                // Only re-check active port when a sink or card changes
+                if !line.contains("on sink") && !line.contains("on card") {
+                    continue;
+                }
+                let current_audio_port = get_audio_port();
+                if !current_audio_port.is_empty() && current_audio_port != last_audio_port {
+                    if current_audio_port.contains("headphones") {
+                        play_sound("device-added");
+                        let payload = HardwareEventPayload {
+                            kind: "audio".to_string(),
+                            status: "connected".to_string(),
+                            title: "Headphones Connected".to_string(),
+                            subtitle: "Audio output switched".to_string(),
+                            icon: "headphones".to_string(),
+                            percentage: None,
+                        };
+                        let _ = app_handle.emit("hardware_event", payload);
+                    } else if last_audio_port.contains("headphones") {
+                        play_sound("device-removed");
+                        let payload = HardwareEventPayload {
+                            kind: "audio".to_string(),
+                            status: "disconnected".to_string(),
+                            title: "Headphones Disconnected".to_string(),
+                            subtitle: "Speaker audio restored".to_string(),
+                            icon: "headphones".to_string(),
+                            percentage: None,
+                        };
+                        let _ = app_handle.emit("hardware_event", payload);
+                    }
+                    last_audio_port = current_audio_port;
+                }
+            }
+        }
+    });
+}
+
 pub fn start_hardware_monitor(app_handle: AppHandle) {
+    // Event-driven audio port monitor (no polling!)
+    start_audio_port_monitor(app_handle.clone());
+
+    // Lightweight pure-sysfs loop (0 subprocesses per tick!)
     thread::spawn(move || {
         let mut last_ac = read_ac_online();
-        let mut last_usb = get_active_usb_devices();
-        let mut last_audio_port = get_audio_port();
+        let mut known_usb: HashMap<String, (String, bool)> = get_usb_device_ids()
+            .into_iter()
+            .map(|id| {
+                let prod = get_usb_product_name(&id);
+                let prn = is_usb_printer(&id);
+                (id, (prod, prn))
+            })
+            .collect();
         let mut last_displays = get_active_external_displays();
 
-        // Initial delay to let the app start up cleanly
         thread::sleep(Duration::from_millis(1500));
 
         loop {
-            thread::sleep(Duration::from_millis(800));
+            thread::sleep(Duration::from_millis(2000));
 
-            // 1. Check AC / Charger
+            // 1. Check AC / Charger (pure sysfs)
             let current_ac = read_ac_online();
             if current_ac != last_ac {
                 last_ac = current_ac;
@@ -179,28 +267,28 @@ pub fn start_hardware_monitor(app_handle: AppHandle) {
                 }
             }
 
-            // 2. Check USB Devices (with dedicated Printer detection)
-            let mut current_usb = get_active_usb_devices();
-            // Detected new device
-            let added_ids: Vec<String> = current_usb
-                .keys()
-                .filter(|dev_id| !last_usb.contains_key(*dev_id))
+            // 2. Check USB Devices (fast O(N) ID diff; only query product/printer on actual plug/unplug)
+            let current_ids = get_usb_device_ids();
+            let added_ids: Vec<String> = current_ids
+                .iter()
+                .filter(|id| !known_usb.contains_key(*id))
                 .cloned()
                 .collect();
+
             if !added_ids.is_empty() {
-                // Brief settle delay so sysfs product & interface class (07 = printer) are populated
                 thread::sleep(Duration::from_millis(180));
-                current_usb = get_active_usb_devices();
-            }
-            for dev_id in &added_ids {
-                if let Some((product, is_printer)) = current_usb.get(dev_id) {
+                for dev_id in added_ids {
+                    let product = get_usb_product_name(&dev_id);
+                    let is_printer = is_usb_printer(&dev_id);
+                    known_usb.insert(dev_id, (product.clone(), is_printer));
+
                     play_sound("device-added");
-                    let payload = if *is_printer {
+                    let payload = if is_printer {
                         HardwareEventPayload {
                             kind: "printer".to_string(),
                             status: "connected".to_string(),
                             title: "Printer Terhubung".to_string(),
-                            subtitle: product.clone(),
+                            subtitle: product,
                             icon: "printer".to_string(),
                             percentage: None,
                         }
@@ -209,7 +297,7 @@ pub fn start_hardware_monitor(app_handle: AppHandle) {
                             kind: "usb".to_string(),
                             status: "connected".to_string(),
                             title: "USB Connected".to_string(),
-                            subtitle: product.clone(),
+                            subtitle: product,
                             icon: "usb".to_string(),
                             percentage: None,
                         }
@@ -217,16 +305,22 @@ pub fn start_hardware_monitor(app_handle: AppHandle) {
                     let _ = app_handle.emit("hardware_event", payload);
                 }
             }
-            // Detected removed device
-            for (dev_id, (product, is_printer)) in &last_usb {
-                if !current_usb.contains_key(dev_id) {
+
+            let removed_ids: Vec<String> = known_usb
+                .keys()
+                .filter(|id| !current_ids.contains(*id))
+                .cloned()
+                .collect();
+
+            for dev_id in removed_ids {
+                if let Some((product, is_printer)) = known_usb.remove(&dev_id) {
                     play_sound("device-removed");
-                    let payload = if *is_printer {
+                    let payload = if is_printer {
                         HardwareEventPayload {
                             kind: "printer".to_string(),
                             status: "disconnected".to_string(),
                             title: "Printer Dicabut".to_string(),
-                            subtitle: product.clone(),
+                            subtitle: product,
                             icon: "printer".to_string(),
                             percentage: None,
                         }
@@ -235,7 +329,7 @@ pub fn start_hardware_monitor(app_handle: AppHandle) {
                             kind: "usb".to_string(),
                             status: "disconnected".to_string(),
                             title: "USB Disconnected".to_string(),
-                            subtitle: product.clone(),
+                            subtitle: product,
                             icon: "usb".to_string(),
                             percentage: None,
                         }
@@ -243,38 +337,8 @@ pub fn start_hardware_monitor(app_handle: AppHandle) {
                     let _ = app_handle.emit("hardware_event", payload);
                 }
             }
-            last_usb = current_usb;
 
-            // 3. Check Audio Jack / Headphones
-            let current_audio_port = get_audio_port();
-            if !current_audio_port.is_empty() && current_audio_port != last_audio_port {
-                if current_audio_port.contains("headphones") {
-                    play_sound("device-added");
-                    let payload = HardwareEventPayload {
-                        kind: "audio".to_string(),
-                        status: "connected".to_string(),
-                        title: "Headphones Connected".to_string(),
-                        subtitle: "Audio output switched".to_string(),
-                        icon: "headphones".to_string(),
-                        percentage: None,
-                    };
-                    let _ = app_handle.emit("hardware_event", payload);
-                } else if last_audio_port.contains("headphones") {
-                    play_sound("device-removed");
-                    let payload = HardwareEventPayload {
-                        kind: "audio".to_string(),
-                        status: "disconnected".to_string(),
-                        title: "Headphones Disconnected".to_string(),
-                        subtitle: "Speaker audio restored".to_string(),
-                        icon: "headphones".to_string(),
-                        percentage: None,
-                    };
-                    let _ = app_handle.emit("hardware_event", payload);
-                }
-                last_audio_port = current_audio_port;
-            }
-
-            // 4. Check External Displays (HDMI / Projector)
+            // 3. Check External Displays (pure sysfs)
             let current_displays = get_active_external_displays();
             for added in current_displays.difference(&last_displays) {
                 play_sound("device-added");

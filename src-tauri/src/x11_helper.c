@@ -65,5 +65,6 @@ void arch_island_set_skip_taskbar(uint32_t target_pid) {
         xcb_ewmh_get_windows_reply_wipe(&clients);
     }
     xcb_flush(conn);
+    xcb_ewmh_connection_wipe(&ewmh);
     xcb_disconnect(conn);
 }

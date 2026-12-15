@@ -780,8 +780,7 @@
   .form-overlay {
     position: absolute;
     inset: 0;
-    background: rgba(0, 0, 0, 0.75);
-    backdrop-filter: blur(8px);
+    background: rgba(8, 10, 16, 0.88);
     display: flex;
     align-items: center;
     justify-content: center;

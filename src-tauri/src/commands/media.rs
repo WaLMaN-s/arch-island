@@ -2,7 +2,10 @@ use crate::services::mpris::{self, MediaState};
 
 #[tauri::command]
 pub async fn get_media_state() -> Option<MediaState> {
-    mpris::get_media_state()
+    tokio::task::spawn_blocking(mpris::get_media_state)
+        .await
+        .ok()
+        .flatten()
 }
 
 #[tauri::command]

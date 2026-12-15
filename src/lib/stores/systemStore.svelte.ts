@@ -37,16 +37,22 @@ class SystemStore {
   private timeInterval: number | null = null;
   private unlistenNotification: (() => void) | null = null;
   private unlistenHardware: (() => void) | null = null;
+  private isRefreshing = false;
+  private isHeavyRefreshing = false;
+  private currentPollRateMs = 10000;
 
   init() {
     this.updateClock();
-    this.timeInterval = window.setInterval(() => this.updateClock(), 1000);
+    // Only display HH:MM (no seconds), so 5s check is plenty & avoids 1s reactive churn
+    this.timeInterval = window.setInterval(() => this.updateClock(), 5000);
 
-    // Initial fetch
+    // Initial lightweight fetch + one-time printer/bluetooth check on startup
     this.refreshAll();
+    this.refreshControlCenter();
 
-    // Start in low-power idle polling (every 5s) to keep CPU at ~0.0% on laptop
-    this.pollInterval = window.setInterval(() => this.refreshAll(), 5000);
+    // Start in ultra-low-power idle polling (every 10s when tucked)
+    this.currentPollRateMs = 10000;
+    this.pollInterval = window.setInterval(() => this.refreshAll(), this.currentPollRateMs);
 
     // Listen for incoming system notifications
     tauriBridge.listenNotification((payload) => {
@@ -80,6 +86,8 @@ class SystemStore {
   }
 
   setPollingRate(ms: number) {
+    if (this.currentPollRateMs === ms && this.pollInterval) return;
+    this.currentPollRateMs = ms;
     if (this.pollInterval) clearInterval(this.pollInterval);
     this.pollInterval = window.setInterval(() => this.refreshAll(), ms);
   }
@@ -93,53 +101,83 @@ class SystemStore {
 
   private updateClock() {
     const now = new Date();
-    this.currentTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-    this.currentDate = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+    const nextTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+    const nextDate = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+    if (nextTime !== this.currentTime) this.currentTime = nextTime;
+    if (nextDate !== this.currentDate) this.currentDate = nextDate;
   }
 
   async refreshAll() {
-    // When tucked (hidden), only do a lightweight check unless expanded/compact
-    if (islandState.mode === 'tucked') {
-      const [media, battery, network] = await Promise.all([
+    if (this.isRefreshing) return;
+    this.isRefreshing = true;
+
+    try {
+      // Lightweight poll for tucked & compact modes (battery is pure sysfs, 0 subprocesses!)
+      if (islandState.mode !== 'expanded') {
+        const [media, battery, network] = await Promise.all([
+          tauriBridge.fetchMediaState(),
+          tauriBridge.fetchBatteryState(),
+          tauriBridge.fetchNetworkState(),
+        ]);
+        this.media = media;
+        this.battery = battery;
+        this.network = network;
+        return;
+      }
+
+      // Expanded mode: update lightweight stats + live audio/brightness/system
+      const [media, battery, network, volume, mic, brightness, system] = await Promise.all([
         tauriBridge.fetchMediaState(),
         tauriBridge.fetchBatteryState(),
         tauriBridge.fetchNetworkState(),
+        tauriBridge.fetchVolumeState(),
+        tauriBridge.fetchMicState(),
+        tauriBridge.fetchBrightnessState(),
+        tauriBridge.fetchSystemState(),
       ]);
+
       this.media = media;
       this.battery = battery;
       this.network = network;
-      return;
+      this.volume = volume;
+      this.mic = mic;
+      this.brightness = brightness;
+      this.system = system;
+    } finally {
+      this.isRefreshing = false;
     }
+  }
 
-    const [media, battery, network, volume, mic, brightness, system, bluetooth, airplaneMode, usbDrives, printers] = await Promise.all([
-      tauriBridge.fetchMediaState(),
-      tauriBridge.fetchBatteryState(),
-      tauriBridge.fetchNetworkState(),
-      tauriBridge.fetchVolumeState(),
-      tauriBridge.fetchMicState(),
-      tauriBridge.fetchBrightnessState(),
-      tauriBridge.fetchSystemState(),
-      tauriBridge.fetchBluetoothState(),
-      tauriBridge.fetchAirplaneMode(),
-      tauriBridge.fetchUsbDrives(),
-      tauriBridge.fetchPrinters(),
-    ]);
-
-    this.media = media;
-    this.battery = battery;
-    this.network = network;
-    this.volume = volume;
-    this.mic = mic;
-    this.brightness = brightness;
-    this.system = system;
-    this.bluetooth = bluetooth;
-    this.airplaneMode = airplaneMode;
-    this.usbDrives = usbDrives;
-    this.printers = printers;
+  /** Heavy CLI queries (bluetoothctl, lpstat, lsblk, rfkill) — fetched on-demand when Control Center opens or hardware changes */
+  async refreshControlCenter() {
+    if (this.isHeavyRefreshing) return;
+    this.isHeavyRefreshing = true;
+    try {
+      const [volume, mic, brightness, system, bluetooth, airplaneMode, usbDrives, printers] = await Promise.all([
+        tauriBridge.fetchVolumeState(),
+        tauriBridge.fetchMicState(),
+        tauriBridge.fetchBrightnessState(),
+        tauriBridge.fetchSystemState(),
+        tauriBridge.fetchBluetoothState(),
+        tauriBridge.fetchAirplaneMode(),
+        tauriBridge.fetchUsbDrives(),
+        tauriBridge.fetchPrinters(),
+      ]);
+      this.volume = volume;
+      this.mic = mic;
+      this.brightness = brightness;
+      this.system = system;
+      this.bluetooth = bluetooth;
+      this.airplaneMode = airplaneMode;
+      this.usbDrives = usbDrives;
+      this.printers = printers;
+    } finally {
+      this.isHeavyRefreshing = false;
+    }
   }
 
   async fetchSystemData() {
-    await this.refreshAll();
+    await Promise.all([this.refreshAll(), this.refreshControlCenter()]);
   }
 
   // User Actions

@@ -28,7 +28,7 @@
     };
 
     const handleWindowLeave = () => {
-      systemStore.setPollingRate(5000);
+      systemStore.setPollingRate(10000);
       islandState.onMouseLeave();
     };
 
@@ -58,11 +58,11 @@
   class:mode-tucked={islandState.mode === 'tucked'}
   class:mode-compact={islandState.mode === 'compact'}
   onmouseenter={() => {
-    systemStore.setPollingRate(2000);
+    systemStore.setPollingRate(4000);
     islandState.onMouseEnter();
   }}
   onmouseleave={() => {
-    systemStore.setPollingRate(6000);
+    systemStore.setPollingRate(10000);
     islandState.onMouseLeave();
   }}
   onclick={(e) => {
