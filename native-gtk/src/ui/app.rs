@@ -1,5 +1,5 @@
 use crate::services::{
-    audio, battery, brightness, hardware, mpris, network,
+    audio, battery, brightness, display, hardware, mpris, network,
     notifications::{self, NotificationPayload},
     storage, system_stats, system_toggles, window_ops, x11, AppEvent,
 };
@@ -37,6 +37,7 @@ enum RefreshResult {
         brightness: brightness::BrightnessState,
         system: system_stats::SystemState,
         bluetooth: system_toggles::BluetoothState,
+        display: display::DisplayState,
         airplane: bool,
         usb: Vec<system_toggles::UsbDriveInfo>,
         printers: Vec<system_toggles::PrinterInfo>,
@@ -79,7 +80,7 @@ fn classify_notification(p: &NotificationPayload) -> &'static str {
 /// Target card size (inner visible glass card) per tab
 fn card_dimensions_for(tab: ExpandedTab, lyrics_open: bool) -> (i32, i32) {
     match tab {
-        ExpandedTab::Controls => (444, 352),
+        ExpandedTab::Controls => (450, 386),
         ExpandedTab::Tasks => (424, 352),
         ExpandedTab::Kuliah => (462, 378),
         ExpandedTab::Notification => (444, 296),
@@ -207,6 +208,7 @@ pub fn build_ui(app: &Application) {
                 let bright = brightness::get_brightness_state();
                 let sys = system_stats::get_system_state();
                 let bt = system_toggles::get_bluetooth_state();
+                let disp = display::get_display_state();
                 let air = system_toggles::get_airplane_mode();
                 let usb = system_toggles::get_usb_drives();
                 let printers = system_toggles::get_printers();
@@ -216,6 +218,7 @@ pub fn build_ui(app: &Application) {
                     brightness: bright,
                     system: sys,
                     bluetooth: bt,
+                    display: disp,
                     airplane: air,
                     usb,
                     printers,
@@ -307,13 +310,25 @@ pub fn build_ui(app: &Application) {
         })
     };
 
+    let stop_scanners_holder: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(None));
+    let call_stop_scanners = {
+        let h = stop_scanners_holder.clone();
+        Rc::new(move || {
+            if let Some(ref f) = *h.borrow() {
+                f();
+            }
+        })
+    };
+
     let collapse_fn: Rc<dyn Fn()> = {
         let st = state.clone();
         let sync = call_sync.clone();
         let ct = cancel_timers.clone();
         let tuck = smooth_tuck_fn.clone();
+        let stop_sc = call_stop_scanners.clone();
         Rc::new(move || {
             ct();
+            stop_sc();
             let hovered = {
                 let mut d = st.borrow_mut();
                 d.is_lyrics_open = false;
@@ -631,6 +646,39 @@ pub fn build_ui(app: &Application) {
         })
     };
 
+    let on_display_changed: Rc<dyn Fn()> = {
+        let st = state.clone();
+        let tr_h = trigger_heavy_refresh.clone();
+        let sync = call_sync.clone();
+        Rc::new(move || {
+            let sw = window_ops::get_primary_screen_width();
+            {
+                let mut d = st.borrow_mut();
+                d.screen_width = sw;
+            }
+            let (w, h, focus) = window_dimensions_for(&st.borrow());
+            window_ops::i3_configure_window(w, h, focus, sw);
+            tr_h();
+            sync();
+        })
+    };
+
+    let on_set_window_visible: Rc<dyn Fn(bool)> = {
+        let win = window.clone();
+        let st = state.clone();
+        Rc::new(move |vis| {
+            win.set_visible(vis);
+            if vis {
+                let d = st.borrow();
+                let (w, h, focus) = window_dimensions_for(&d);
+                let sw = d.screen_width;
+                glib::idle_add_local_once(move || {
+                    window_ops::i3_configure_window(w, h, focus, sw);
+                });
+            }
+        })
+    };
+
     let control_view = Rc::new(ControlCenterView::new(ControlCallbacks {
         set_modal_lock: set_modal_lock.clone(),
         on_request_refresh: {
@@ -643,7 +691,16 @@ pub fn build_ui(app: &Application) {
         },
         on_open_notif: open_notification_fn.clone(),
         on_clear_notifs: clear_notifs_fn,
+        on_collapse: collapse_fn.clone(),
+        on_display_changed: on_display_changed.clone(),
+        on_set_window_visible,
     }));
+    {
+        let cv = control_view.clone();
+        *stop_scanners_holder.borrow_mut() = Some(Rc::new(move || {
+            cv.stop_active_scanners();
+        }));
+    }
 
     let music_view = Rc::new(MusicView::new(
         {
@@ -762,6 +819,7 @@ pub fn build_ui(app: &Application) {
         let st = state.clone();
         let sync = call_sync.clone();
         let mv = music_view.clone();
+        let cv = control_view.clone();
         let tr_h = trigger_heavy_refresh.clone();
         btn.connect_clicked(move |_| {
             {
@@ -771,6 +829,9 @@ pub fn build_ui(app: &Application) {
                 if tab != ExpandedTab::Music {
                     d.is_lyrics_open = false;
                     mv.close_lyrics();
+                }
+                if tab != ExpandedTab::Controls {
+                    cv.stop_active_scanners();
                 }
             }
             if tab == ExpandedTab::Controls {
@@ -850,6 +911,7 @@ pub fn build_ui(app: &Application) {
         let nd_oa = nd_open_app.clone();
         let tr_h = trigger_heavy_refresh.clone();
         let tr_l = trigger_light_refresh.clone();
+        let on_disp_chg = on_display_changed.clone();
 
         let refresh_both: Rc<dyn Fn()> = Rc::new(move || {
             tr_l();
@@ -948,7 +1010,7 @@ pub fn build_ui(app: &Application) {
 
                     match data.tab {
                         ExpandedTab::Controls => {
-                            cv.update(&data, &refresh_both);
+                            cv.update(&data, &refresh_both, &on_disp_chg);
                             tstack.set_visible_child_name("controls");
                         }
                         ExpandedTab::Music => {
@@ -1154,6 +1216,7 @@ pub fn build_ui(app: &Application) {
                         brightness,
                         system,
                         bluetooth,
+                        display,
                         airplane,
                         usb,
                         printers,
@@ -1165,6 +1228,7 @@ pub fn build_ui(app: &Application) {
                         d.brightness = brightness;
                         d.system = system;
                         d.bluetooth = bluetooth;
+                        d.display = display;
                         d.airplane_mode = airplane;
                         d.usb_drives = usb;
                         d.printers = printers;
@@ -1192,7 +1256,7 @@ pub fn build_ui(app: &Application) {
                         need_sync = true;
                     }
                     AppEvent::Hardware(hw) => {
-                        if hw.kind == "printer" || hw.kind == "usb" || hw.kind == "audio" {
+                        if hw.kind == "printer" || hw.kind == "usb" || hw.kind == "audio" || hw.kind == "display" {
                             tr_h();
                         }
                         {

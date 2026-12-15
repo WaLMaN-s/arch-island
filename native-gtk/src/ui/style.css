@@ -713,6 +713,43 @@ button.day-btn.active {
   padding-top: 5px;
 }
 
+/* Wi-Fi QR Share / Scan & Display Mode Cards */
+.qr-white-card {
+  background-color: #ffffff;
+  border-radius: 14px;
+  padding: 8px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+}
+
+.qr-cam-frame {
+  border-radius: 14px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background-color: #0b0f1a;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+}
+
+.island-root button.display-mode-btn {
+  background-color: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 11px;
+  padding: 9px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.island-root button.display-mode-btn:hover {
+  background-color: rgba(255, 255, 255, 0.11);
+  border-color: rgba(122, 162, 247, 0.38);
+  color: #ffffff;
+}
+
+.island-root button.display-mode-btn.active {
+  background-color: rgba(23, 147, 209, 0.22);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #7dd3fc;
+}
+
 /* Popover dark theme */
 popover > contents {
   background-color: rgba(16, 19, 30, 0.96);

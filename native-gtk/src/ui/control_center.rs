@@ -1,37 +1,59 @@
 use crate::services::{
-    audio, brightness, network, notifications::NotificationPayload, system_toggles,
+    audio, brightness,
+    display::{self, DisplayMode},
+    network,
+    notifications::NotificationPayload,
+    qr_wifi::{self, QrScanResult, WebcamMsg, WifiCredentials},
+    system_toggles,
 };
 use crate::ui::AppData;
+use gtk4::cairo;
+use gtk4::gdk::Texture;
+use gtk4::glib;
 use gtk4::prelude::*;
 use gtk4::{
-    Align, Box as GtkBox, Button, Label, Orientation, PasswordEntry, Scale, ScrolledWindow, Stack,
+    Align, Box as GtkBox, Button, DrawingArea, Image, Label, Orientation, Overflow, PasswordEntry,
+    Scale, ScrolledWindow, Stack,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 pub struct ControlCallbacks {
     pub set_modal_lock: Rc<dyn Fn(bool)>,
     pub on_request_refresh: Rc<dyn Fn()>,
     pub on_open_notif: Rc<dyn Fn(NotificationPayload)>,
     pub on_clear_notifs: Rc<dyn Fn()>,
+    pub on_collapse: Rc<dyn Fn()>,
+    pub on_display_changed: Rc<dyn Fn()>,
+    pub on_set_window_visible: Rc<dyn Fn(bool)>,
 }
 
 pub struct ControlCenterView {
     pub root: GtkBox,
+    stack: Stack,
     clock_lbl: Label,
     date_lbl: Label,
     cpu_lbl: Label,
     ram_lbl: Label,
     bat_lbl: Label,
+    // Fedora-style 2x2 Quick Toggle Tiles
     wifi_tile: GtkBox,
     wifi_btn: Button,
-    wifi_arch_img: gtk4::Image,
+    wifi_arch_img: Image,
     wifi_off_ico: Label,
     wifi_title_lbl: Label,
     wifi_sub_lbl: Label,
+    bt_tile: GtkBox,
     bt_btn: Button,
     bt_sub_lbl: Label,
+    disp_tile: GtkBox,
+    disp_sub_lbl: Label,
+    air_tile: GtkBox,
     air_btn: Button,
+    air_sub_lbl: Label,
+    // Sliders
     vol_mute_btn: Button,
     vol_scale: Scale,
     vol_val: Label,
@@ -43,8 +65,51 @@ pub struct ControlCenterView {
     hw_box: GtkBox,
     notif_hist_box: GtkBox,
     bt_list_box: GtkBox,
+    // Display subpage widgets
+    disp_outputs_box: GtkBox,
+    disp_profiles_box: GtkBox,
+    disp_arandr_btn: Button,
+    disp_mode_btns: Vec<(String, Button)>,
+    disp_status_lbl: Label,
+    // QR webcam stop handle
+    cam_stop: Rc<RefCell<Option<Arc<AtomicBool>>>>,
+    cam_running: Rc<RefCell<bool>>,
+    cam_toggle_btn: Button,
     updating_sliders: Rc<RefCell<bool>>,
     on_open_notif: Rc<dyn Fn(NotificationPayload)>,
+}
+
+fn rgb24_to_cairo_surface(w: usize, h: usize, rgb: &[u8]) -> Option<cairo::ImageSurface> {
+    if w == 0 || h == 0 || rgb.len() < w * h * 3 {
+        return None;
+    }
+    let stride = cairo::Format::ARgb32.stride_for_width(w as u32).ok()? as usize;
+    let mut argb = vec![0u8; stride * h];
+    for y in 0..h {
+        let dst_row = &mut argb[y * stride..y * stride + w * 4];
+        let src_row = &rgb[y * w * 3..(y + 1) * w * 3];
+        for x in 0..w {
+            dst_row[x * 4] = src_row[x * 3 + 2]; // B
+            dst_row[x * 4 + 1] = src_row[x * 3 + 1]; // G
+            dst_row[x * 4 + 2] = src_row[x * 3]; // R
+            dst_row[x * 4 + 3] = 255; // A
+        }
+    }
+    cairo::ImageSurface::create_for_data(argb, cairo::Format::ARgb32, w as i32, h as i32, stride as i32).ok()
+}
+
+fn decode_qr_from_png_bytes(png: &[u8]) -> Option<String> {
+    let gbytes = glib::Bytes::from(png);
+    let tex = Texture::from_bytes(&gbytes).ok()?;
+    let w = tex.width();
+    let h = tex.height();
+    if w <= 0 || h <= 0 {
+        return None;
+    }
+    let stride = cairo::Format::ARgb32.stride_for_width(w as u32).ok()? as usize;
+    let mut buf = vec![0u8; stride * (h as usize)];
+    tex.download(&mut buf, stride);
+    qr_wifi::decode_qr_from_argb32(w as usize, h as usize, &buf, stride)
 }
 
 impl ControlCenterView {
@@ -59,8 +124,10 @@ impl ControlCenterView {
         root.append(&stack);
 
         let updating_sliders = Rc::new(RefCell::new(false));
+        let cam_stop: Rc<RefCell<Option<Arc<AtomicBool>>>> = Rc::new(RefCell::new(None));
+        let cam_running: Rc<RefCell<bool>> = Rc::new(RefCell::new(false));
 
-        // === MAIN SCROLLABLE CONTROL PAGE ===
+        // === PAGE 1: MAIN SCROLLABLE CONTROL PAGE ===
         let scroll = ScrolledWindow::new();
         scroll.set_vexpand(true);
         scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
@@ -100,13 +167,13 @@ impl ControlCenterView {
         top_row.append(&stats_box);
         main_col.append(&top_row);
 
-        // 2. Quick Toggles (Wi-Fi, Bluetooth, Airplane)
-        let toggles_row = GtkBox::new(Orientation::Horizontal, 6);
+        // 2. Fedora-style 2x2 Quick Toggles Grid (Wi-Fi/QR, Bluetooth, Display/Proyektor, Pesawat)
+        let toggles_row1 = GtkBox::new(Orientation::Horizontal, 6);
+        toggles_row1.set_homogeneous(true);
 
-        // Wi-Fi tile (shows official Arch Linux logo when connected!)
-        let wifi_tile = GtkBox::new(Orientation::Vertical, 3);
+        // Tile 1: Wi-Fi / Arch Network + QR
+        let wifi_tile = GtkBox::new(Orientation::Vertical, 2);
         wifi_tile.add_css_class("glass-tile");
-        wifi_tile.set_hexpand(true);
         let wifi_hdr = GtkBox::new(Orientation::Horizontal, 4);
         let wifi_btn = Button::new();
         wifi_btn.add_css_class("pill-btn");
@@ -125,7 +192,7 @@ impl ControlCenterView {
         let wifi_list_btn = Button::with_label("▾");
         wifi_list_btn.add_css_class("icon-btn");
         wifi_list_btn.set_cursor_from_name(Some("pointer"));
-        wifi_list_btn.set_tooltip_text(Some("Pilih jaringan Wi-Fi"));
+        wifi_list_btn.set_tooltip_text(Some("Pilih Wi-Fi / Share & Scan QR"));
         wifi_hdr.append(&wifi_btn);
         wifi_hdr.append(&wifi_list_btn);
         let wifi_sub_lbl = Label::new(Some("Terputus"));
@@ -135,16 +202,17 @@ impl ControlCenterView {
         wifi_tile.append(&wifi_hdr);
         wifi_tile.append(&wifi_sub_lbl);
 
-        // Bluetooth tile
-        let bt_tile = GtkBox::new(Orientation::Vertical, 3);
+        // Tile 2: Bluetooth
+        let bt_tile = GtkBox::new(Orientation::Vertical, 2);
         bt_tile.add_css_class("glass-tile");
-        bt_tile.set_hexpand(true);
         let bt_hdr = GtkBox::new(Orientation::Horizontal, 4);
-        let bt_btn = Button::with_label("🎧 BT");
+        let bt_btn = Button::with_label("🎧 Bluetooth");
         bt_btn.add_css_class("pill-btn");
         bt_btn.set_hexpand(true);
+        bt_btn.set_cursor_from_name(Some("pointer"));
         let bt_list_btn = Button::with_label("▾");
         bt_list_btn.add_css_class("icon-btn");
+        bt_list_btn.set_cursor_from_name(Some("pointer"));
         bt_list_btn.set_tooltip_text(Some("Perangkat Bluetooth"));
         bt_hdr.append(&bt_btn);
         bt_hdr.append(&bt_list_btn);
@@ -155,26 +223,55 @@ impl ControlCenterView {
         bt_tile.append(&bt_hdr);
         bt_tile.append(&bt_sub_lbl);
 
-        // Airplane tile
-        let air_tile = GtkBox::new(Orientation::Vertical, 3);
+        toggles_row1.append(&wifi_tile);
+        toggles_row1.append(&bt_tile);
+        main_col.append(&toggles_row1);
+
+        let toggles_row2 = GtkBox::new(Orientation::Horizontal, 6);
+        toggles_row2.set_homogeneous(true);
+
+        // Tile 3: Display / Proyektor
+        let disp_tile = GtkBox::new(Orientation::Vertical, 2);
+        disp_tile.add_css_class("glass-tile");
+        let disp_hdr = GtkBox::new(Orientation::Horizontal, 4);
+        let disp_open_btn = Button::with_label("🖥 Display / Proyektor");
+        disp_open_btn.add_css_class("pill-btn");
+        disp_open_btn.set_hexpand(true);
+        disp_open_btn.set_cursor_from_name(Some("pointer"));
+        disp_open_btn.set_tooltip_text(Some("Atur Mirror, Extend, atau Proyektor"));
+        let disp_arrow = Button::with_label("›");
+        disp_arrow.add_css_class("icon-btn");
+        disp_arrow.set_cursor_from_name(Some("pointer"));
+        disp_hdr.append(&disp_open_btn);
+        disp_hdr.append(&disp_arrow);
+        let disp_sub_lbl = Label::new(Some("Laptop Saja"));
+        disp_sub_lbl.add_css_class("sub-label");
+        disp_sub_lbl.set_xalign(0.0);
+        disp_sub_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        disp_tile.append(&disp_hdr);
+        disp_tile.append(&disp_sub_lbl);
+
+        // Tile 4: Airplane Mode
+        let air_tile = GtkBox::new(Orientation::Vertical, 2);
         air_tile.add_css_class("glass-tile");
-        let air_btn = Button::with_label("✈");
+        let air_btn = Button::with_label("✈ Mode Pesawat");
         air_btn.add_css_class("pill-btn");
-        air_btn.set_tooltip_text(Some("Mode Pesawat"));
-        let air_lbl = Label::new(Some("Pesawat"));
-        air_lbl.add_css_class("sub-label");
+        air_btn.set_hexpand(true);
+        air_btn.set_cursor_from_name(Some("pointer"));
+        air_btn.set_tooltip_text(Some("Nyalakan / matikan Mode Pesawat"));
+        let air_sub_lbl = Label::new(Some("Mati"));
+        air_sub_lbl.add_css_class("sub-label");
+        air_sub_lbl.set_xalign(0.0);
         air_tile.append(&air_btn);
-        air_tile.append(&air_lbl);
+        air_tile.append(&air_sub_lbl);
 
-        toggles_row.append(&wifi_tile);
-        toggles_row.append(&bt_tile);
-        toggles_row.append(&air_tile);
-        main_col.append(&toggles_row);
+        toggles_row2.append(&disp_tile);
+        toggles_row2.append(&air_tile);
+        main_col.append(&toggles_row2);
 
-        // 3. Sliders (Volume, Mic, Brightness — ultra-slim compact pills)
+        // 3. Sliders (Volume, Mic, Brightness — ultra-slim compact pills, scroll disabled)
         let sliders_card = GtkBox::new(Orientation::Vertical, 4);
 
-        // Volume row
         let vol_row = GtkBox::new(Orientation::Horizontal, 6);
         vol_row.add_css_class("slider-row");
         vol_row.set_valign(Align::Center);
@@ -194,7 +291,6 @@ impl ControlCenterView {
         vol_row.append(&vol_scale);
         vol_row.append(&vol_val);
 
-        // Mic row
         let mic_row = GtkBox::new(Orientation::Horizontal, 6);
         mic_row.add_css_class("slider-row");
         mic_row.set_valign(Align::Center);
@@ -215,7 +311,6 @@ impl ControlCenterView {
         mic_row.append(&mic_scale);
         mic_row.append(&mic_val);
 
-        // Brightness row
         let bright_row = GtkBox::new(Orientation::Horizontal, 6);
         bright_row.add_css_class("slider-row");
         bright_row.set_valign(Align::Center);
@@ -254,6 +349,7 @@ impl ControlCenterView {
         notif_sec.set_xalign(0.0);
         let clear_notifs_btn = Button::with_label("Bersihkan");
         clear_notifs_btn.add_css_class("day-btn");
+        clear_notifs_btn.set_cursor_from_name(Some("pointer"));
         let clr_cb = cb.on_clear_notifs.clone();
         clear_notifs_btn.connect_clicked(move |_| clr_cb());
         notif_hdr.append(&notif_sec);
@@ -263,19 +359,38 @@ impl ControlCenterView {
         let notif_hist_box = GtkBox::new(Orientation::Vertical, 4);
         main_col.append(&notif_hist_box);
 
-        // === SUBPAGE 2: WI-FI SCANNER & PASSWORD ===
+        // === PAGE 2: WI-FI SCANNER + SHARE QR + SCAN QR ===
         let wifi_page = GtkBox::new(Orientation::Vertical, 6);
-        let wf_hdr = GtkBox::new(Orientation::Horizontal, 6);
+        let wf_hdr = GtkBox::new(Orientation::Horizontal, 5);
         let wf_back = Button::with_label("← Kembali");
         wf_back.add_css_class("pill-btn");
-        let wf_title = Label::new(Some("Jaringan Wi-Fi"));
+        wf_back.set_cursor_from_name(Some("pointer"));
+        let wf_title = Label::new(Some("Wi-Fi"));
         wf_title.add_css_class("notif-title");
         wf_title.set_hexpand(true);
         wf_title.set_xalign(0.0);
-        let wf_rescan = Button::with_label("↻ Scan");
-        wf_rescan.add_css_class("pill-btn");
+
+        let wf_share_qr_btn = Button::with_label("📱 Share QR");
+        wf_share_qr_btn.add_css_class("pill-btn");
+        wf_share_qr_btn.add_css_class("active");
+        wf_share_qr_btn.set_cursor_from_name(Some("pointer"));
+        wf_share_qr_btn.set_tooltip_text(Some("Tampilkan QR Wi-Fi yang sedang terhubung"));
+
+        let wf_scan_qr_btn = Button::with_label("📷 Scan QR");
+        wf_scan_qr_btn.add_css_class("pill-btn");
+        wf_scan_qr_btn.add_css_class("success");
+        wf_scan_qr_btn.set_cursor_from_name(Some("pointer"));
+        wf_scan_qr_btn.set_tooltip_text(Some("Scan QR Wi-Fi lewat kamera atau layar"));
+
+        let wf_rescan = Button::with_label("↻");
+        wf_rescan.add_css_class("icon-btn");
+        wf_rescan.set_cursor_from_name(Some("pointer"));
+        wf_rescan.set_tooltip_text(Some("Pindai ulang jaringan Wi-Fi"));
+
         wf_hdr.append(&wf_back);
         wf_hdr.append(&wf_title);
+        wf_hdr.append(&wf_share_qr_btn);
+        wf_hdr.append(&wf_scan_qr_btn);
         wf_hdr.append(&wf_rescan);
         wifi_page.append(&wf_hdr);
 
@@ -303,17 +418,211 @@ impl ControlCenterView {
         wf_scroll.set_child(Some(&wf_list));
         wifi_page.append(&wf_scroll);
 
-        // === SUBPAGE 3: BLUETOOTH DEVICES ===
+        // === PAGE 2B: SHARE WI-FI QR ===
+        let qr_share_page = GtkBox::new(Orientation::Vertical, 8);
+        let qrs_hdr = GtkBox::new(Orientation::Horizontal, 6);
+        let qrs_back = Button::with_label("← Wi-Fi");
+        qrs_back.add_css_class("pill-btn");
+        qrs_back.set_cursor_from_name(Some("pointer"));
+        let qrs_title = Label::new(Some("Bagikan QR Wi-Fi"));
+        qrs_title.add_css_class("notif-title");
+        qrs_title.set_hexpand(true);
+        qrs_title.set_xalign(0.0);
+        qrs_hdr.append(&qrs_back);
+        qrs_hdr.append(&qrs_title);
+        qr_share_page.append(&qrs_hdr);
+
+        let qrs_status = Label::new(Some("Memuat QR Wi-Fi aktif..."));
+        qrs_status.add_css_class("sub-label");
+        qrs_status.set_halign(Align::Center);
+        qr_share_page.append(&qrs_status);
+
+        let qrs_body = GtkBox::new(Orientation::Horizontal, 14);
+        qrs_body.set_halign(Align::Center);
+        qrs_body.set_valign(Align::Center);
+        qrs_body.set_vexpand(true);
+
+        let qr_white_card = GtkBox::new(Orientation::Vertical, 0);
+        qr_white_card.add_css_class("qr-white-card");
+        qr_white_card.set_halign(Align::Center);
+        qr_white_card.set_valign(Align::Center);
+        let qr_share_img = Image::new();
+        qr_share_img.set_pixel_size(154);
+        qr_white_card.append(&qr_share_img);
+
+        let qrs_info_col = GtkBox::new(Orientation::Vertical, 6);
+        qrs_info_col.set_valign(Align::Center);
+        let qrs_ssid_lbl = Label::new(Some(""));
+        qrs_ssid_lbl.add_css_class("music-title");
+        qrs_ssid_lbl.set_xalign(0.0);
+        qrs_ssid_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        qrs_ssid_lbl.set_max_width_chars(20);
+
+        let qrs_sec_lbl = Label::new(Some("WPA"));
+        qrs_sec_lbl.add_css_class("time-chip");
+        qrs_sec_lbl.set_halign(Align::Start);
+
+        let qrs_pw_lbl = Label::new(Some("••••••••"));
+        qrs_pw_lbl.add_css_class("notif-body");
+        qrs_pw_lbl.set_xalign(0.0);
+        qrs_pw_lbl.set_selectable(true);
+
+        let qrs_btns = GtkBox::new(Orientation::Horizontal, 5);
+        let qrs_toggle_pw = Button::with_label("👁 Lihat");
+        qrs_toggle_pw.add_css_class("pill-btn");
+        qrs_toggle_pw.set_cursor_from_name(Some("pointer"));
+        let qrs_copy_pw = Button::with_label("📋 Salin");
+        qrs_copy_pw.add_css_class("pill-btn");
+        qrs_copy_pw.add_css_class("primary");
+        qrs_copy_pw.set_cursor_from_name(Some("pointer"));
+        qrs_btns.append(&qrs_toggle_pw);
+        qrs_btns.append(&qrs_copy_pw);
+
+        let qrs_hint = Label::new(Some("Scan dari kamera HP untuk\nlangsung terhubung ke Wi-Fi."));
+        qrs_hint.add_css_class("sub-label");
+        qrs_hint.set_xalign(0.0);
+
+        qrs_info_col.append(&qrs_ssid_lbl);
+        qrs_info_col.append(&qrs_sec_lbl);
+        qrs_info_col.append(&qrs_pw_lbl);
+        qrs_info_col.append(&qrs_btns);
+        qrs_info_col.append(&qrs_hint);
+
+        qrs_body.append(&qr_white_card);
+        qrs_body.append(&qrs_info_col);
+        qrs_body.set_visible(false);
+        qr_share_page.append(&qrs_body);
+
+        let current_creds: Rc<RefCell<Option<WifiCredentials>>> = Rc::new(RefCell::new(None));
+        let pw_revealed: Rc<RefCell<bool>> = Rc::new(RefCell::new(false));
+
+        // === PAGE 2C: SCAN WI-FI QR (LIVE WEBCAM + SCREEN AREA) ===
+        let qr_scan_page = GtkBox::new(Orientation::Vertical, 6);
+        let qrsc_hdr = GtkBox::new(Orientation::Horizontal, 5);
+        let qrsc_back = Button::with_label("← Wi-Fi");
+        qrsc_back.add_css_class("pill-btn");
+        qrsc_back.set_cursor_from_name(Some("pointer"));
+        let qrsc_title = Label::new(Some("Scan QR Wi-Fi"));
+        qrsc_title.add_css_class("notif-title");
+        qrsc_title.set_hexpand(true);
+        qrsc_title.set_xalign(0.0);
+        let qrsc_screen_btn = Button::with_label("✂ Scan Layar");
+        qrsc_screen_btn.add_css_class("pill-btn");
+        qrsc_screen_btn.add_css_class("active");
+        qrsc_screen_btn.set_cursor_from_name(Some("pointer"));
+        qrsc_screen_btn.set_tooltip_text(Some("Pilih area QR code di layar dengan mouse"));
+        qrsc_hdr.append(&qrsc_back);
+        qrsc_hdr.append(&qrsc_title);
+        qrsc_hdr.append(&qrsc_screen_btn);
+        qr_scan_page.append(&qrsc_hdr);
+
+        let cam_surface: Rc<RefCell<Option<cairo::ImageSurface>>> = Rc::new(RefCell::new(None));
+        let cam_frame = GtkBox::new(Orientation::Vertical, 0);
+        cam_frame.add_css_class("qr-cam-frame");
+        cam_frame.set_halign(Align::Center);
+        cam_frame.set_valign(Align::Center);
+        cam_frame.set_overflow(Overflow::Hidden);
+
+        let cam_canvas = DrawingArea::new();
+        cam_canvas.set_content_width(248);
+        cam_canvas.set_content_height(174);
+        cam_canvas.set_size_request(248, 174);
+        cam_canvas.set_hexpand(false);
+        cam_canvas.set_vexpand(false);
+        {
+            let surf_rc = cam_surface.clone();
+            cam_canvas.set_draw_func(move |_, cr, w, h| {
+                let wf = w as f64;
+                let hf = h as f64;
+                if let Some(ref surf) = *surf_rc.borrow() {
+                    let sw = surf.width() as f64;
+                    let sh = surf.height() as f64;
+                    if sw > 0.0 && sh > 0.0 {
+                        let scale = (wf / sw).max(hf / sh);
+                        let dx = (wf - sw * scale) / 2.0;
+                        let dy = (hf - sh * scale) / 2.0;
+                        let _ = cr.save();
+                        cr.translate(dx, dy);
+                        cr.scale(scale, scale);
+                        let _ = cr.set_source_surface(surf, 0.0, 0.0);
+                        let _ = cr.paint();
+                        let _ = cr.restore();
+                    }
+                } else {
+                    cr.set_source_rgb(0.06, 0.08, 0.13);
+                    let _ = cr.paint();
+                }
+
+                // Glowing cyan corner scanner reticle
+                let box_sz = hf.min(wf) * 0.64;
+                let x0 = (wf - box_sz) / 2.0;
+                let y0 = (hf - box_sz) / 2.0;
+                let x1 = x0 + box_sz;
+                let y1 = y0 + box_sz;
+                let arm = 18.0;
+
+                cr.set_source_rgba(0.22, 0.74, 0.97, 0.92);
+                cr.set_line_width(2.5);
+                cr.set_line_cap(cairo::LineCap::Round);
+
+                // Top-left
+                cr.move_to(x0, y0 + arm);
+                cr.line_to(x0, y0);
+                cr.line_to(x0 + arm, y0);
+                // Top-right
+                cr.move_to(x1 - arm, y0);
+                cr.line_to(x1, y0);
+                cr.line_to(x1, y0 + arm);
+                // Bottom-left
+                cr.move_to(x0, y1 - arm);
+                cr.line_to(x0, y1);
+                cr.line_to(x0 + arm, y1);
+                // Bottom-right
+                cr.move_to(x1 - arm, y1);
+                cr.line_to(x1, y1);
+                cr.line_to(x1, y1 - arm);
+                let _ = cr.stroke();
+            });
+        }
+        cam_frame.append(&cam_canvas);
+        qr_scan_page.append(&cam_frame);
+
+        let qrsc_status = Label::new(Some("Arahkan QR Wi-Fi ke kamera atau klik Scan Layar"));
+        qrsc_status.add_css_class("sub-label");
+        qrsc_status.set_halign(Align::Center);
+        qrsc_status.set_wrap(true);
+        qrsc_status.set_max_width_chars(46);
+        qr_scan_page.append(&qrsc_status);
+
+        let qrsc_actions = GtkBox::new(Orientation::Horizontal, 6);
+        qrsc_actions.set_halign(Align::Center);
+        let cam_toggle_btn = Button::with_label("📷 Mulai Kamera");
+        cam_toggle_btn.add_css_class("pill-btn");
+        cam_toggle_btn.add_css_class("primary");
+        cam_toggle_btn.set_cursor_from_name(Some("pointer"));
+        let qrsc_copy_btn = Button::with_label("📋 Salin Hasil");
+        qrsc_copy_btn.add_css_class("pill-btn");
+        qrsc_copy_btn.set_cursor_from_name(Some("pointer"));
+        qrsc_copy_btn.set_visible(false);
+        qrsc_actions.append(&cam_toggle_btn);
+        qrsc_actions.append(&qrsc_copy_btn);
+        qr_scan_page.append(&qrsc_actions);
+
+        let last_scanned_text: Rc<RefCell<String>> = Rc::new(RefCell::new(String::new()));
+
+        // === PAGE 3: BLUETOOTH DEVICES ===
         let bt_page = GtkBox::new(Orientation::Vertical, 6);
         let bt_p_hdr = GtkBox::new(Orientation::Horizontal, 6);
         let bt_back = Button::with_label("← Kembali");
         bt_back.add_css_class("pill-btn");
+        bt_back.set_cursor_from_name(Some("pointer"));
         let bt_p_title = Label::new(Some("Perangkat Bluetooth"));
         bt_p_title.add_css_class("notif-title");
         bt_p_title.set_hexpand(true);
         bt_p_title.set_xalign(0.0);
         let bt_refresh_btn = Button::with_label("↻");
         bt_refresh_btn.add_css_class("icon-btn");
+        bt_refresh_btn.set_cursor_from_name(Some("pointer"));
         bt_p_hdr.append(&bt_back);
         bt_p_hdr.append(&bt_p_title);
         bt_p_hdr.append(&bt_refresh_btn);
@@ -326,10 +635,433 @@ impl ControlCenterView {
         bt_scroll.set_child(Some(&bt_list_box));
         bt_page.append(&bt_scroll);
 
+        // === PAGE 4: DISPLAY & PROYEKTOR ===
+        let disp_page = GtkBox::new(Orientation::Vertical, 7);
+        let dp_hdr = GtkBox::new(Orientation::Horizontal, 6);
+        let dp_back = Button::with_label("← Kembali");
+        dp_back.add_css_class("pill-btn");
+        dp_back.set_cursor_from_name(Some("pointer"));
+        let dp_title = Label::new(Some("Display & Proyektor"));
+        dp_title.add_css_class("notif-title");
+        dp_title.set_hexpand(true);
+        dp_title.set_xalign(0.0);
+        let dp_refresh_btn = Button::with_label("↻");
+        dp_refresh_btn.add_css_class("icon-btn");
+        dp_refresh_btn.set_cursor_from_name(Some("pointer"));
+        dp_hdr.append(&dp_back);
+        dp_hdr.append(&dp_title);
+        dp_hdr.append(&dp_refresh_btn);
+        disp_page.append(&dp_hdr);
+
+        let disp_outputs_box = GtkBox::new(Orientation::Horizontal, 5);
+        disp_page.append(&disp_outputs_box);
+
+        let disp_status_lbl = Label::new(Some("Pilih mode layar / proyektor:"));
+        disp_status_lbl.add_css_class("sub-label");
+        disp_status_lbl.set_xalign(0.0);
+        disp_page.append(&disp_status_lbl);
+
+        // Mode cards 2x2 + Projector Only
+        let dm_row1 = GtkBox::new(Orientation::Horizontal, 6);
+        dm_row1.set_homogeneous(true);
+        let btn_dm_laptop = Button::with_label("💻 Laptop Saja");
+        let btn_dm_mirror = Button::with_label("🔄 Mirror / Duplikat");
+        dm_row1.append(&btn_dm_laptop);
+        dm_row1.append(&btn_dm_mirror);
+
+        let dm_row2 = GtkBox::new(Orientation::Horizontal, 6);
+        dm_row2.set_homogeneous(true);
+        let btn_dm_ext_r = Button::with_label("➡ Extend Kanan");
+        let btn_dm_ext_l = Button::with_label("⬅ Extend Kiri");
+        dm_row2.append(&btn_dm_ext_r);
+        dm_row2.append(&btn_dm_ext_l);
+
+        let btn_dm_proj = Button::with_label("📽 Proyektor / Eksternal Saja");
+
+        for b in [
+            &btn_dm_laptop,
+            &btn_dm_mirror,
+            &btn_dm_ext_r,
+            &btn_dm_ext_l,
+            &btn_dm_proj,
+        ] {
+            b.add_css_class("display-mode-btn");
+            b.set_cursor_from_name(Some("pointer"));
+        }
+
+        disp_page.append(&dm_row1);
+        disp_page.append(&dm_row2);
+        disp_page.append(&btn_dm_proj);
+
+        let disp_profiles_box = GtkBox::new(Orientation::Horizontal, 5);
+        disp_page.append(&disp_profiles_box);
+
+        let dp_footer = GtkBox::new(Orientation::Horizontal, 6);
+        let dp_auto_btn = Button::with_label("⚡ Auto (autorandr)");
+        dp_auto_btn.add_css_class("pill-btn");
+        dp_auto_btn.set_hexpand(true);
+        dp_auto_btn.set_cursor_from_name(Some("pointer"));
+        let disp_arandr_btn = Button::with_label("⚙ Buka ARandR");
+        disp_arandr_btn.add_css_class("pill-btn");
+        disp_arandr_btn.add_css_class("active");
+        disp_arandr_btn.set_cursor_from_name(Some("pointer"));
+        dp_footer.append(&dp_auto_btn);
+        dp_footer.append(&disp_arandr_btn);
+        disp_page.append(&dp_footer);
+
+        let disp_mode_btns = vec![
+            ("laptop".to_string(), btn_dm_laptop.clone()),
+            ("mirror".to_string(), btn_dm_mirror.clone()),
+            ("extend".to_string(), btn_dm_ext_r.clone()),
+            ("external".to_string(), btn_dm_proj.clone()),
+        ];
+
         stack.add_named(&scroll, Some("main"));
         stack.add_named(&wifi_page, Some("wifi"));
+        stack.add_named(&qr_share_page, Some("wifi_qr_share"));
+        stack.add_named(&qr_scan_page, Some("wifi_qr_scan"));
         stack.add_named(&bt_page, Some("bluetooth"));
+        stack.add_named(&disp_page, Some("display"));
         stack.set_visible_child_name("main");
+
+        // --- Helper: Stop Webcam Cleanly (LED off immediately!) ---
+        let stop_webcam: Rc<dyn Fn()> = {
+            let cs = cam_stop.clone();
+            let cr = cam_running.clone();
+            let btn = cam_toggle_btn.clone();
+            Rc::new(move || {
+                if let Some(flag) = cs.borrow_mut().take() {
+                    flag.store(true, Ordering::Relaxed);
+                }
+                *cr.borrow_mut() = false;
+                btn.set_label("📷 Mulai Kamera");
+            })
+        };
+
+        // --- Unified handler for decoded QR result (Webcam or Screen Area) ---
+        let handle_qr_result: Rc<dyn Fn(QrScanResult)> = {
+            let st_lbl = qrsc_status.clone();
+            let copy_b = qrsc_copy_btn.clone();
+            let last_txt = last_scanned_text.clone();
+            let req_ref = cb.on_request_refresh.clone();
+            let st_stack = stack.clone();
+            Rc::new(move |res| match res {
+                QrScanResult::Wifi(w) => {
+                    copy_b.set_visible(false);
+                    st_lbl.set_text(&format!(
+                        "✓ Wi-Fi terdeteksi: {} — Menyambungkan...",
+                        w.ssid
+                    ));
+                    let ssid = w.ssid.clone();
+                    let pass = w.password.clone();
+                    let (tx, rx) = std::sync::mpsc::channel();
+                    std::thread::spawn(move || {
+                        let _ = tx.send(network::connect_wifi(&ssid, pass.as_deref()));
+                    });
+                    let st2 = st_lbl.clone();
+                    let req2 = req_ref.clone();
+                    let s2 = w.ssid.clone();
+                    let stack2 = st_stack.clone();
+                    glib::timeout_add_local(std::time::Duration::from_millis(120), move || {
+                        if let Ok(r) = rx.try_recv() {
+                            match r {
+                                Ok(()) => {
+                                    st2.set_text(&format!("✓ Berhasil terhubung ke {}!", s2));
+                                    req2();
+                                    let stack3 = stack2.clone();
+                                    glib::timeout_add_local_once(
+                                        std::time::Duration::from_millis(1100),
+                                        move || {
+                                            if stack3.visible_child_name().as_deref()
+                                                == Some("wifi_qr_scan")
+                                            {
+                                                stack3.set_visible_child_name("wifi");
+                                            }
+                                        },
+                                    );
+                                }
+                                Err(e) => {
+                                    st2.set_text(&format!("Gagal konek ke {}: {}", s2, e));
+                                }
+                            }
+                            return glib::ControlFlow::Break;
+                        }
+                        glib::ControlFlow::Continue
+                    });
+                }
+                QrScanResult::Text(txt) => {
+                    *last_txt.borrow_mut() = txt.clone();
+                    let preview = if txt.chars().count() > 72 {
+                        format!("{}...", txt.chars().take(72).collect::<String>())
+                    } else {
+                        txt
+                    };
+                    st_lbl.set_text(&format!("QR Teks: {}", preview));
+                    copy_b.set_visible(true);
+                }
+            })
+        };
+
+        // --- Helper: Start Live Webcam Scanner ---
+        let start_webcam: Rc<dyn Fn()> = {
+            let stop_prev = stop_webcam.clone();
+            let cs = cam_stop.clone();
+            let cr = cam_running.clone();
+            let surf_rc = cam_surface.clone();
+            let canvas = cam_canvas.clone();
+            let st_lbl = qrsc_status.clone();
+            let btn = cam_toggle_btn.clone();
+            let copy_b = qrsc_copy_btn.clone();
+            let on_res = handle_qr_result.clone();
+            Rc::new(move || {
+                stop_prev();
+                copy_b.set_visible(false);
+                let flag = Arc::new(AtomicBool::new(false));
+                *cs.borrow_mut() = Some(flag.clone());
+                *cr.borrow_mut() = true;
+                btn.set_label("⏹ Stop Kamera");
+                st_lbl.set_text("Kamera aktif — Arahkan QR Wi-Fi ke lensa...");
+
+                let rx = qr_wifi::start_webcam_scanner(flag.clone());
+                let surf2 = surf_rc.clone();
+                let canvas2 = canvas.clone();
+                let st2 = st_lbl.clone();
+                let stop2 = stop_prev.clone();
+                let on_res2 = on_res.clone();
+
+                glib::timeout_add_local(std::time::Duration::from_millis(65), move || {
+                    if flag.load(Ordering::Relaxed) {
+                        return glib::ControlFlow::Break;
+                    }
+                    let mut latest_frame: Option<(usize, usize, Vec<u8>)> = None;
+                    while let Ok(msg) = rx.try_recv() {
+                        match msg {
+                            WebcamMsg::Frame { width, height, rgb } => {
+                                latest_frame = Some((width, height, rgb));
+                            }
+                            WebcamMsg::Decoded(res) => {
+                                if let Some((w, h, rgb)) = latest_frame.take() {
+                                    if let Some(s) = rgb24_to_cairo_surface(w, h, &rgb) {
+                                        *surf2.borrow_mut() = Some(s);
+                                        canvas2.queue_draw();
+                                    }
+                                }
+                                stop2();
+                                on_res2(res);
+                                return glib::ControlFlow::Break;
+                            }
+                            WebcamMsg::Error(err) => {
+                                stop2();
+                                st2.set_text(&err);
+                                return glib::ControlFlow::Break;
+                            }
+                        }
+                    }
+                    if let Some((w, h, rgb)) = latest_frame {
+                        if let Some(s) = rgb24_to_cairo_surface(w, h, &rgb) {
+                            *surf2.borrow_mut() = Some(s);
+                            canvas2.queue_draw();
+                        }
+                    }
+                    glib::ControlFlow::Continue
+                });
+            })
+        };
+
+        // Wire QR Share actions
+        {
+            let st_stack = stack.clone();
+            let qrs_st = qrs_status.clone();
+            let qrs_bd = qrs_body.clone();
+            let qrs_img = qr_share_img.clone();
+            let qrs_ssid = qrs_ssid_lbl.clone();
+            let qrs_sec = qrs_sec_lbl.clone();
+            let qrs_pw = qrs_pw_lbl.clone();
+            let qrs_tog = qrs_toggle_pw.clone();
+            let creds_rc = current_creds.clone();
+            let rev_rc = pw_revealed.clone();
+            wf_share_qr_btn.connect_clicked(move |_| {
+                st_stack.set_visible_child_name("wifi_qr_share");
+                qrs_bd.set_visible(false);
+                qrs_st.set_visible(true);
+                qrs_st.set_text("Membuat QR Wi-Fi yang terhubung...");
+                *rev_rc.borrow_mut() = false;
+                qrs_tog.set_label("👁 Lihat");
+
+                let (tx, rx) = std::sync::mpsc::channel();
+                std::thread::spawn(move || {
+                    let res = qr_wifi::get_active_wifi_credentials().and_then(|c| {
+                        let png = qr_wifi::generate_qr_png(&c.qr_payload)?;
+                        Ok((c, png))
+                    });
+                    let _ = tx.send(res);
+                });
+
+                let st2 = qrs_st.clone();
+                let bd2 = qrs_bd.clone();
+                let img2 = qrs_img.clone();
+                let ssid2 = qrs_ssid.clone();
+                let sec2 = qrs_sec.clone();
+                let pw2 = qrs_pw.clone();
+                let creds2 = creds_rc.clone();
+                glib::timeout_add_local(std::time::Duration::from_millis(70), move || {
+                    if let Ok(res) = rx.try_recv() {
+                        match res {
+                            Ok((creds, png)) => {
+                                let gbytes = glib::Bytes::from(&png);
+                                if let Ok(tex) = Texture::from_bytes(&gbytes) {
+                                    img2.set_paintable(Some(&tex));
+                                    img2.set_pixel_size(154);
+                                }
+                                ssid2.set_text(&creds.ssid);
+                                sec2.set_text(&creds.security);
+                                if creds.password.is_empty() {
+                                    pw2.set_text("(Tanpa Password)");
+                                } else {
+                                    pw2.set_text("••••••••••••");
+                                }
+                                *creds2.borrow_mut() = Some(creds);
+                                st2.set_visible(false);
+                                bd2.set_visible(true);
+                            }
+                            Err(e) => {
+                                st2.set_text(&e);
+                                bd2.set_visible(false);
+                            }
+                        }
+                        return glib::ControlFlow::Break;
+                    }
+                    glib::ControlFlow::Continue
+                });
+            });
+        }
+        {
+            let creds_rc = current_creds.clone();
+            let rev_rc = pw_revealed.clone();
+            let pw_lbl = qrs_pw_lbl.clone();
+            qrs_toggle_pw.connect_clicked(move |btn| {
+                if let Some(ref c) = *creds_rc.borrow() {
+                    if c.password.is_empty() {
+                        return;
+                    }
+                    let mut rev = rev_rc.borrow_mut();
+                    *rev = !*rev;
+                    if *rev {
+                        pw_lbl.set_text(&c.password);
+                        btn.set_label("🙈 Sembunyi");
+                    } else {
+                        pw_lbl.set_text("••••••••••••");
+                        btn.set_label("👁 Lihat");
+                    }
+                }
+            });
+        }
+        {
+            let creds_rc = current_creds.clone();
+            qrs_copy_pw.connect_clicked(move |btn| {
+                if let Some(ref c) = *creds_rc.borrow() {
+                    let val = if c.password.is_empty() {
+                        c.ssid.clone()
+                    } else {
+                        c.password.clone()
+                    };
+                    qr_wifi::copy_to_clipboard(&val);
+                    btn.set_label("✓ Disalin!");
+                    let b2 = btn.clone();
+                    glib::timeout_add_local_once(std::time::Duration::from_millis(1200), move || {
+                        b2.set_label("📋 Salin");
+                    });
+                }
+            });
+        }
+        {
+            let st_stack = stack.clone();
+            qrs_back.connect_clicked(move |_| {
+                st_stack.set_visible_child_name("wifi");
+            });
+        }
+
+        // Wire QR Scan actions
+        {
+            let st_stack = stack.clone();
+            let start_cam = start_webcam.clone();
+            wf_scan_qr_btn.connect_clicked(move |_| {
+                st_stack.set_visible_child_name("wifi_qr_scan");
+                start_cam();
+            });
+        }
+        {
+            let st_stack = stack.clone();
+            let stop_cam = stop_webcam.clone();
+            qrsc_back.connect_clicked(move |_| {
+                stop_cam();
+                st_stack.set_visible_child_name("wifi");
+            });
+        }
+        {
+            let running = cam_running.clone();
+            let start_cam = start_webcam.clone();
+            let stop_cam = stop_webcam.clone();
+            cam_toggle_btn.connect_clicked(move |_| {
+                if *running.borrow() {
+                    stop_cam();
+                } else {
+                    start_cam();
+                }
+            });
+        }
+        {
+            let last_txt = last_scanned_text.clone();
+            qrsc_copy_btn.connect_clicked(move |btn| {
+                let txt = last_txt.borrow().clone();
+                if !txt.is_empty() {
+                    qr_wifi::copy_to_clipboard(&txt);
+                    btn.set_label("✓ Disalin!");
+                    let b2 = btn.clone();
+                    glib::timeout_add_local_once(std::time::Duration::from_millis(1200), move || {
+                        b2.set_label("📋 Salin Hasil");
+                    });
+                }
+            });
+        }
+        {
+            let stop_cam = stop_webcam.clone();
+            let set_vis = cb.on_set_window_visible.clone();
+            let st_lbl = qrsc_status.clone();
+            let on_res = handle_qr_result.clone();
+            qrsc_screen_btn.connect_clicked(move |_| {
+                stop_cam();
+                st_lbl.set_text("Drag area QR di layar dengan mouse (Esc untuk batal)...");
+                set_vis(false);
+
+                let (tx, rx) = std::sync::mpsc::channel();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(150));
+                    let _ = tx.send(qr_wifi::capture_screen_region_png());
+                });
+
+                let set_vis2 = set_vis.clone();
+                let st2 = st_lbl.clone();
+                let on_res2 = on_res.clone();
+                glib::timeout_add_local(std::time::Duration::from_millis(80), move || {
+                    if let Ok(res) = rx.try_recv() {
+                        set_vis2(true);
+                        match res {
+                            Ok(png) => {
+                                if let Some(raw) = decode_qr_from_png_bytes(&png) {
+                                    on_res2(qr_wifi::parse_qr_payload(&raw));
+                                } else {
+                                    st2.set_text("QR code tidak terdeteksi di area yang dipilih");
+                                }
+                            }
+                            Err(e) => st2.set_text(&e),
+                        }
+                        return glib::ControlFlow::Break;
+                    }
+                    glib::ControlFlow::Continue
+                });
+            });
+        }
 
         // --- Wire Wi-Fi scan logic ---
         let selected_ssid: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
@@ -353,7 +1085,7 @@ impl ControlCenterView {
                 let pw_c = pw_row.clone();
                 let sel_c = sel.clone();
                 let ref_c = req_ref.clone();
-                gtk4::glib::timeout_add_local(std::time::Duration::from_millis(80), move || {
+                glib::timeout_add_local(std::time::Duration::from_millis(80), move || {
                     if let Ok(nets) = rx.try_recv() {
                         status_c.set_text(&format!("Ditemukan {} jaringan", nets.len()));
                         for net in nets {
@@ -378,6 +1110,7 @@ impl ControlCenterView {
                                 let disc = Button::with_label("Putus");
                                 disc.add_css_class("pill-btn");
                                 disc.add_css_class("danger");
+                                disc.set_cursor_from_name(Some("pointer"));
                                 let r2 = ref_c.clone();
                                 let st2 = status_c.clone();
                                 disc.connect_clicked(move |_| {
@@ -386,7 +1119,7 @@ impl ControlCenterView {
                                         let _ = network::disconnect_wifi();
                                     });
                                     let r3 = r2.clone();
-                                    gtk4::glib::timeout_add_local_once(
+                                    glib::timeout_add_local_once(
                                         std::time::Duration::from_millis(700),
                                         move || r3(),
                                     );
@@ -395,6 +1128,7 @@ impl ControlCenterView {
                             } else {
                                 let pick = Button::with_label("Pilih");
                                 pick.add_css_class("pill-btn");
+                                pick.set_cursor_from_name(Some("pointer"));
                                 let ssid_v = net.ssid.clone();
                                 let sel2 = sel_c.clone();
                                 let pw2 = pw_c.clone();
@@ -408,9 +1142,9 @@ impl ControlCenterView {
                             }
                             list_c.append(&row);
                         }
-                        return gtk4::glib::ControlFlow::Break;
+                        return glib::ControlFlow::Break;
                     }
-                    gtk4::glib::ControlFlow::Continue
+                    glib::ControlFlow::Continue
                 });
             })
         };
@@ -433,7 +1167,9 @@ impl ControlCenterView {
             let st = stack.clone();
             let lock = cb.set_modal_lock.clone();
             let pw = wf_pw_row.clone();
+            let stop_cam = stop_webcam.clone();
             wf_back.connect_clicked(move |_| {
+                stop_cam();
                 pw.set_visible(false);
                 lock(false);
                 st.set_visible_child_name("main");
@@ -462,7 +1198,7 @@ impl ControlCenterView {
                 let pwr2 = pwr.clone();
                 let req2 = req.clone();
                 let scan2 = scan.clone();
-                gtk4::glib::timeout_add_local(std::time::Duration::from_millis(120), move || {
+                glib::timeout_add_local(std::time::Duration::from_millis(120), move || {
                     if let Ok(res) = rx.try_recv() {
                         match res {
                             Ok(()) => {
@@ -474,9 +1210,9 @@ impl ControlCenterView {
                             }
                             Err(e) => st2.set_text(&format!("Gagal: {}", e)),
                         }
-                        return gtk4::glib::ControlFlow::Break;
+                        return glib::ControlFlow::Break;
                     }
-                    gtk4::glib::ControlFlow::Continue
+                    glib::ControlFlow::Continue
                 });
             });
         }
@@ -505,7 +1241,97 @@ impl ControlCenterView {
             bt_refresh_btn.connect_clicked(move |_| req());
         }
 
-        // --- Wire Toggles (read current state from CSS active class) ---
+        // --- Wire Display / Proyektor subpage ---
+        for btn in [&disp_open_btn, &disp_arrow] {
+            let st = stack.clone();
+            let lock = cb.set_modal_lock.clone();
+            let req = cb.on_request_refresh.clone();
+            btn.connect_clicked(move |_| {
+                lock(true);
+                st.set_visible_child_name("display");
+                req();
+            });
+        }
+        {
+            let st = stack.clone();
+            let lock = cb.set_modal_lock.clone();
+            dp_back.connect_clicked(move |_| {
+                lock(false);
+                st.set_visible_child_name("main");
+            });
+        }
+        {
+            let req = cb.on_request_refresh.clone();
+            dp_refresh_btn.connect_clicked(move |_| req());
+        }
+
+        for (btn, mode) in [
+            (&btn_dm_laptop, DisplayMode::LaptopOnly),
+            (&btn_dm_mirror, DisplayMode::Mirror),
+            (&btn_dm_ext_r, DisplayMode::ExtendRight),
+            (&btn_dm_ext_l, DisplayMode::ExtendLeft),
+            (&btn_dm_proj, DisplayMode::ExternalOnly),
+        ] {
+            let st_lbl = disp_status_lbl.clone();
+            let on_chg = cb.on_display_changed.clone();
+            btn.connect_clicked(move |_| {
+                st_lbl.set_text("Menerapkan mode layar...");
+                let (tx, rx) = std::sync::mpsc::channel();
+                std::thread::spawn(move || {
+                    let _ = tx.send(display::apply_display_mode(mode));
+                });
+                let st2 = st_lbl.clone();
+                let chg2 = on_chg.clone();
+                glib::timeout_add_local(std::time::Duration::from_millis(100), move || {
+                    if let Ok(res) = rx.try_recv() {
+                        match res {
+                            Ok(msg) => {
+                                st2.set_text(&format!("✓ {}", msg));
+                                chg2();
+                            }
+                            Err(e) => st2.set_text(&format!("⚠ {}", e)),
+                        }
+                        return glib::ControlFlow::Break;
+                    }
+                    glib::ControlFlow::Continue
+                });
+            });
+        }
+        {
+            let st_lbl = disp_status_lbl.clone();
+            let on_chg = cb.on_display_changed.clone();
+            dp_auto_btn.connect_clicked(move |_| {
+                st_lbl.set_text("Mendeteksi profil autorandr...");
+                let (tx, rx) = std::sync::mpsc::channel();
+                std::thread::spawn(move || {
+                    let _ = tx.send(display::apply_autorandr_auto());
+                });
+                let st2 = st_lbl.clone();
+                let chg2 = on_chg.clone();
+                glib::timeout_add_local(std::time::Duration::from_millis(100), move || {
+                    if let Ok(res) = rx.try_recv() {
+                        match res {
+                            Ok(msg) => {
+                                st2.set_text(&format!("✓ {}", msg));
+                                chg2();
+                            }
+                            Err(e) => st2.set_text(&format!("⚠ {}", e)),
+                        }
+                        return glib::ControlFlow::Break;
+                    }
+                    glib::ControlFlow::Continue
+                });
+            });
+        }
+        {
+            let col = cb.on_collapse.clone();
+            disp_arandr_btn.connect_clicked(move |_| {
+                col();
+                display::open_arandr();
+            });
+        }
+
+        // --- Wire Quick Toggles ---
         {
             let req = cb.on_request_refresh.clone();
             wifi_btn.connect_clicked(move |b| {
@@ -514,7 +1340,7 @@ impl ControlCenterView {
                     let _ = network::toggle_wifi(next);
                 });
                 let r2 = req.clone();
-                gtk4::glib::timeout_add_local_once(std::time::Duration::from_millis(450), move || r2());
+                glib::timeout_add_local_once(std::time::Duration::from_millis(450), move || r2());
             });
         }
         {
@@ -525,7 +1351,7 @@ impl ControlCenterView {
                     let _ = system_toggles::toggle_bluetooth(next);
                 });
                 let r2 = req.clone();
-                gtk4::glib::timeout_add_local_once(std::time::Duration::from_millis(550), move || r2());
+                glib::timeout_add_local_once(std::time::Duration::from_millis(550), move || r2());
             });
         }
         {
@@ -536,7 +1362,7 @@ impl ControlCenterView {
                     let _ = system_toggles::toggle_airplane_mode(next);
                 });
                 let r2 = req.clone();
-                gtk4::glib::timeout_add_local_once(std::time::Duration::from_millis(550), move || r2());
+                glib::timeout_add_local_once(std::time::Duration::from_millis(550), move || r2());
             });
         }
 
@@ -548,7 +1374,7 @@ impl ControlCenterView {
                     let _ = audio::toggle_mute();
                 });
                 let r2 = req.clone();
-                gtk4::glib::timeout_add_local_once(std::time::Duration::from_millis(120), move || r2());
+                glib::timeout_add_local_once(std::time::Duration::from_millis(120), move || r2());
             });
         }
         {
@@ -572,7 +1398,7 @@ impl ControlCenterView {
                     let _ = audio::toggle_mic_mute();
                 });
                 let r2 = req.clone();
-                gtk4::glib::timeout_add_local_once(std::time::Duration::from_millis(120), move || r2());
+                glib::timeout_add_local_once(std::time::Duration::from_millis(120), move || r2());
             });
         }
         {
@@ -606,6 +1432,7 @@ impl ControlCenterView {
 
         Self {
             root,
+            stack,
             clock_lbl,
             date_lbl,
             cpu_lbl,
@@ -617,9 +1444,14 @@ impl ControlCenterView {
             wifi_off_ico,
             wifi_title_lbl,
             wifi_sub_lbl,
+            bt_tile,
             bt_btn,
             bt_sub_lbl,
+            disp_tile,
+            disp_sub_lbl,
+            air_tile,
             air_btn,
+            air_sub_lbl,
             vol_mute_btn,
             vol_scale,
             vol_val,
@@ -631,12 +1463,37 @@ impl ControlCenterView {
             hw_box,
             notif_hist_box,
             bt_list_box,
+            disp_outputs_box,
+            disp_profiles_box,
+            disp_arandr_btn,
+            disp_mode_btns,
+            disp_status_lbl,
+            cam_stop,
+            cam_running,
+            cam_toggle_btn,
             updating_sliders,
             on_open_notif: cb.on_open_notif,
         }
     }
 
-    pub fn update(&self, data: &AppData, on_request_refresh: &Rc<dyn Fn()>) {
+    /// Always stop live webcam scanner cleanly when collapsing or leaving Controls tab
+    pub fn stop_active_scanners(&self) {
+        if let Some(flag) = self.cam_stop.borrow_mut().take() {
+            flag.store(true, Ordering::Relaxed);
+        }
+        *self.cam_running.borrow_mut() = false;
+        self.cam_toggle_btn.set_label("📷 Mulai Kamera");
+        if self.stack.visible_child_name().as_deref() == Some("wifi_qr_scan") {
+            self.stack.set_visible_child_name("main");
+        }
+    }
+
+    pub fn update(
+        &self,
+        data: &AppData,
+        on_request_refresh: &Rc<dyn Fn()>,
+        on_display_changed: &Rc<dyn Fn()>,
+    ) {
         let now = chrono::Local::now();
         self.clock_lbl.set_text(&now.format("%H:%M").to_string());
         self.date_lbl.set_text(&now.format("%A, %d %b").to_string());
@@ -682,6 +1539,7 @@ impl ControlCenterView {
         // Bluetooth
         if data.bluetooth.enabled {
             self.bt_btn.add_css_class("active");
+            self.bt_tile.add_css_class("active-blue");
             self.bt_sub_lbl.set_text(
                 data.bluetooth
                     .connected_device
@@ -690,35 +1548,133 @@ impl ControlCenterView {
             );
         } else {
             self.bt_btn.remove_css_class("active");
+            self.bt_tile.remove_css_class("active-blue");
             self.bt_sub_lbl.set_text("Mati");
+        }
+
+        // Display / Proyektor tile & subpage
+        let disp_lbl = if data.display.mode_label.is_empty() {
+            "Laptop Saja"
+        } else {
+            &data.display.mode_label
+        };
+        self.disp_sub_lbl.set_text(disp_lbl);
+        if data.display.external_name.is_some() {
+            self.disp_tile.add_css_class("active-green");
+        } else {
+            self.disp_tile.remove_css_class("active-green");
+        }
+        self.disp_arandr_btn.set_visible(data.display.has_arandr);
+
+        for (key, btn) in &self.disp_mode_btns {
+            if *key == data.display.active_mode_key {
+                btn.add_css_class("active");
+            } else {
+                btn.remove_css_class("active");
+            }
+        }
+
+        while let Some(c) = self.disp_outputs_box.first_child() {
+            self.disp_outputs_box.remove(&c);
+        }
+        if data.display.outputs.is_empty() {
+            let chip = Label::new(Some("🖥 Mendeteksi layar..."));
+            chip.add_css_class("stat-chip");
+            self.disp_outputs_box.append(&chip);
+        } else {
+            for out in &data.display.outputs {
+                let res = out.resolution.as_deref().unwrap_or("siap");
+                let tag = if out.primary {
+                    format!("● {} ({} • Utama)", out.name, res)
+                } else if out.active {
+                    format!("● {} ({})", out.name, res)
+                } else {
+                    format!("○ {} ({})", out.name, res)
+                };
+                let chip = Label::new(Some(&tag));
+                chip.add_css_class("stat-chip");
+                if out.active {
+                    chip.add_css_class("bat");
+                }
+                self.disp_outputs_box.append(&chip);
+            }
+        }
+
+        while let Some(c) = self.disp_profiles_box.first_child() {
+            self.disp_profiles_box.remove(&c);
+        }
+        if !data.display.autorandr_profiles.is_empty() {
+            let lbl = Label::new(Some("Profil:"));
+            lbl.add_css_class("sub-label");
+            self.disp_profiles_box.append(&lbl);
+            for prof in data.display.autorandr_profiles.iter().take(4) {
+                let b = Button::with_label(prof);
+                b.add_css_class("pill-btn");
+                b.set_cursor_from_name(Some("pointer"));
+                let p_name = prof.clone();
+                let st_l = self.disp_status_lbl.clone();
+                let chg = on_display_changed.clone();
+                b.connect_clicked(move |_| {
+                    let p2 = p_name.clone();
+                    st_l.set_text(&format!("Memuat profil {}...", p2));
+                    let (tx, rx) = std::sync::mpsc::channel();
+                    std::thread::spawn(move || {
+                        let _ = tx.send(display::apply_autorandr_profile(&p2));
+                    });
+                    let st2 = st_l.clone();
+                    let chg2 = chg.clone();
+                    glib::timeout_add_local(std::time::Duration::from_millis(100), move || {
+                        if let Ok(res) = rx.try_recv() {
+                            match res {
+                                Ok(msg) => {
+                                    st2.set_text(&format!("✓ {}", msg));
+                                    chg2();
+                                }
+                                Err(e) => st2.set_text(&format!("⚠ {}", e)),
+                            }
+                            return glib::ControlFlow::Break;
+                        }
+                        glib::ControlFlow::Continue
+                    });
+                });
+                self.disp_profiles_box.append(&b);
+            }
+            self.disp_profiles_box.set_visible(true);
+        } else {
+            self.disp_profiles_box.set_visible(false);
         }
 
         // Airplane
         if data.airplane_mode {
             self.air_btn.add_css_class("active");
+            self.air_tile.add_css_class("active-amber");
+            self.air_sub_lbl.set_text("Aktif");
         } else {
             self.air_btn.remove_css_class("active");
+            self.air_tile.remove_css_class("active-amber");
+            self.air_sub_lbl.set_text("Mati");
         }
 
         // Sliders (guarded against feedback loop)
         *self.updating_sliders.borrow_mut() = true;
-        self.vol_mute_btn.set_label(if data.volume.muted { "🔇" } else { "🔊" });
+        self.vol_mute_btn
+            .set_label(if data.volume.muted { "🔇" } else { "🔊" });
         self.vol_scale.set_value(data.volume.volume as f64);
-        self.vol_val.set_text(if data.volume.muted {
-            "MUTE"
+        if data.volume.muted {
+            self.vol_val.set_text("MUTE");
         } else {
-            ""
-        });
-        if !data.volume.muted {
             self.vol_val.set_text(&format!("{}%", data.volume.volume));
         }
 
-        self.mic_mute_btn.set_label(if data.mic.muted { "🎙✕" } else { "🎤" });
+        self.mic_mute_btn
+            .set_label(if data.mic.muted { "🎙✕" } else { "🎤" });
         self.mic_scale.set_value(data.mic.volume as f64);
         self.mic_val.set_text(&format!("{}%", data.mic.volume));
 
-        self.bright_scale.set_value(data.brightness.brightness as f64);
-        self.bright_val.set_text(&format!("{}%", data.brightness.brightness));
+        self.bright_scale
+            .set_value(data.brightness.brightness as f64);
+        self.bright_val
+            .set_text(&format!("{}%", data.brightness.brightness));
         *self.updating_sliders.borrow_mut() = false;
 
         // Connected USB & Printers
@@ -814,10 +1770,9 @@ impl ControlCenterView {
                         }
                     });
                     let r2 = req.clone();
-                    gtk4::glib::timeout_add_local_once(
-                        std::time::Duration::from_millis(800),
-                        move || r2(),
-                    );
+                    glib::timeout_add_local_once(std::time::Duration::from_millis(800), move || {
+                        r2()
+                    });
                 });
                 row.append(&lbl);
                 row.append(&btn);

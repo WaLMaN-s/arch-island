@@ -17,6 +17,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = "0.4"
 ureq = { version = "2", features = ["json"] }
+rqrr = "0.8"
 
 [profile.release]
 codegen-units = 16
