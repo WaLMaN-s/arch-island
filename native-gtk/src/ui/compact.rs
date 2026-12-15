@@ -19,6 +19,7 @@ pub struct CompactWidgets {
     left_stack: Stack,
     date_label: Label,
     clock_label: Label,
+    rec_pill: Label,
     printer_pill: Label,
     bt_pill: Label,
     bat_label: Label,
@@ -97,6 +98,10 @@ impl CompactWidgets {
         let right_box = GtkBox::new(Orientation::Horizontal, 5);
         right_box.set_halign(Align::End);
 
+        let rec_pill = Label::new(Some("⏺ 00:00"));
+        rec_pill.add_css_class("compact-pill-red");
+        rec_pill.set_visible(false);
+
         let printer_pill = Label::new(Some("🖨"));
         printer_pill.add_css_class("compact-pill-green");
         printer_pill.set_visible(false);
@@ -108,6 +113,7 @@ impl CompactWidgets {
         let bat_label = Label::new(Some("🔋 --%"));
         bat_label.add_css_class("compact-bat");
 
+        right_box.append(&rec_pill);
         right_box.append(&printer_pill);
         right_box.append(&bt_pill);
         right_box.append(&bat_label);
@@ -279,6 +285,7 @@ impl CompactWidgets {
             left_stack,
             date_label,
             clock_label,
+            rec_pill,
             printer_pill,
             bt_pill,
             bat_label,
@@ -313,6 +320,15 @@ impl CompactWidgets {
         }
 
         // Right cluster pills
+        if data.recorder.is_recording {
+            self.rec_pill.set_text(&format!(
+                "⏺ {}",
+                crate::services::screen_recorder::fmt_duration(data.recorder.elapsed_secs)
+            ));
+            self.rec_pill.set_visible(true);
+        } else {
+            self.rec_pill.set_visible(false);
+        }
         self.printer_pill.set_visible(!data.printers.is_empty());
         if let (Some(_dev), Some(bt_bat)) = (&data.bluetooth.connected_device, data.bluetooth.battery_percent) {
             self.bt_pill.set_text(&format!("🎧 {}%", bt_bat));

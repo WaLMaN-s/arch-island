@@ -3,29 +3,30 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Arch-dinamic: a living notch for Arch Linux & i3wm</title>
-  <meta name="description" content="Arch-dinamic mengubah bilah atas layar Arch Linux menjadi dynamic island hidup untuk kontrol sistem, musik & lirik sinkron, task manager, dan jadwal kuliah." />
-  
+  <title>Arch-dinamic v2 — Native Rust + GTK4 Dynamic Island untuk Arch Linux & i3wm</title>
+  <meta name="description" content="Arch-dinamic mengubah tepi atas layar Arch Linux & i3wm menjadi Dynamic Island native Rust + GTK4 ultra-ringan (~22–40 MB RAM) dengan Control Center gaya Fedora, Share/Scan QR Wi-Fi, Rekam Layar MP4, Display Proyektor otomatis, Musik + Synced Lyrics, Tasks, dan Jadwal Kuliah." />
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <style>
     :root {
       color-scheme: dark;
       --void: #03040a;
       --panel: #0a0d18;
-      --card: rgba(16, 20, 31, 0.78);
-      --card-border: rgba(255, 255, 255, 0.08);
-      --ink: #eceff7;
-      --mist: #8c94a8;
+      --card: rgba(16, 20, 31, 0.8);
+      --card-border: rgba(255, 255, 255, 0.085);
+      --ink: #eef2fb;
+      --mist: #8d97ad;
       --cyan: #1793d1;
       --cyan-bright: #38bdf8;
-      --indigo: #2d5bff;
-      --violet: #7b4bff;
+      --blue: #7aa2f7;
+      --purple: #bb9af7;
       --green: #4ade80;
+      --emerald: #10b981;
       --amber: #f59e0b;
-      --glow: linear-gradient(90deg, var(--cyan), var(--indigo) 55%, var(--violet));
+      --red: #f87171;
       --font: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
       --mono: "JetBrains Mono", monospace;
     }
@@ -37,19 +38,21 @@
       background: var(--void);
       color: var(--ink);
       font-family: var(--font);
-      font-size: 17px;
+      font-size: 16.5px;
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
       overflow-x: hidden;
       background-image:
-        radial-gradient(ellipse at 50% -10%, rgba(23, 147, 209, 0.22), transparent 60%),
-        radial-gradient(circle at 80% 25%, rgba(45, 91, 255, 0.08), transparent 40%);
+        radial-gradient(ellipse at 50% -8%, rgba(23, 147, 209, 0.24), transparent 58%),
+        radial-gradient(circle at 84% 22%, rgba(122, 162, 247, 0.1), transparent 42%),
+        radial-gradient(circle at 14% 58%, rgba(187, 154, 247, 0.07), transparent 42%);
     }
 
     a { color: inherit; }
-    .wrap { width: min(1080px, 100% - 48px); margin-inline: auto; }
+    button { font-family: inherit; }
+    .wrap { width: min(1100px, 100% - 40px); margin-inline: auto; }
 
-    /* Top bar & living mascot notch */
+    /* Top bar & living notch */
     .bar {
       position: sticky;
       top: 0;
@@ -57,10 +60,10 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 14px 28px;
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      background: rgba(3, 4, 10, 0.85);
+      padding: 13px 28px;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      background: rgba(3, 4, 10, 0.84);
       border-bottom: 1px solid var(--card-border);
     }
     .brand {
@@ -70,51 +73,77 @@
       text-decoration: none;
       font-weight: 800;
       font-size: 19px;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.025em;
     }
-    .brand svg { width: 26px; height: 26px; }
+    .brand svg { width: 24px; height: 24px; flex-shrink: 0; }
     .brand span b { color: var(--cyan-bright); }
-    .nav-links { display: flex; gap: 24px; align-items: center; }
-    .nav-links a { text-decoration: none; color: var(--mist); font-size: 14.5px; font-weight: 600; transition: color 0.2s; }
+    .brand-ver {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: rgba(23, 147, 209, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--cyan-bright);
+    }
+    .nav-links { display: flex; gap: 22px; align-items: center; }
+    .nav-links a { text-decoration: none; color: var(--mist); font-size: 14px; font-weight: 600; transition: color 0.18s; }
     .nav-links a:hover { color: var(--ink); }
 
-    /* Living Mascot Notch atop the screen */
+    /* Living Notch atop header */
     .mascot-notch {
       position: absolute;
       top: 0;
       left: 50%;
       transform: translateX(-50%);
-      width: 140px;
-      height: 28px;
-      background: #000;
+      height: 30px;
+      padding: 0 16px;
+      background: linear-gradient(180deg, rgba(16, 19, 30, 0.96), rgba(9, 11, 18, 0.98));
       border-radius: 0 0 16px 16px;
-      box-shadow: 0 4px 20px rgba(23, 147, 209, 0.4);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65), 0 0 16px rgba(23, 147, 209, 0.28);
       display: flex;
       align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      gap: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
       border-top: none;
+      text-decoration: none;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      cursor: pointer;
     }
-    .eyes { display: flex; gap: 14px; }
-    .eye {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #fff;
-      box-shadow: 0 0 6px 1px rgba(56, 189, 248, 0.8);
-      animation: blink 4s infinite;
+    .mascot-notch:hover {
+      padding: 0 22px;
+      border-color: rgba(56, 189, 248, 0.45);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78), 0 0 24px rgba(56, 189, 248, 0.35);
     }
-    @keyframes blink {
-      0%, 92%, 100% { transform: scaleY(1); }
-      95% { transform: scaleY(0.1); }
+    .notch-mini-clock {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #fff;
     }
+    .notch-mini-pill {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--green);
+    }
+    .notch-mini-rec {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 800;
+      color: #f87171;
+      background: rgba(239, 68, 68, 0.22);
+      padding: 1px 6px;
+      border-radius: 99px;
+    }
+    .notch-mini-rec.on { display: inline-flex; }
 
     /* Hero */
-    .hero {
-      text-align: center;
-      padding: 90px 0 30px;
-    }
+    .hero { text-align: center; padding: 78px 0 26px; }
     .hero-badge {
       display: inline-flex;
       align-items: center;
@@ -122,11 +151,11 @@
       padding: 6px 16px;
       border-radius: 99px;
       background: rgba(23, 147, 209, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.3);
+      border: 1px solid rgba(56, 189, 248, 0.32);
       color: var(--cyan-bright);
       font-size: 13px;
       font-weight: 700;
-      margin-bottom: 24px;
+      margin-bottom: 22px;
     }
     .pulse-dot {
       width: 7px;
@@ -138,52 +167,77 @@
     }
     @keyframes pulse {
       0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.85); }
+      50% { opacity: 0.4; transform: scale(0.84); }
     }
     .hero h1 {
       margin: 0 auto;
-      max-width: 14ch;
-      font-size: clamp(42px, 7vw, 84px);
-      line-height: 0.98;
+      max-width: 15ch;
+      font-size: clamp(38px, 6.6vw, 78px);
+      line-height: 0.99;
       font-weight: 800;
-      letter-spacing: -0.035em;
+      letter-spacing: -0.036em;
     }
     .gradient-text {
-      background: linear-gradient(135deg, #38bdf8 0%, #818cf8 50%, #c084fc 100%);
+      background: linear-gradient(135deg, #38bdf8 0%, #7aa2f7 48%, #bb9af7 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
     .hero .lede {
-      margin: 24px auto 0;
-      max-width: 35em;
+      margin: 22px auto 0;
+      max-width: 40em;
       color: var(--mist);
-      font-size: 19px;
-      line-height: 1.55;
+      font-size: 18px;
+      line-height: 1.58;
     }
     .cta {
-      margin-top: 36px;
+      margin-top: 32px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 14px;
+      gap: 13px;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
     }
     .btn-download {
       display: inline-flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       background: linear-gradient(135deg, #1793d1 0%, #0284c7 100%);
       color: #fff;
-      font-size: 16px;
+      font-size: 15.5px;
       font-weight: 700;
-      padding: 15px 32px;
+      padding: 13px 26px;
       border-radius: 14px;
       text-decoration: none;
-      box-shadow: 0 8px 30px rgba(23, 147, 209, 0.4);
+      box-shadow: 0 8px 28px rgba(23, 147, 209, 0.38);
       transition: all 0.2s ease;
     }
     .btn-download:hover {
       transform: translateY(-2px);
-      box-shadow: 0 12px 36px rgba(23, 147, 209, 0.6);
+      box-shadow: 0 12px 34px rgba(23, 147, 209, 0.56);
+    }
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      color: var(--ink);
+      font-size: 15px;
+      font-weight: 700;
+      padding: 13px 22px;
+      border-radius: 14px;
+      text-decoration: none;
+      transition: all 0.2s ease;
+    }
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(56, 189, 248, 0.45);
+      transform: translateY(-2px);
     }
     .cta-sub {
       font-size: 12.5px;
@@ -191,273 +245,791 @@
       font-family: var(--mono);
     }
 
-    /* Interactive Live Island Simulator */
-    .mockup-container {
-      padding: 40px 0 70px;
-    }
+    /* ==================== INTERACTIVE DESKTOP SIMULATOR ==================== */
+    .mockup-container { padding: 34px 0 74px; }
     .mockup-frame {
-      background: #090c16;
-      border: 1px solid var(--card-border);
-      border-radius: 22px;
-      padding: 20px 24px 36px;
-      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.05);
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(23, 147, 209, 0.18), transparent 62%),
+        linear-gradient(180deg, #0b1020 0%, #070a14 100%);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 34px 90px rgba(0, 0, 0, 0.88), 0 0 0 1px rgba(255, 255, 255, 0.04);
       position: relative;
     }
     .frame-bar {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-      padding-bottom: 12px;
-      margin-bottom: 24px;
+      gap: 10px;
+      padding: 12px 18px;
+      background: rgba(5, 7, 14, 0.85);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
     }
+    .frame-left { display: flex; align-items: center; gap: 12px; }
     .frame-dots { display: flex; gap: 7px; }
     .f-dot { width: 10px; height: 10px; border-radius: 50%; }
     .f-dot.r { background: #ef4444; }
     .f-dot.y { background: #eab308; }
     .f-dot.g { background: #22c55e; }
     .frame-hint {
-      font-size: 12px;
+      font-size: 11.5px;
       color: var(--mist);
       font-family: var(--mono);
     }
+    .sim-triggers {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .sim-trig-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #dbe6fb;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 99px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .sim-trig-btn:hover {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #fff;
+    }
+    .sim-trig-btn.active {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: rgba(74, 222, 128, 0.5);
+      color: #86efac;
+    }
 
-    /* The Interactive Island Card */
-    .island-center {
+    /* Simulated i3 Desktop Stage */
+    .desktop-stage {
+      min-height: 492px;
+      padding: 0 16px 34px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      background-image:
+        radial-gradient(circle at 20% 80%, rgba(23, 147, 209, 0.14), transparent 44%),
+        radial-gradient(circle at 82% 72%, rgba(187, 154, 247, 0.12), transparent 46%),
+        linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    }
+
+    /* Toast feedback at bottom of simulated desktop */
+    .desktop-toast {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      opacity: 0;
+      pointer-events: none;
+      background: rgba(13, 17, 29, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #e2e8f0;
+      padding: 7px 14px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--mono);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      white-space: nowrap;
+      max-width: calc(100% - 28px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      z-index: 30;
+    }
+    .desktop-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Compact Notch inside Desktop Stage */
+    .sim-compact {
+      background: linear-gradient(180deg, rgba(18, 21, 33, 0.92), rgba(11, 13, 21, 0.97));
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-top: none;
+      border-radius: 0 0 18px 18px;
+      padding: 6px 14px;
+      min-width: 334px;
+      max-width: 100%;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+      user-select: none;
+    }
+    .sim-compact:hover {
+      border-color: rgba(122, 162, 247, 0.45);
+      background: linear-gradient(180deg, rgba(24, 28, 44, 0.95), rgba(13, 16, 26, 0.98));
+    }
+    .sim-compact.notif-mode {
+      min-width: min(444px, 100%);
+      border-radius: 0 0 21px 21px;
+      padding: 10px 14px 10px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 7px;
+    }
+    .sim-compact.hidden { display: none; }
+    .sc-left { display: flex; align-items: center; gap: 6px; }
+    .sc-center { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+    .sc-date { color: rgba(255, 255, 255, 0.72); font-weight: 600; font-size: 11px; }
+    .sc-dot { color: rgba(255, 255, 255, 0.3); font-size: 9px; }
+    .sc-clock { color: #fff; font-weight: 800; font-family: var(--mono); font-size: 12.5px; }
+    .sc-right { display: flex; align-items: center; gap: 6px; }
+    .sc-rec-pill {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      background: rgba(239, 68, 68, 0.24);
+      color: #f87171;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 99px;
+    }
+    .sc-rec-pill.on { display: inline-flex; }
+    .sc-bat { font-size: 11.5px; font-weight: 700; color: #34d399; font-family: var(--mono); }
+
+    /* Compact Notification Popup */
+    .sc-notif-row { display: flex; align-items: center; gap: 10px; }
+    .sc-notif-badge {
+      width: 36px; height: 36px; border-radius: 11px;
+      background: rgba(37, 211, 102, 0.18); color: #25d366;
+      display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0;
+    }
+    .sc-notif-badge.info { background: rgba(56, 189, 248, 0.18); color: #38bdf8; }
+    .sc-notif-text { flex: 1; min-width: 0; text-align: left; }
+    .sc-notif-top { display: flex; align-items: center; gap: 6px; }
+    .sc-notif-title { font-size: 12.5px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sc-notif-tag {
+      font-size: 9px; font-weight: 700; padding: 1px 6px; border-radius: 5px;
+      background: rgba(37, 211, 102, 0.16); color: #25d366; flex-shrink: 0;
+    }
+    .sc-notif-tag.info { background: rgba(56, 189, 248, 0.16); color: #38bdf8; }
+    .sc-notif-body { font-size: 11px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+    .sc-notif-close {
+      width: 22px; height: 22px; border-radius: 6px; border: none;
+      background: rgba(255, 255, 255, 0.07); color: #cbd5e1; cursor: pointer; font-size: 10px;
+    }
+    .sc-notif-close:hover { background: rgba(239, 68, 68, 0.3); color: #fca5a5; }
+    .sc-progress { width: 100%; height: 2.5px; background: rgba(255, 255, 255, 0.08); border-radius: 99px; overflow: hidden; }
+    .sc-progress-fill { height: 100%; width: 100%; background: #25d366; transition: width 0.1s linear; }
+    .sc-progress-fill.info { background: #38bdf8; }
+
+    /* Expanded Glass Card — Smooth 60fps Morphing Exact Match of Native GTK4 */
+    .island-shell {
+      margin-top: 14px;
+      width: 100%;
       display: flex;
       justify-content: center;
     }
     .interactive-card {
-      background: rgba(16, 18, 27, 0.96);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: linear-gradient(180deg, rgba(19, 22, 35, 0.92), rgba(11, 13, 21, 0.97));
+      border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 20px;
-      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.7);
-      width: 440px;
-      padding: 12px 16px 16px;
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.8), 0 6px 16px rgba(0, 0, 0, 0.55);
+      width: 454px;
+      max-width: 100%;
+      padding: 11px 14px 13px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      gap: 9px;
+      position: relative;
+      transition: width 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
     }
+    .interactive-card.collapsed {
+      opacity: 0;
+      transform: translateY(-16px) scale(0.94);
+      pointer-events: none;
+      position: absolute;
+      visibility: hidden;
+    }
+    .interactive-card.size-controls { width: 454px; }
+    .interactive-card.size-music { width: 408px; }
+    .interactive-card.size-lyrics { width: 484px; }
+    .interactive-card.size-tasks { width: 432px; }
+    .interactive-card.size-kuliah { width: 468px; }
+
     .card-topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      gap: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
       padding-bottom: 8px;
     }
     .tab-pills {
       display: flex;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.045);
       border-radius: 99px;
       padding: 2px;
       gap: 2px;
+      overflow-x: auto;
     }
     .t-btn {
       background: transparent;
       border: none;
       border-radius: 99px;
-      color: var(--mist);
+      color: #7c87a6;
       font-size: 11px;
       font-weight: 700;
-      padding: 4px 10px;
+      padding: 4px 11px;
       cursor: pointer;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 4px;
-      font-family: inherit;
-      transition: all 0.15s;
+      white-space: nowrap;
+      transition: all 0.16s ease;
     }
+    .t-btn:hover { color: #e2e8f0; background: rgba(255, 255, 255, 0.06); }
     .t-btn.active {
-      background: rgba(23, 147, 209, 0.2);
-      color: var(--cyan-bright);
+      background: rgba(122, 162, 247, 0.22);
+      color: #93c5fd;
     }
-    .p-btn {
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--mist);
+    .hdr-actions { display: flex; align-items: center; gap: 5px; position: relative; }
+    .hdr-circle {
+      width: 24px; height: 24px; border-radius: 99px; border: none;
+      background: rgba(255, 255, 255, 0.065); color: #cbd5e1;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: 11px; transition: all 0.16s;
+    }
+    .hdr-circle:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+    .hdr-circle.danger:hover { background: rgba(239, 68, 68, 0.28); color: #fca5a5; }
+
+    /* Power Menu Popover */
+    .power-pop {
+      display: none;
+      position: absolute;
+      top: 30px;
+      right: 0;
+      width: 152px;
+      background: rgba(15, 18, 29, 0.98);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 13px;
+      padding: 6px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.78);
+      flex-direction: column;
+      gap: 4px;
+      z-index: 40;
+    }
+    .power-pop.open { display: flex; animation: fadeIn 0.15s ease; }
+    .pow-item {
+      background: rgba(255, 255, 255, 0.05);
+      border: none;
+      border-radius: 8px;
+      padding: 6px 9px;
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: left;
       cursor: pointer;
+      transition: all 0.14s;
     }
-    .p-btn:hover { color: #f87171; background: rgba(239, 68, 68, 0.15); }
+    .pow-item:hover { background: rgba(255, 255, 255, 0.13); color: #fff; }
+    .pow-item.danger { color: #fca5a5; background: rgba(239, 68, 68, 0.15); }
+    .pow-item.confirm { background: rgba(239, 68, 68, 0.34); color: #fff; font-weight: 800; }
 
     .pane-view { display: none; }
-    .pane-view.active { display: block; animation: fadeIn 0.2s ease-out; }
+    .pane-view.active { display: flex; flex-direction: column; gap: 9px; animation: fadeIn 0.18s ease-out; }
 
-    /* Control pane */
-    .c-sliders { display: flex; flex-direction: column; gap: 8px; }
-    .c-slide { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--mist); }
-    .c-bar { flex: 1; height: 6px; background: rgba(255, 255, 255, 0.08); border-radius: 99px; overflow: hidden; }
-    .c-fill { height: 100%; border-radius: 99px; }
-    .c-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
-    .c-card { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 7px 10px; font-size: 11px; }
-    .c-card b { display: block; color: #fff; font-size: 11.5px; }
+    /* ---- CONTROLS PANE: Unified Fedora GNOME Pills (ZERO box-in-box!) ---- */
+    .ctrl-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .ctrl-clock { font-size: 21px; font-weight: 800; color: #fff; line-height: 1.05; font-family: var(--mono); }
+    .ctrl-date { font-size: 10.5px; color: var(--mist); }
+    .stat-chips { display: flex; gap: 5px; flex-wrap: wrap; }
+    .s-chip {
+      font-family: var(--mono); font-size: 10px; font-weight: 700;
+      padding: 3px 8px; border-radius: 99px;
+    }
+    .s-chip.cpu { color: #93c5fd; background: rgba(122, 162, 247, 0.14); }
+    .s-chip.ram { color: #d8b4fe; background: rgba(187, 154, 247, 0.14); }
+    .s-chip.bat { color: #6ee7b7; background: rgba(16, 185, 129, 0.14); }
 
-    /* Music pane */
-    .m-wrap { display: flex; gap: 14px; align-items: center; }
-    .m-cover { width: 68px; height: 68px; border-radius: 10px; background: linear-gradient(135deg, #1e293b, #0f172a); display: flex; align-items: center; justify-content: center; font-size: 26px; flex-shrink: 0; }
-    .m-info { flex: 1; min-width: 0; }
-    .m-title { font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .m-artist { font-size: 11px; color: var(--mist); }
-    .m-ctrls { display: flex; gap: 10px; margin-top: 8px; }
-    .m-circle { width: 26px; height: 26px; border-radius: 50%; background: rgba(255, 255, 255, 0.08); border: none; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-    .m-circle.play { background: var(--cyan); }
+    .qs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .qs-pill {
+      background: rgba(255, 255, 255, 0.065);
+      border-radius: 14px;
+      min-height: 46px;
+      display: flex;
+      overflow: hidden;
+      transition: background 0.18s ease;
+    }
+    .qs-pill.active-blue { background: rgba(23, 147, 209, 0.25); }
+    .qs-pill.active-green { background: rgba(16, 185, 129, 0.22); }
+    .qs-pill.active-amber { background: rgba(245, 158, 11, 0.24); }
+    .qs-pill.active-red { background: rgba(239, 68, 68, 0.28); }
+    .qs-main {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      padding: 6px 8px 6px 11px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      text-align: left;
+      color: #f8fafc;
+      transition: background 0.14s;
+    }
+    .qs-main:hover { background: rgba(255, 255, 255, 0.07); }
+    .qs-icon { font-size: 14px; width: 18px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .qs-txt { flex: 1; min-width: 0; }
+    .qs-title { font-size: 11px; font-weight: 700; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+    .qs-sub { font-size: 9.5px; color: rgba(203, 213, 225, 0.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+    .qs-chev {
+      background: transparent;
+      border: none;
+      border-left: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 0 10px;
+      color: rgba(226, 232, 240, 0.78);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .qs-chev:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
 
-    /* Tasks pane */
-    .t-list { display: flex; flex-direction: column; gap: 6px; }
-    .t-item { display: flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.06); padding: 7px 10px; border-radius: 7px; font-size: 11.5px; }
-    .t-box { width: 15px; height: 15px; border-radius: 4px; border: 1.5px solid rgba(255, 255, 255, 0.35); display: flex; align-items: center; justify-content: center; font-size: 10px; }
-    .t-box.done { background: #10b981; border-color: #10b981; color: #fff; }
-    .t-text.done { text-decoration: line-through; text-decoration-color: var(--green); color: var(--green); }
-    .t-text.pend { color: #f1f5f9; }
-    .t-remind { margin-left: auto; font-size: 9px; color: var(--amber); background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.3); padding: 1px 5px; border-radius: 4px; }
+    /* Conditional Display Banner */
+    .disp-banner { display: none; }
+    .disp-banner.visible { display: flex; animation: fadeIn 0.2s ease; }
 
-    /* Kuliah pane */
-    .k-list { display: flex; flex-direction: column; gap: 6px; }
-    .k-card { background: rgba(255, 255, 255, 0.04); border-left: 3px solid var(--cyan); border-radius: 0 8px 8px 0; padding: 7px 10px; font-size: 11.5px; }
-    .k-title { font-weight: 700; color: #fff; }
-    .k-meta { display: flex; gap: 8px; font-size: 10.5px; color: var(--mist); margin-top: 3px; }
+    /* Borderless Floating Sliders */
+    .sliders-wrap { display: flex; flex-direction: column; gap: 6px; padding: 2px 2px; }
+    .sl-row { display: flex; align-items: center; gap: 8px; }
+    .sl-ico {
+      width: 22px; height: 22px; border-radius: 99px; border: none;
+      background: transparent; color: #cbd5e1; font-size: 12.5px;
+      display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
+    }
+    .sl-ico:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+    .sl-ico.static { cursor: default; color: #f59e0b; }
+    .sl-ico.static:hover { background: transparent; }
+    .sl-range {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+      cursor: pointer;
+    }
+    .sl-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 11px; height: 11px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+      cursor: pointer;
+    }
+    .sl-val {
+      width: 34px; text-align: right; font-family: var(--mono);
+      font-size: 10px; font-weight: 600; color: var(--mist);
+    }
 
-    /* Feature Sections */
+    /* Flat Notification History */
+    .notif-sec { border-top: 1px solid rgba(255, 255, 255, 0.06); padding-top: 7px; }
+    .notif-sec-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .sec-cap { font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; color: #64748b; text-transform: uppercase; }
+    .mini-link-btn {
+      background: transparent; border: none; color: var(--mist); font-size: 10px; font-weight: 700;
+      padding: 2px 6px; border-radius: 6px; cursor: pointer;
+    }
+    .mini-link-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+    .flat-list { display: flex; flex-direction: column; gap: 3px; max-height: 92px; overflow-y: auto; }
+    .flat-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 5px 7px; border-radius: 9px; transition: background 0.14s;
+    }
+    .flat-row:hover { background: rgba(255, 255, 255, 0.055); }
+    .flat-row.active-green { background: rgba(16, 185, 129, 0.14); }
+    .flat-row.active-blue { background: rgba(23, 147, 209, 0.16); }
+    .flat-title { font-size: 11.5px; font-weight: 700; color: #f8fafc; }
+    .flat-sub { font-size: 10px; color: var(--mist); }
+
+    /* Subpages inside Controls */
+    .subpage { display: none; flex-direction: column; gap: 8px; animation: fadeIn 0.16s ease; }
+    .subpage.active { display: flex; }
+    .sub-hdr { display: flex; align-items: center; gap: 6px; }
+    .sub-title { font-size: 12px; font-weight: 700; color: #f8fafc; flex: 1; }
+    .pill-sm {
+      background: rgba(255, 255, 255, 0.075);
+      border: none; border-radius: 8px; padding: 4px 9px;
+      font-size: 10.5px; font-weight: 600; color: #e2e8f0; cursor: pointer; transition: all 0.14s;
+    }
+    .pill-sm:hover { background: rgba(255, 255, 255, 0.15); color: #fff; }
+    .pill-sm.active { background: rgba(23, 147, 209, 0.28); color: #7dd3fc; }
+    .pill-sm.success { background: rgba(16, 185, 129, 0.22); color: #4ade80; }
+    .pill-sm.primary { background: #1793d1; color: #fff; }
+    .pill-sm.danger { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+
+    /* Share QR Card */
+    .qr-share-box { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 8px 4px; }
+    .qr-white {
+      background: #ffffff;
+      padding: 9px;
+      border-radius: 14px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+      flex-shrink: 0;
+    }
+    .qr-info { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .qr-ssid { font-size: 14px; font-weight: 800; color: #fff; }
+    .qr-chip {
+      align-self: flex-start; font-family: var(--mono); font-size: 9.5px; font-weight: 700;
+      padding: 1px 7px; border-radius: 6px; background: rgba(23, 147, 209, 0.18); color: #7dd3fc;
+    }
+    .qr-pw { font-family: var(--mono); font-size: 11.5px; color: #cbd5e1; }
+
+    /* Scan QR Camera Viewfinder */
+    .cam-frame {
+      width: 248px; height: 152px; margin: 0 auto; border-radius: 14px;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      background: radial-gradient(circle at 50% 45%, #162238 0%, #090d17 100%);
+      position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center;
+    }
+    .cam-reticle {
+      width: 102px; height: 102px; position: relative;
+    }
+    .cam-reticle::before, .cam-reticle::after {
+      content: ""; position: absolute; inset: 0; border-radius: 8px;
+      border: 2.5px solid rgba(56, 189, 248, 0.9);
+      clip-path: polygon(0 0, 24% 0, 24% 4%, 4% 4%, 4% 24%, 0 24%, 0 76%, 4% 76%, 4% 96%, 24% 96%, 24% 100%, 0 100%, 76% 100%, 76% 96%, 96% 96%, 96% 76%, 100% 76%, 100% 100%, 100% 24%, 96% 24%, 96% 4%, 76% 4%, 76% 0, 100% 0);
+    }
+    .scan-laser {
+      position: absolute; left: 10px; right: 10px; height: 2px;
+      background: linear-gradient(90deg, transparent, #38bdf8, transparent);
+      box-shadow: 0 0 10px #38bdf8;
+      animation: scanMove 2.1s ease-in-out infinite;
+    }
+    @keyframes scanMove {
+      0%, 100% { top: 14px; }
+      50% { top: 86px; }
+    }
+
+    /* Segmented bar & Display / Recorder buttons */
+    .seg-bar {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px;
+      background: rgba(255, 255, 255, 0.05); padding: 3px; border-radius: 10px;
+    }
+    .seg-btn {
+      background: transparent; border: none; border-radius: 7px;
+      padding: 5px 4px; font-size: 10px; font-weight: 700; color: rgba(255, 255, 255, 0.62);
+      cursor: pointer; transition: all 0.14s;
+    }
+    .seg-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+    .seg-btn.active { background: #1793d1; color: #fff; }
+
+    .mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .mode-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 11px; padding: 9px 10px;
+      font-size: 11px; font-weight: 700; color: #e2e8f0; cursor: pointer; transition: all 0.15s;
+    }
+    .mode-btn:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(122, 162, 247, 0.4); color: #fff; }
+    .mode-btn.active { background: rgba(23, 147, 209, 0.24); border-color: rgba(56, 189, 248, 0.55); color: #7dd3fc; }
+    .rec-stop-big {
+      width: 100%; background: rgba(239, 68, 68, 0.24);
+      border: 1px solid rgba(248, 113, 113, 0.55);
+      border-radius: 12px; padding: 10px; font-size: 12px; font-weight: 800; color: #fca5a5; cursor: pointer;
+    }
+    .rec-stop-big:hover { background: rgba(239, 68, 68, 0.36); color: #fff; }
+
+    /* ---- MUSIC & CLICKABLE ALBUM ART SYNCED LYRICS ---- */
+    .music-row { display: flex; align-items: center; gap: 13px; padding: 3px 0; }
+    .album-box {
+      width: 104px; height: 104px; border-radius: 14px; flex-shrink: 0;
+      position: relative; overflow: hidden; cursor: pointer;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .album-art-bg {
+      position: absolute; inset: 0; transition: transform 0.25s ease;
+    }
+    .album-box:hover .album-art-bg { transform: scale(1.06); }
+    .album-badge {
+      position: absolute; bottom: 5px; right: 5px;
+      background: rgba(0, 0, 0, 0.72); border-radius: 99px; padding: 2px 6px;
+      font-size: 9px; font-weight: 700; color: #7aa2f7; z-index: 2;
+    }
+    .album-hover {
+      position: absolute; inset: 0; background: rgba(10, 12, 20, 0.76);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      color: #fff; font-size: 11px; font-weight: 700;
+      opacity: 0; transition: opacity 0.18s ease; z-index: 3;
+    }
+    .album-box:hover .album-hover { opacity: 1; }
+    .m-details { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .m-meta { display: flex; justify-content: space-between; align-items: center; }
+    .m-player { font-size: 9.5px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: rgba(23, 147, 209, 0.16); color: #7dd3fc; }
+    .m-status { font-size: 9.5px; font-weight: 700; color: #73daca; }
+    .m-title { font-size: 14.5px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .m-artist { font-size: 11.5px; font-weight: 600; color: #bb9af7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .m-times { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 9.5px; color: var(--mist); }
+    .m-ctrls { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 2px; }
+    .m-btn {
+      width: 28px; height: 28px; border-radius: 99px; border: none;
+      background: rgba(255, 255, 255, 0.06); color: #c0caf5; font-size: 12px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; transition: all 0.14s;
+    }
+    .m-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+    .m-btn.play { width: 34px; height: 34px; background: #e2e8f0; color: #0b0d15; font-size: 13px; font-weight: 800; }
+    .m-btn.play:hover { background: #fff; }
+
+    /* Synced Lyrics View */
+    .lyrics-scroll {
+      height: 218px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;
+      padding: 10px 4px; scroll-behavior: smooth;
+    }
+    .lyric-line {
+      background: transparent; border: none; border-left: 3px solid transparent;
+      border-radius: 9px; padding: 5px 10px; text-align: left; cursor: pointer;
+      font-size: 13.5px; font-weight: 500; color: rgba(203, 213, 225, 0.45);
+      transition: all 0.2s ease;
+    }
+    .lyric-line:hover { background: rgba(255, 255, 255, 0.06); color: rgba(226, 232, 240, 0.85); }
+    .lyric-line.past { color: rgba(203, 213, 225, 0.3); }
+    .lyric-line.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-left-color: #38bdf8;
+      padding: 8px 12px;
+      font-size: 17px; font-weight: 800; color: #fff;
+    }
+    .lyrics-mini {
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      padding-top: 7px; display: flex; flex-direction: column; gap: 5px;
+    }
+
+    /* ---- TASKS PANE ---- */
+    .amber-banner {
+      background: rgba(245, 158, 11, 0.15); border-radius: 10px; padding: 6px 10px;
+      font-size: 11px; font-weight: 600; color: #fcd34d;
+    }
+    .input-row { display: flex; gap: 6px; }
+    .dark-input {
+      flex: 1; background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 8px; padding: 6px 10px; color: #f8fafc;
+      font-size: 11.5px; outline: none; font-family: inherit;
+    }
+    .dark-input:focus { border-color: #38bdf8; background: rgba(23, 147, 209, 0.1); }
+    .filter-row { display: flex; gap: 4px; align-items: center; }
+    .t-list { display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow-y: auto; }
+    .t-item {
+      display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 9px;
+      transition: background 0.14s;
+    }
+    .t-item:hover { background: rgba(255, 255, 255, 0.055); }
+    .t-chk {
+      width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid rgba(255, 255, 255, 0.28);
+      background: transparent; color: #fff; font-size: 11px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .t-chk.done { background: #10b981; border-color: #10b981; }
+    .t-txt { flex: 1; font-size: 11.5px; color: #f1f5f9; }
+    .t-txt.done { text-decoration: line-through; color: #4ade80; }
+    .t-del {
+      background: transparent; border: none; color: #64748b; cursor: pointer;
+      font-size: 11px; padding: 2px 5px; border-radius: 5px;
+    }
+    .t-del:hover { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+
+    /* ---- KULIAH PANE ---- */
+    .day-pills {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px;
+      background: rgba(255, 255, 255, 0.045); padding: 3px; border-radius: 10px;
+    }
+    .k-list { display: flex; flex-direction: column; gap: 6px; max-height: 190px; overflow-y: auto; }
+    .k-card {
+      background: rgba(255, 255, 255, 0.04);
+      border-left: 3px solid #38bdf8;
+      border-radius: 10px; padding: 7px 10px;
+    }
+    .k-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .k-title { font-size: 12px; font-weight: 700; color: #fff; }
+    .k-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; font-size: 10px; color: var(--mist); }
+    .k-chip-t { background: rgba(23, 147, 209, 0.16); color: #7dd3fc; padding: 1px 6px; border-radius: 5px; font-weight: 700; }
+    .k-chip-r { background: rgba(168, 85, 247, 0.16); color: #d8b4fe; padding: 1px 6px; border-radius: 5px; font-weight: 600; }
+    .k-form { display: none; flex-direction: column; gap: 6px; background: rgba(255, 255, 255, 0.04); padding: 9px; border-radius: 12px; }
+    .k-form.open { display: flex; animation: fadeIn 0.16s ease; }
+
+    /* ==================== FEATURE CARDS & BENCHMARKS ==================== */
     .sec-title {
-      font-size: clamp(30px, 4.5vw, 48px);
-      line-height: 1.05;
+      font-size: clamp(28px, 4.4vw, 46px);
+      line-height: 1.06;
       font-weight: 800;
       letter-spacing: -0.03em;
       text-align: center;
     }
     .sec-lede {
-      margin: 14px auto 48px;
-      max-width: 32em;
+      margin: 12px auto 44px;
+      max-width: 36em;
       color: var(--mist);
       text-align: center;
-      font-size: 17.5px;
+      font-size: 17px;
     }
-
     .features-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 22px;
-      margin-bottom: 90px;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+      margin-bottom: 84px;
     }
     .f-card {
       background: var(--card);
       border: 1px solid var(--card-border);
       border-radius: 20px;
-      padding: 28px;
-      transition: all 0.25s ease;
-      position: relative;
+      padding: 24px;
+      transition: all 0.22s ease;
     }
     .f-card:hover {
-      border-color: rgba(56, 189, 248, 0.35);
+      border-color: rgba(56, 189, 248, 0.36);
       transform: translateY(-3px);
-      background: rgba(18, 24, 38, 0.9);
+      background: rgba(18, 24, 38, 0.92);
     }
     .f-icon {
-      width: 46px;
-      height: 46px;
-      border-radius: 12px;
-      background: rgba(23, 147, 209, 0.15);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 22px;
-      margin-bottom: 18px;
+      width: 44px; height: 44px; border-radius: 12px;
+      background: rgba(23, 147, 209, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 21px; margin-bottom: 15px;
     }
-    .f-card h3 { font-size: 19px; font-weight: 700; margin-bottom: 8px; }
-    .f-card p { font-size: 14.5px; color: var(--mist); line-height: 1.55; }
+    .f-card h3 { font-size: 17.5px; font-weight: 700; margin-bottom: 7px; }
+    .f-card p { font-size: 14px; color: var(--mist); line-height: 1.56; }
+    .f-card code {
+      font-family: var(--mono); font-size: 12px; color: #7dd3fc;
+      background: rgba(23, 147, 209, 0.12); padding: 1px 5px; border-radius: 5px;
+    }
 
-    /* Tech Specs / Light Section */
+    /* Native Architecture Benchmarks */
     .light-section {
-      background: #060913;
+      background: linear-gradient(180deg, rgba(10, 14, 26, 0.95), rgba(6, 9, 18, 0.98));
       border: 1px solid var(--card-border);
       border-radius: 24px;
-      padding: 40px;
-      margin-bottom: 90px;
+      padding: 38px 34px;
+      margin-bottom: 84px;
     }
     .specs-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 20px;
-      margin-top: 30px;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 16px;
+      margin-top: 28px;
     }
     .spec-item {
-      background: rgba(255, 255, 255, 0.03);
+      background: rgba(255, 255, 255, 0.032);
+      border: 1px solid rgba(255, 255, 255, 0.065);
+      border-radius: 15px;
+      padding: 20px 16px;
+      text-align: center;
+    }
+    .spec-val { font-size: 30px; font-weight: 800; color: var(--cyan-bright); font-family: var(--mono); }
+    .spec-label { font-size: 13px; color: var(--mist); margin-top: 5px; }
+    .ram-compare {
+      margin-top: 26px;
+      padding: 18px 20px;
+      background: rgba(255, 255, 255, 0.025);
       border: 1px solid rgba(255, 255, 255, 0.06);
-      border-radius: 14px;
-      padding: 20px;
-      text-align: center;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
-    .spec-val { font-size: 32px; font-weight: 800; color: var(--cyan-bright); font-family: var(--mono); }
-    .spec-label { font-size: 13px; color: var(--mist); margin-top: 4px; }
+    .ram-row { display: flex; flex-direction: column; gap: 5px; }
+    .ram-meta { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; }
+    .ram-track { width: 100%; height: 10px; background: rgba(255, 255, 255, 0.06); border-radius: 99px; overflow: hidden; }
+    .ram-bar { height: 100%; border-radius: 99px; }
 
-    /* Install terminal box */
-    .install-sec {
-      text-align: center;
-      margin-bottom: 90px;
+    /* Install Terminal Box */
+    .install-sec { text-align: center; margin-bottom: 84px; }
+    .install-tabs {
+      display: inline-flex; gap: 4px; background: rgba(255, 255, 255, 0.05);
+      padding: 4px; border-radius: 99px; margin-bottom: 16px;
     }
+    .inst-tab {
+      background: transparent; border: none; border-radius: 99px;
+      padding: 6px 14px; font-size: 12.5px; font-weight: 700; color: var(--mist); cursor: pointer;
+    }
+    .inst-tab.active { background: rgba(23, 147, 209, 0.25); color: var(--cyan-bright); }
     .term-box {
       background: #05070e;
-      border: 1px solid rgba(56, 189, 248, 0.25);
+      border: 1px solid rgba(56, 189, 248, 0.26);
       border-radius: 14px;
-      padding: 18px 24px;
-      max-width: 680px;
-      margin: 24px auto 0;
+      padding: 16px 20px;
+      max-width: 780px;
+      margin: 0 auto;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      gap: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.62);
     }
-    .term-cmd { font-family: var(--mono); font-size: 13.5px; color: var(--cyan-bright); white-space: nowrap; overflow-x: auto; }
+    .term-cmd {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--cyan-bright);
+      text-align: left;
+      overflow-x: auto;
+      white-space: nowrap;
+      padding-bottom: 2px;
+    }
     .term-copy {
-      background: rgba(23, 147, 209, 0.2);
-      border: 1px solid rgba(56, 189, 248, 0.4);
+      background: rgba(23, 147, 209, 0.22);
+      border: 1px solid rgba(56, 189, 248, 0.42);
       color: #fff;
       font-size: 12.5px;
       font-weight: 700;
       padding: 7px 14px;
-      border-radius: 8px;
+      border-radius: 9px;
       cursor: pointer;
       flex-shrink: 0;
-      font-family: inherit;
       transition: all 0.15s;
     }
     .term-copy:hover { background: var(--cyan); }
 
     /* FAQ */
     .faq-list {
-      max-width: 720px;
-      margin: 0 auto 90px;
+      max-width: 740px;
+      margin: 0 auto 84px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 11px;
     }
     details {
       background: var(--card);
       border: 1px solid var(--card-border);
       border-radius: 14px;
-      padding: 16px 20px;
+      padding: 15px 19px;
       cursor: pointer;
       transition: border-color 0.2s;
     }
-    details[open] { border-color: rgba(56, 189, 248, 0.35); }
-    summary { font-weight: 700; font-size: 16px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+    details[open] { border-color: rgba(56, 189, 248, 0.36); }
+    summary {
+      font-weight: 700; font-size: 15.5px; list-style: none;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    summary::-webkit-details-marker { display: none; }
     summary::after { content: "+"; font-size: 20px; color: var(--cyan-bright); font-weight: 400; }
     details[open] summary::after { content: "−"; }
     details p { margin-top: 10px; font-size: 14.5px; color: var(--mist); line-height: 1.6; }
+    details code { font-family: var(--mono); font-size: 12.5px; color: #7dd3fc; }
 
     /* Footer */
     footer {
       border-top: 1px solid var(--card-border);
-      padding: 40px 0;
+      padding: 36px 0;
       text-align: center;
       color: var(--mist);
       font-size: 14px;
@@ -469,33 +1041,49 @@
       from { opacity: 0; transform: translateY(4px); }
       to { opacity: 1; transform: translateY(0); }
     }
+
+    @media (max-width: 760px) {
+      .bar { padding: 12px 16px; }
+      .mascot-notch { display: none; }
+      .nav-links { gap: 14px; }
+      .nav-links a:not(:last-child) { display: none; }
+      .qs-grid { grid-template-columns: 1fr; }
+      .qr-share-box { flex-direction: column; text-align: center; }
+      .qr-chip { align-self: center; }
+      .light-section { padding: 26px 18px; }
+      .term-box { flex-direction: column; align-items: stretch; }
+      .term-copy { width: 100%; }
+    }
   </style>
 </head>
 <body>
 
-  <!-- Top bar with living mascot notch -->
+  <!-- Top Bar with Official Arch Logo & Live Interactive Header Notch -->
   <header class="bar">
     <a href="#" class="brand">
-      <svg viewBox="0 0 300 300" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M150 25L255 245C225 220 200 215 175 225C185 200 175 180 150 170C125 180 115 200 125 225C100 215 75 220 45 245L150 25Z" fill="#1793d1"/>
+      <svg viewBox="0 0 256 256" fill="#1793d1" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="m127.98 12.07c-10.316 25.309-16.543 41.855-28.031 66.41 7.043 7.4609 15.691 16.156 29.734 25.977-15.098-6.207-25.395-12.445-33.094-18.918-14.703 30.68-37.742 74.391-84.492 158.39 36.746-21.219 65.23-34.293 91.773-39.289-1.1406-4.8945-1.7852-10.195-1.7422-15.734l0.042969-1.1719c0.58203-23.551 12.828-41.645 27.336-40.418 14.508 1.2266 25.781 21.316 25.199 44.867-0.10938 4.4219-0.60938 8.6914-1.4805 12.641 26.258 5.1328 54.438 18.18 90.684 39.105-7.1484-13.156-13.527-25.016-19.621-36.316-9.5938-7.4336-19.605-17.117-40.023-27.594 14.035 3.6406 24.082 7.8516 31.914 12.555-61.941-115.32-66.957-130.66-88.199-180.5z" fill-rule="evenodd"/>
       </svg>
       <span>Arch-<b>dinamic</b></span>
+      <span class="brand-ver">GTK4 v2</span>
     </a>
 
-    <!-- Living Mascot Notch -->
-    <div class="mascot-notch" title="A living notch atop your screen">
-      <div class="eyes">
-        <span class="eye"></span>
-        <span class="eye"></span>
-      </div>
-    </div>
+    <a href="#preview" class="mascot-notch" title="Klik untuk coba simulator interaktif">
+      <svg width="13" height="13" viewBox="0 0 256 256" fill="#1793d1" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="m127.98 12.07c-10.316 25.309-16.543 41.855-28.031 66.41 7.043 7.4609 15.691 16.156 29.734 25.977-15.098-6.207-25.395-12.445-33.094-18.918-14.703 30.68-37.742 74.391-84.492 158.39 36.746-21.219 65.23-34.293 91.773-39.289-1.1406-4.8945-1.7852-10.195-1.7422-15.734l0.042969-1.1719c0.58203-23.551 12.828-41.645 27.336-40.418 14.508 1.2266 25.781 21.316 25.199 44.867-0.10938 4.4219-0.60938 8.6914-1.4805 12.641 26.258 5.1328 54.438 18.18 90.684 39.105-7.1484-13.156-13.527-25.016-19.621-36.316-9.5938-7.4336-19.605-17.117-40.023-27.594 14.035 3.6406 24.082 7.8516 31.914 12.555-61.941-115.32-66.957-130.66-88.199-180.5z" fill-rule="evenodd"/>
+      </svg>
+      <span class="notch-mini-clock" id="hdr-clock">--:--</span>
+      <span class="notch-mini-rec" id="hdr-rec">⏺ 00:00</span>
+      <span class="notch-mini-pill">⚡ 96%</span>
+    </a>
 
     <nav class="nav-links">
-      <a href="#features">Fitur</a>
       <a href="#preview">Simulator</a>
-      <a href="#light">Spesifikasi</a>
+      <a href="#features">Fitur</a>
+      <a href="#light">Performa</a>
+      <a href="#install">Pasang</a>
       <a href="#faq">FAQ</a>
-      <a href="https://github.com/WaLMaN-s/arch-island" target="_blank" style="color: var(--cyan-bright);">GitHub ↗</a>
+      <a href="https://github.com/WaLMaN-s/arch-island/tree/feat/native-gtk" target="_blank" rel="noopener" style="color: var(--cyan-bright);">GitHub ↗</a>
     </nav>
   </header>
 
@@ -504,277 +1092,1424 @@
     <section class="wrap hero">
       <div class="hero-badge">
         <span class="pulse-dot"></span>
-        <span>A living notch for Arch Linux & i3wm</span>
+        <span>v2.0 Native Rust + GTK4 • Hanya ~22–40 MB RAM</span>
       </div>
 
-      <h1>The top of your screen, <span class="gradient-text">alive.</span></h1>
+      <h1>The top of your screen, <span class="gradient-text">alive & native.</span></h1>
 
       <p class="lede">
-        <b>Arch-dinamic</b> mengubah tepi atas layarmu menjadi notch hidup, responsif, dan hemat daya. Kendalikan pemutar musik, lirik tersinkronisasi, task list, jadwal kuliah, hingga kontrol sistem i3wm tanpa repot.
+        <b>Arch-dinamic</b> kini hadir dalam arsitektur <b>Native Rust + GTK4 + Cairo</b> super ringan untuk Arch Linux &amp; i3wm. Lengkap dengan Quick Settings menyatu gaya Fedora, <b>Share &amp; Scan QR Wi-Fi</b>, <b>Rekam Layar MP4</b>, <b>Display Proyektor otomatis</b>, Musik &amp; Lirik sinkron, Tasks, hingga Jadwal Kuliah.
       </p>
 
       <div class="cta">
-        <!-- Direct download to repo -->
-        <a href="https://github.com/WaLMaN-s/arch-island" target="_blank" class="btn-download">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span>Get Arch-dinamic on GitHub</span>
-        </a>
-        <span class="cta-sub">Free • Open Source (MIT) • Built for Arch Linux & i3wm</span>
+        <div class="cta-row">
+          <a href="https://github.com/WaLMaN-s/arch-island/tree/feat/native-gtk" target="_blank" rel="noopener" class="btn-download">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Download Native GTK4 di GitHub</span>
+          </a>
+          <a href="#preview" class="btn-ghost">
+            <span>▶ Coba Simulator Interaktif</span>
+          </a>
+        </div>
+        <span class="cta-sub">Gratis • Open Source (MIT) • 94% Lebih Hemat RAM dari WebKit/Electron</span>
       </div>
     </section>
 
-    <!-- Interactive Simulator -->
+    <!-- INTERACTIVE SIMULATOR -->
     <section id="preview" class="wrap mockup-container">
       <div class="mockup-frame">
         <div class="frame-bar">
-          <div class="frame-dots">
-            <span class="f-dot r"></span>
-            <span class="f-dot y"></span>
-            <span class="f-dot g"></span>
+          <div class="frame-left">
+            <div class="frame-dots">
+              <span class="f-dot r"></span>
+              <span class="f-dot y"></span>
+              <span class="f-dot g"></span>
+            </div>
+            <span class="frame-hint">arch-island native simulator • Coba klik semua menu, slider, QR, Rekam Layar &amp; cover album!</span>
           </div>
-          <span class="frame-hint">arch-dinamic: simulator (Gunakan tombol panah keyboard ← / → atau klik tab)</span>
-          <div></div>
+          <div class="sim-triggers">
+            <button class="sim-trig-btn" onclick="triggerWaNotif()">💬 Simulasi Notif WA</button>
+            <button class="sim-trig-btn" id="btn-sim-proj" onclick="toggleSimProjector()">📽 Colok Proyektor</button>
+            <button class="sim-trig-btn" id="btn-sim-mode" onclick="toggleIslandExpand()">↕ Compact / Expand</button>
+          </div>
         </div>
 
-        <div class="island-center">
-          <div class="interactive-card">
-            <div class="card-topbar">
-              <div class="tab-pills">
-                <button class="t-btn active" onclick="setTab('controls')">🎚️ Control</button>
-                <button class="t-btn" onclick="setTab('music')">🎵 Music</button>
-                <button class="t-btn" onclick="setTab('tasks')">📝 Tasks</button>
-                <button class="t-btn" onclick="setTab('kuliah')">🎓 Kuliah</button>
-              </div>
-              <button class="p-btn" title="Power Menu">⏻</button>
+        <div class="desktop-stage" id="desktop-stage">
+          <!-- Compact Top Notch -->
+          <div class="sim-compact" id="sim-compact" onclick="onCompactClick(event)">
+            <div class="sc-left" id="sc-left-slot">
+              <svg width="14" height="14" viewBox="0 0 256 256" fill="#1793d1" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="m127.98 12.07c-10.316 25.309-16.543 41.855-28.031 66.41 7.043 7.4609 15.691 16.156 29.734 25.977-15.098-6.207-25.395-12.445-33.094-18.918-14.703 30.68-37.742 74.391-84.492 158.39 36.746-21.219 65.23-34.293 91.773-39.289-1.1406-4.8945-1.7852-10.195-1.7422-15.734l0.042969-1.1719c0.58203-23.551 12.828-41.645 27.336-40.418 14.508 1.2266 25.781 21.316 25.199 44.867-0.10938 4.4219-0.60938 8.6914-1.4805 12.641 26.258 5.1328 54.438 18.18 90.684 39.105-7.1484-13.156-13.527-25.016-19.621-36.316-9.5938-7.4336-19.605-17.117-40.023-27.594 14.035 3.6406 24.082 7.8516 31.914 12.555-61.941-115.32-66.957-130.66-88.199-180.5z" fill-rule="evenodd"/>
+              </svg>
             </div>
-
-            <!-- Controls Pane -->
-            <div id="pv-controls" class="pane-view active">
-              <div class="c-sliders">
-                <div class="c-slide">
-                  <span>Audio</span>
-                  <div class="c-bar"><div class="c-fill" style="width: 78%; background: var(--cyan);"></div></div>
-                  <span>78%</span>
-                </div>
-                <div class="c-slide">
-                  <span>Mic</span>
-                  <div class="c-bar"><div class="c-fill" style="width: 60%; background: #a855f7;"></div></div>
-                  <span>60%</span>
-                </div>
-                <div class="c-slide">
-                  <span>Brightness</span>
-                  <div class="c-bar"><div class="c-fill" style="width: 90%; background: #eab308;"></div></div>
-                  <span>90%</span>
-                </div>
-              </div>
-              <div class="c-metrics">
-                <div class="c-card">📶 WiFi: <b>Arch-WiFi (88%)</b></div>
-                <div class="c-card">⚡ Baterai: <b>96% (Charging 18W)</b></div>
-              </div>
+            <div class="sc-center">
+              <span class="sc-date" id="sc-date">Rab, 16 Des</span>
+              <span class="sc-dot">•</span>
+              <span class="sc-clock" id="sc-clock">01:40</span>
             </div>
+            <div class="sc-right">
+              <span class="sc-rec-pill" id="sc-rec-pill">⏺ 00:00</span>
+              <span class="sc-bat">⚡ 96%</span>
+            </div>
+          </div>
 
-            <!-- Music Pane -->
-            <div id="pv-music" class="pane-view">
-              <div class="m-wrap">
-                <div class="m-cover">🎧</div>
-                <div class="m-info">
-                  <div class="m-title">Midnight City</div>
-                  <div class="m-artist">M83 • Synced Lyrics Active</div>
-                  <div class="m-ctrls">
-                    <button class="m-circle">⏮</button>
-                    <button class="m-circle play">⏸</button>
-                    <button class="m-circle">⏭</button>
+          <!-- Compact Notification Popup (shown when WA/system notif fires) -->
+          <div class="sim-compact notif-mode hidden" id="sim-compact-notif" onclick="clickActiveNotif()">
+            <div class="sc-notif-row">
+              <div class="sc-notif-badge" id="sn-badge">💬</div>
+              <div class="sc-notif-text">
+                <div class="sc-notif-top">
+                  <span class="sc-notif-title" id="sn-title">Dosen Robotika • WhatsApp Web</span>
+                  <span class="sc-notif-tag" id="sn-tag">WhatsApp ↗</span>
+                </div>
+                <div class="sc-notif-body" id="sn-body">Besok praktikum pindah ke Lab G421 jam 08:30 ya!</div>
+              </div>
+              <button class="sc-notif-close" onclick="dismissNotif(event)" title="Tutup">✕</button>
+            </div>
+            <div class="sc-progress"><div class="sc-progress-fill" id="sn-prog"></div></div>
+          </div>
+
+          <!-- Expanded Floating Glass Card -->
+          <div class="island-shell">
+            <div class="interactive-card size-controls" id="island-card">
+              <!-- Top Tab Header -->
+              <div class="card-topbar">
+                <div class="tab-pills">
+                  <button class="t-btn active" data-tab="controls" onclick="setTab('controls')">⚙ Controls</button>
+                  <button class="t-btn" data-tab="music" onclick="setTab('music')">♫ Music</button>
+                  <button class="t-btn" data-tab="tasks" onclick="setTab('tasks')">☑ Tasks</button>
+                  <button class="t-btn" data-tab="kuliah" onclick="setTab('kuliah')">🎓 Kuliah</button>
+                </div>
+                <div class="hdr-actions">
+                  <button class="hdr-circle" id="btn-power" onclick="togglePowerPop(event)" title="Menu Daya">⏻</button>
+                  <button class="hdr-circle danger" onclick="collapseIsland()" title="Tutup ke Compact Notch">✕</button>
+                  <div class="power-pop" id="power-pop">
+                    <button class="pow-item" data-key="lock" onclick="clickPower(this, '🔒 Lock Screen', 'Yakin Lock?')">🔒 Lock Screen</button>
+                    <button class="pow-item" data-key="suspend" onclick="clickPower(this, '🌙 Sleep', 'Yakin Sleep?')">🌙 Sleep</button>
+                    <button class="pow-item danger" data-key="reboot" onclick="clickPower(this, '↻ Restart', 'Yakin Restart?')">↻ Restart</button>
+                    <button class="pow-item danger" data-key="shutdown" onclick="clickPower(this, '⏻ Power Off', 'Yakin Matikan?')">⏻ Power Off</button>
                   </div>
                 </div>
               </div>
-            </div>
 
-            <!-- Tasks Pane -->
-            <div id="pv-tasks" class="pane-view">
-              <div class="t-list">
-                <div class="t-item">
-                  <div class="t-box done">✓</div>
-                  <span class="t-text done">Laporan praktikum robotika cerdas</span>
+              <!-- ==================== TAB 1: CONTROLS ==================== -->
+              <div id="pv-controls" class="pane-view active">
+                <!-- Subpage: MAIN CONTROLS -->
+                <div id="cs-main" class="subpage active">
+                  <div class="ctrl-top">
+                    <div>
+                      <div class="ctrl-clock" id="cc-clock">01:40</div>
+                      <div class="ctrl-date" id="cc-date">Rabu, 16 Des</div>
+                    </div>
+                    <div class="stat-chips">
+                      <span class="s-chip cpu">CPU 8%</span>
+                      <span class="s-chip ram">RAM 34%</span>
+                      <span class="s-chip bat">⚡ 96%</span>
+                    </div>
+                  </div>
+
+                  <!-- Unified Fedora GNOME 2x2 Quick Pills -->
+                  <div class="qs-grid">
+                    <!-- Wi-Fi / Arch Network Pill -->
+                    <div class="qs-pill active-blue" id="pill-wifi">
+                      <button class="qs-main" onclick="toggleWifi()">
+                        <span class="qs-icon" id="wifi-ico"></span>
+                        <div class="qs-txt">
+                          <div class="qs-title" id="wifi-title">Arch Network</div>
+                          <div class="qs-sub" id="wifi-sub">OPPUNG TOBA-5G</div>
+                        </div>
+                      </button>
+                      <button class="qs-chev" onclick="openCtrlSub('wifi')" title="Pilih Wi-Fi / Share &amp; Scan QR">›</button>
+                    </div>
+
+                    <!-- Bluetooth Pill -->
+                    <div class="qs-pill" id="pill-bt">
+                      <button class="qs-main" onclick="toggleBt()">
+                        <span class="qs-icon">🎧</span>
+                        <div class="qs-txt">
+                          <div class="qs-title">Bluetooth</div>
+                          <div class="qs-sub" id="bt-sub">Mati</div>
+                        </div>
+                      </button>
+                      <button class="qs-chev" onclick="openCtrlSub('bt')" title="Perangkat Bluetooth">›</button>
+                    </div>
+
+                    <!-- Rekam Layar Pill -->
+                    <div class="qs-pill" id="pill-rec">
+                      <button class="qs-main" onclick="onRecMainClick()">
+                        <span class="qs-icon" id="rec-ico">⏺</span>
+                        <div class="qs-txt">
+                          <div class="qs-title" id="rec-title">Rekam Layar</div>
+                          <div class="qs-sub" id="rec-sub">Siap • MP4</div>
+                        </div>
+                      </button>
+                      <button class="qs-chev" onclick="openCtrlSub('recorder')" title="Atur Folder, Audio &amp; Rekam Layar">›</button>
+                    </div>
+
+                    <!-- Mode Pesawat Pill -->
+                    <div class="qs-pill" id="pill-air">
+                      <button class="qs-main" onclick="toggleAirplane()">
+                        <span class="qs-icon">✈</span>
+                        <div class="qs-txt">
+                          <div class="qs-title">Mode Pesawat</div>
+                          <div class="qs-sub" id="air-sub">Mati</div>
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Conditional Display / Proyektor Banner (ONLY visible when projector plugged in!) -->
+                  <div class="qs-pill active-green disp-banner" id="disp-banner">
+                    <button class="qs-main" onclick="openCtrlSub('display')">
+                      <span class="qs-icon">🖥</span>
+                      <div class="qs-txt">
+                        <div class="qs-title">Proyektor / Monitor (HDMI-1)</div>
+                        <div class="qs-sub" id="disp-banner-sub">Terhubung • Mirror / Extend siap diatur</div>
+                      </div>
+                      <span style="font-size:10px;color:#86efac;font-weight:700;">Atur ›</span>
+                    </button>
+                  </div>
+
+                  <!-- Borderless Floating Sliders -->
+                  <div class="sliders-wrap">
+                    <div class="sl-row">
+                      <button class="sl-ico" id="btn-vol-mute" onclick="toggleVolMute()" title="Mute/Unmute">🔊</button>
+                      <input type="range" min="0" max="100" value="76" class="sl-range" id="sl-vol" oninput="updateSliders()" />
+                      <span class="sl-val" id="val-vol">76%</span>
+                    </div>
+                    <div class="sl-row">
+                      <button class="sl-ico" id="btn-mic-mute" onclick="toggleMicMute()" title="Mute/Unmute Mic">🎤</button>
+                      <input type="range" min="0" max="100" value="62" class="sl-range" id="sl-mic" oninput="updateSliders()" />
+                      <span class="sl-val" id="val-mic">62%</span>
+                    </div>
+                    <div class="sl-row">
+                      <span class="sl-ico static">☀</span>
+                      <input type="range" min="5" max="100" value="88" class="sl-range" id="sl-bright" oninput="updateSliders()" />
+                      <span class="sl-val" id="val-bright">88%</span>
+                    </div>
+                  </div>
+
+                  <!-- Flat Notification History -->
+                  <div class="notif-sec">
+                    <div class="notif-sec-hdr">
+                      <span class="sec-cap">🔔 Riwayat Notifikasi</span>
+                      <button class="mini-link-btn" onclick="clearNotifs()">Bersihkan</button>
+                    </div>
+                    <div class="flat-list" id="notif-hist"></div>
+                  </div>
                 </div>
-                <div class="t-item">
-                  <div class="t-box"></div>
-                  <span class="t-text pend">Revisi diagram SRS Sistem Informasi</span>
-                  <span class="t-remind">⏳ Belum Selesai</span>
+
+                <!-- Subpage: WI-FI + SHARE QR + SCAN QR -->
+                <div id="cs-wifi" class="subpage">
+                  <div class="sub-hdr">
+                    <button class="pill-sm" onclick="openCtrlSub('main')">← Kembali</button>
+                    <span class="sub-title">Wi-Fi</span>
+                    <button class="pill-sm active" onclick="openCtrlSub('qr-share')">📱 Share QR</button>
+                    <button class="pill-sm success" onclick="openCtrlSub('qr-scan')">📷 Scan QR</button>
+                  </div>
+                  <div class="flat-list" style="max-height:215px;" id="wifi-list"></div>
+                </div>
+
+                <!-- Subpage: SHARE WI-FI QR -->
+                <div id="cs-qr-share" class="subpage">
+                  <div class="sub-hdr">
+                    <button class="pill-sm" onclick="openCtrlSub('wifi')">← Wi-Fi</button>
+                    <span class="sub-title">Bagikan QR Wi-Fi</span>
+                  </div>
+                  <div class="qr-share-box">
+                    <div class="qr-white" aria-label="QR Code Wi-Fi">
+                      <!-- Crisp Authentic QR Pattern SVG -->
+                      <svg width="134" height="134" viewBox="0 0 25 25" fill="#0b0d15" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M0 0h7v7H0V0zm1 1v5h5V1H1zm1 1h3v3H2V2zm16-2h7v7h-7V0zm1 1v5h5V1h-5zm1 1h3v3h-3V2zM0 18h7v7H0v-7zm1 1v5h5v-5H1zm1 1h3v3H2v-3z"/>
+                        <path d="M9 0h2v2H9V0zm4 0h2v1h-2V0zm-3 3h1v2h-1V3zm2 0h2v2h-2V3zm3 1h2v1h-2V4zM9 6h1v2H9V6zm2 1h3v1h-3V7zm4 0h2v2h-2V7zM0 9h2v1H0V9zm3 0h3v1H3V9zm4 0h1v3H7V9zm2 1h2v2H9v-2zm4-1h2v2h-2V9zm3 1h3v1h-3v-1zm4-1h2v2h-2V9zm3 0h2v3h-2V9zM1 11h2v2H1v-2zm3 1h2v2H4v-2zm7 0h3v2h-3v-2zm4 1h2v2h-2v-2zm4-1h2v2h-2v-2zM0 14h2v2H0v-2zm3 1h3v1H3v-1zm4-1h2v3H7v-3zm3 1h2v2h-2v-2zm3 0h1v3h-1v-3zm2 1h3v1h-3v-1zm4-1h2v2h-2v-2zm3 1h3v2h-3v-2zM9 18h2v2H9v-2zm3 0h2v1h-2v-1zm3 1h2v2h-2v-2zm3-1h3v2h-3v-2zm4 1h3v1h-3v-1zM9 21h1v4H9v-4zm2 0h3v2h-3v-2zm4 1h2v3h-2v-3zm3-1h2v2h-2v-2zm3 1h4v1h-4v-1zm-9 2h2v1h-2v-1zm6 0h3v1h-3v-1z"/>
+                      </svg>
+                    </div>
+                    <div class="qr-info">
+                      <div class="qr-ssid" id="qrs-ssid">OPPUNG TOBA-5G</div>
+                      <span class="qr-chip">WPA2-PSK</span>
+                      <div class="qr-pw" id="qrs-pw">••••••••••••</div>
+                      <div style="display:flex;gap:5px;margin-top:2px;">
+                        <button class="pill-sm" id="btn-qrs-eye" onclick="toggleQrPass()">👁 Lihat</button>
+                        <button class="pill-sm primary" onclick="copyQrPass()">📋 Salin</button>
+                      </div>
+                      <div class="flat-sub">Scan dari kamera HP untuk langsung terhubung.</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Subpage: SCAN WI-FI QR -->
+                <div id="cs-qr-scan" class="subpage">
+                  <div class="sub-hdr">
+                    <button class="pill-sm" onclick="openCtrlSub('wifi')">← Wi-Fi</button>
+                    <span class="sub-title">Scan QR Wi-Fi</span>
+                    <button class="pill-sm active" onclick="simulateQrConnect('Kampus-Lab-5G', 'Layar')">✂ Scan Layar</button>
+                  </div>
+                  <div class="cam-frame">
+                    <div class="cam-reticle"><div class="scan-laser"></div></div>
+                  </div>
+                  <div class="flat-sub" id="qr-scan-msg" style="text-align:center;">Kamera aktif (ffmpeg + pure-Rust rqrr) — Arahkan QR Wi-Fi ke lensa</div>
+                  <div style="display:flex;justify-content:center;gap:6px;">
+                    <button class="pill-sm primary" onclick="simulateQrConnect('Kopi-Studio-WiFi', 'Kamera')">⚡ Simulasi Terbaca QR</button>
+                  </div>
+                </div>
+
+                <!-- Subpage: BLUETOOTH -->
+                <div id="cs-bt" class="subpage">
+                  <div class="sub-hdr">
+                    <button class="pill-sm" onclick="openCtrlSub('main')">← Kembali</button>
+                    <span class="sub-title">Perangkat Bluetooth</span>
+                  </div>
+                  <div class="flat-list" style="max-height:210px;" id="bt-list"></div>
+                </div>
+
+                <!-- Subpage: REKAM LAYAR (with Folder Picker!) -->
+                <div id="cs-recorder" class="subpage">
+                  <div class="sub-hdr">
+                    <button class="pill-sm" onclick="openCtrlSub('main')">← Kembali</button>
+                    <span class="sub-title">Rekam Layar (MP4)</span>
+                    <button class="pill-sm" onclick="showToast('📂 Membuka folder ' + simState.recFolder)">📂 Folder</button>
+                  </div>
+                  <div class="flat-row" style="background:rgba(255,255,255,0.035);">
+                    <div>
+                      <div class="sec-cap">Folder Simpan</div>
+                      <div class="flat-title" id="rec-folder-lbl" style="font-family:var(--mono);font-size:11px;">~/Videos/Recordings</div>
+                    </div>
+                    <button class="pill-sm active" onclick="cycleRecFolder()">📁 Pilih Folder</button>
+                  </div>
+                  <div class="sec-cap">Sumber Audio</div>
+                  <div class="seg-bar" id="rec-aud-bar">
+                    <button class="seg-btn" onclick="setRecAudio(this, 'Tanpa')">🔇 Tanpa</button>
+                    <button class="seg-btn active" onclick="setRecAudio(this, 'Sistem')">🔊 Sistem</button>
+                    <button class="seg-btn" onclick="setRecAudio(this, 'Mic')">🎤 Mic</button>
+                    <button class="seg-btn" onclick="setRecAudio(this, 'Semua')">🔊+🎤 Semua</button>
+                  </div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                    <span class="sec-cap">Frame Rate:</span>
+                    <div style="display:flex;gap:4px;">
+                      <button class="pill-sm active" id="fps-30" onclick="setRecFps(30)">30 FPS</button>
+                      <button class="pill-sm" id="fps-60" onclick="setRecFps(60)">60 FPS</button>
+                    </div>
+                  </div>
+                  <div class="mode-grid" id="rec-start-row">
+                    <button class="mode-btn active" onclick="startSimRecording('Layar Penuh')">🖥 Rekam Layar Penuh</button>
+                    <button class="mode-btn" onclick="startSimRecording('Area Pilihan')">✂ Rekam Area Pilihan</button>
+                  </div>
+                  <button class="rec-stop-big" id="rec-stop-big" style="display:none;" onclick="stopSimRecording()">⏹ Stop &amp; Simpan Rekaman (00:00)</button>
+                </div>
+
+                <!-- Subpage: DISPLAY / PROYEKTOR -->
+                <div id="cs-display" class="subpage">
+                  <div class="sub-hdr">
+                    <button class="pill-sm" onclick="openCtrlSub('main')">← Kembali</button>
+                    <span class="sub-title">Display &amp; Proyektor</span>
+                  </div>
+                  <div class="stat-chips">
+                    <span class="s-chip bat">● eDP-1 (1920×1080 • Utama)</span>
+                    <span class="s-chip cpu">● HDMI-1 (1920×1080)</span>
+                  </div>
+                  <div class="mode-grid" id="disp-modes">
+                    <button class="mode-btn" data-dmode="Laptop Saja" onclick="applySimDisplay(this)">💻 Laptop Saja</button>
+                    <button class="mode-btn active" data-dmode="Mirror / Duplikat" onclick="applySimDisplay(this)">🔄 Mirror / Duplikat</button>
+                    <button class="mode-btn" data-dmode="Extend Kanan" onclick="applySimDisplay(this)">➡ Extend Kanan</button>
+                    <button class="mode-btn" data-dmode="Extend Kiri" onclick="applySimDisplay(this)">⬅ Extend Kiri</button>
+                  </div>
+                  <button class="mode-btn" data-dmode="Proyektor Saja" onclick="applySimDisplay(this)">📽 Proyektor / Eksternal Saja</button>
                 </div>
               </div>
-            </div>
 
-            <!-- Kuliah Pane -->
-            <div id="pv-kuliah" class="pane-view">
-              <div class="k-list">
-                <div class="k-card">
-                  <div class="k-title">Praktikum Robotika Cerdas</div>
-                  <div class="k-meta"><span>⏱️ 07:30 - 09:30</span><span>📍 link (Online)</span><span>👤 TIM DOSEN</span></div>
+              <!-- ==================== TAB 2: MUSIC + CLICK ALBUM FOR LYRICS ==================== -->
+              <div id="pv-music" class="pane-view">
+                <!-- Player View -->
+                <div id="ms-player">
+                  <div class="music-row">
+                    <div class="album-box" onclick="toggleLyrics(true)" title="Klik gambar album untuk lihat Lirik">
+                      <div class="album-art-bg" id="album-art-bg"></div>
+                      <span style="font-size:32px;position:relative;z-index:1;" id="album-art-ico">🌌</span>
+                      <span class="album-badge">🎤</span>
+                      <div class="album-hover">
+                        <span style="font-size:18px;">🎤</span>
+                        <span>Lirik</span>
+                      </div>
+                    </div>
+                    <div class="m-details">
+                      <div class="m-meta">
+                        <span class="m-player" id="m-player">Spotify</span>
+                        <span class="m-status" id="m-status">Playing</span>
+                      </div>
+                      <div class="m-title" id="m-title">Midnight City</div>
+                      <div class="m-artist" id="m-artist">M83 • Hurry Up, We're Dreaming</div>
+                      <input type="range" min="0" max="100" value="24" class="sl-range" id="m-seek" oninput="seekMusic(this.value)" style="margin-top:4px;" />
+                      <div class="m-times">
+                        <span id="m-cur">0:58</span>
+                        <span id="m-tot">4:03</span>
+                      </div>
+                      <div class="m-ctrls">
+                        <button class="m-btn" onclick="stepTrack(-1)" title="Sebelumnya">⏮</button>
+                        <button class="m-btn play" id="m-play-btn" onclick="togglePlay()" title="Play / Pause">⏸</button>
+                        <button class="m-btn" onclick="stepTrack(1)" title="Berikutnya">⏭</button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <div class="k-card" style="border-left-color: #a855f7;">
-                  <div class="k-title">Pengelolaan Proyek Sistem Informasi</div>
-                  <div class="k-meta"><span>⏱️ 08:30 - 12:30</span><span>📍 Ruang G421</span><span>👤 WIDYA SILFIANTI</span></div>
+
+                <!-- Synced Lyrics View (opens when Album Art is clicked!) -->
+                <div id="ms-lyrics" style="display:none;flex-direction:column;gap:7px;">
+                  <div class="sub-hdr">
+                    <button class="pill-sm" onclick="toggleLyrics(false)">← Kembali</button>
+                    <div style="flex:1;min-width:0;">
+                      <div class="flat-title" id="lyr-song" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Midnight City • M83</div>
+                      <div class="flat-sub">🎤 Real-time Synced • Klik baris untuk loncat</div>
+                    </div>
+                    <button class="pill-sm active" onclick="showToast('↗ Fokus langsung ke jendela Spotify')">↗ Spotify</button>
+                  </div>
+                  <div class="lyrics-scroll" id="lyrics-list"></div>
+                  <div class="lyrics-mini">
+                    <input type="range" min="0" max="100" value="24" class="sl-range" id="lyr-seek" oninput="seekMusic(this.value)" />
+                    <div style="display:flex;align-items:center;justify-content:space-between;">
+                      <span class="flat-sub" id="lyr-time" style="font-family:var(--mono);">0:58 / 4:03</span>
+                      <div style="display:flex;gap:8px;align-items:center;">
+                        <button class="m-btn" onclick="stepTrack(-1)">⏮</button>
+                        <button class="m-btn play" id="lyr-play-btn" onclick="togglePlay()">⏸</button>
+                        <button class="m-btn" onclick="stepTrack(1)">⏭</button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
 
+              <!-- ==================== TAB 3: TASKS ==================== -->
+              <div id="pv-tasks" class="pane-view">
+                <div class="amber-banner" id="task-banner">⚠ Pengingat: Ada 2 tugas yang belum selesai! (Notif tiap 1 jam)</div>
+                <div class="input-row">
+                  <input type="text" class="dark-input" id="task-input" placeholder="Ketik tugas baru lalu tekan Enter..." onkeydown="if(event.key==='Enter') addSimTask()" />
+                  <button class="pill-sm primary" onclick="addSimTask()">+ Tambah</button>
+                </div>
+                <div class="filter-row">
+                  <button class="pill-sm active" id="tf-all" onclick="setTaskFilter('all')">Semua (3)</button>
+                  <button class="pill-sm" id="tf-active" onclick="setTaskFilter('active')">Aktif (2)</button>
+                  <button class="pill-sm" id="tf-done" onclick="setTaskFilter('done')">Selesai (1)</button>
+                  <span style="flex:1;"></span>
+                  <button class="pill-sm danger" id="tf-clear" onclick="clearDoneTasks()">Hapus Selesai</button>
+                </div>
+                <div class="t-list" id="tasks-list"></div>
+              </div>
+
+              <!-- ==================== TAB 4: KULIAH ==================== -->
+              <div id="pv-kuliah" class="pane-view">
+                <div class="sub-hdr">
+                  <span class="qr-chip">Hari ini: Rabu • Notif H-1 20:00</span>
+                  <span style="flex:1;"></span>
+                  <button class="pill-sm active" onclick="toggleKuliahForm()">+ Tambah</button>
+                </div>
+                <div class="day-pills" id="kuliah-days"></div>
+                <div class="k-form" id="kuliah-form">
+                  <input type="text" class="dark-input" id="kf-title" placeholder="Nama Mata Kuliah (wajib)" />
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                    <input type="text" class="dark-input" id="kf-time" placeholder="Jam (08:30 - 10:30)" />
+                    <input type="text" class="dark-input" id="kf-room" placeholder="Ruang / Link" />
+                  </div>
+                  <div style="display:flex;justify-content:flex-end;gap:6px;">
+                    <button class="pill-sm" onclick="toggleKuliahForm(false)">Batal</button>
+                    <button class="pill-sm primary" onclick="saveSimClass()">Simpan Jadwal</button>
+                  </div>
+                </div>
+                <div class="k-list" id="kuliah-list"></div>
+              </div>
+            </div>
           </div>
+
+          <div class="desktop-toast" id="desktop-toast"></div>
         </div>
       </div>
     </section>
 
-    <!-- Features -->
+    <!-- FEATURES -->
     <section id="features" class="wrap">
-      <h2 class="sec-title">Everything you glance at, in one place.</h2>
-      <p class="sec-lede">Arahkan kursor ke tepi atas layar untuk membuka notch. Pindahkan mouse dan notch akan meluncur kembali ke persembunyiannya.</p>
+      <h2 class="sec-title">Semua kontrol harian, dalam satu notch hidup.</h2>
+      <p class="sec-lede">Arahkan kursor ke tepi atas layar untuk membuka Dynamic Island. Pindahkan mouse dan island otomatis slide-up mengecil kembali ke garis 2px.</p>
 
       <div class="features-grid">
         <div class="f-card">
           <div class="f-icon">🎛️</div>
-          <h3>Control Center Lengkap</h3>
-          <p>Kendalikan WiFi, Bluetooth, Microphone slider, Master Volume, Display Brightness (`brightnessctl`), dan eject USB drive langsung tanpa membuka terminal.</p>
+          <h3>Control Center Gaya Fedora</h3>
+          <p>Pil Quick Settings menyatu tanpa kotak bersarang untuk <b>Arch Network / Wi-Fi</b> (logo resmi Arch saat terhubung), Bluetooth, Pesawat, plus slider Volume, Mic, dan Brightness bebas scroll tak sengaja.</p>
+        </div>
+
+        <div class="f-card">
+          <div class="f-icon">📱</div>
+          <h3>Share &amp; Scan QR Wi-Fi (2 Arah)</h3>
+          <p>Bagikan Wi-Fi aktif dalam bentuk QR code (<code>nmcli</code> + <code>qrencode</code>), atau scan QR langsung dari <b>kamera laptop live</b> (<code>ffmpeg</code> + pure-Rust <code>rqrr</code>) maupun drag area layar (<code>maim</code>) lalu auto-connect.</p>
+        </div>
+
+        <div class="f-card">
+          <div class="f-icon">⏺️</div>
+          <h3>Rekam Layar Built-in (MP4)</h3>
+          <p>Rekam layar penuh atau pilih area (<code>slop</code>) dalam H.264 MP4, pilih audio Sistem/Mic/Semua, 30/60 FPS, <b>pilih folder simpan sebelum rekam</b>, lengkap dengan timer merah live di notch atas.</p>
+        </div>
+
+        <div class="f-card">
+          <div class="f-icon">📽️</div>
+          <h3>Display &amp; Proyektor Otomatis</h3>
+          <p>Hanya muncul saat monitor atau proyektor eksternal dicolokkan. Satu klik untuk <b>Mirror, Extend Kanan/Kiri, Laptop Saja, atau Proyektor Saja</b> (<code>xrandr</code>/<code>autorandr</code>) plus auto-recenter Island.</p>
         </div>
 
         <div class="f-card">
           <div class="f-icon">🎵</div>
-          <h3>MPRIS & Synced Lyrics</h3>
-          <p>Deteksi otomatis pemutar musik sistem (Spotify, Firefox, MPV). Dilengkapi lirik lagu sinkron (*timed LRC*) yang auto-scroll mengikuti detik lagu.</p>
+          <h3>MPRIS &amp; Synced Lyrics di Album Art</h3>
+          <p>Cover album <code>104×104</code> center-crop yang interaktif: hover memunculkan overlay <b>🎤 Lirik</b>, klik langsung meluas menampilkan lirik sinkron (<code>lrclib.net</code>) auto-scroll yang tiap barisnya bisa diklik untuk seek.</p>
         </div>
 
         <div class="f-card">
-          <div class="f-icon">📝</div>
-          <h3>TodoList & Pengingat 1 Jam</h3>
-          <p>Scratchpad tugas cepat. Tugas selesai dicoret dengan warna hijau segar, dan sistem otomatis mengirimkan notifikasi desktop setiap 1 jam jika ada tugas pending.</p>
+          <div class="f-icon">💬</div>
+          <h3>Notifikasi Pintar &amp; Click-to-Tab</h3>
+          <p>Menangkap notifikasi D-Bus (<code>dunst</code> paused) dengan progress countdown. Klik notifikasi WhatsApp Web atau browser untuk langsung melompat ke tab &amp; window aslinya.</p>
         </div>
 
         <div class="f-card">
           <div class="f-icon">🎓</div>
-          <h3>Jadwal Kuliah & Notif H-1 Malam</h3>
-          <p>Daftar mata kuliah mingguan dengan pengingat otomatis di malam hari (pukul 20:00). Dilengkapi tombol tambah, ubah, dan hapus jadwal sesuai kebutuhan.</p>
+          <h3>Tasks &amp; Jadwal Kuliah + Pengingat</h3>
+          <p>TodoList dengan pengingat otomatis tiap 1 jam jika ada tugas pending, dan Jadwal Kuliah Senin–Sabtu dengan form dark-pill plus notifikasi H-1 setiap pukul 20:00.</p>
         </div>
 
         <div class="f-card">
-          <div class="f-icon">⌨️</div>
-          <h3>Navigasi Keyboard Cepat</h3>
-          <p>Gunakan tombol panah keyboard (`←` dan `→`) untuk berpindah antar menu seketika. Terintegrasi mulus dengan alur kerja tiling window manager i3wm.</p>
-        </div>
-
-        <div class="f-card">
-          <div class="f-icon">⏻</div>
-          <h3>Menu Daya Cepat (Power)</h3>
-          <p>Aksi cepat Lock Screen (`i3lock`), Suspend (`systemctl suspend`), Reboot, dan Shutdown dengan klik konfirmasi agar tidak terpencet tidak sengaja.</p>
+          <div class="f-icon">⚡</div>
+          <h3>Native Rust + GTK4 + Cairo</h3>
+          <p>Tanpa WebKitGTK maupun Electron. Menggunakan <code>GSK_RENDERER=cairo</code>, event-driven <code>pactl subscribe</code>, single-instance lock, dan autostart i3wm mulus begitu laptop menyala.</p>
         </div>
       </div>
     </section>
 
-    <!-- Tech Specs / Light Section -->
+    <!-- PERFORMANCE BENCHMARKS -->
     <section id="light" class="wrap light-section">
-      <h2 class="sec-title">So light, you'll forget it's there.</h2>
-      <p class="sec-lede">Dibangun secara native menggunakan binary Rust 2024, Tauri v2, dan Svelte 5 runes. Bukan Electron yang membebani memori.</p>
+      <h2 class="sec-title">94% lebih ringan. Tetap 100% fitur.</h2>
+      <p class="sec-lede">Direwrite penuh ke Native Rust 2024 + GTK4 (<code>GSK_RENDERER=cairo</code>) untuk memangkas beban memori ratusan megabyte dari browser engine.</p>
 
       <div class="specs-grid">
         <div class="spec-item">
-          <div class="spec-val">&lt; 40 MB</div>
-          <div class="spec-label">Penggunaan RAM</div>
+          <div class="spec-val">~22 MB</div>
+          <div class="spec-label">Private Dirty RAM (Live)</div>
         </div>
         <div class="spec-item">
           <div class="spec-val">0.0%</div>
-          <div class="spec-label">CPU Saat Tucked</div>
+          <div class="spec-label">CPU Saat Tucked 2px</div>
         </div>
         <div class="spec-item">
-          <div class="spec-val">0.3s</div>
-          <div class="spec-label">Animasi Morphing 3D</div>
+          <div class="spec-val">60 FPS</div>
+          <div class="spec-label">Cubic Ease-Out Morph</div>
         </div>
         <div class="spec-item">
           <div class="spec-val">100%</div>
-          <div class="spec-label">Privasi (Offline-first)</div>
+          <div class="spec-label">Offline JSON Lokal</div>
+        </div>
+      </div>
+
+      <div class="ram-compare">
+        <div class="ram-row">
+          <div class="ram-meta">
+            <span style="color:#4ade80;">Arch-dinamic v2 (Native Rust + GTK4 + Cairo)</span>
+            <span style="font-family:var(--mono);color:#4ade80;">~22–40 MB RAM</span>
+          </div>
+          <div class="ram-track"><div class="ram-bar" style="width:6%;background:linear-gradient(90deg,#10b981,#38bdf8);"></div></div>
+        </div>
+        <div class="ram-row">
+          <div class="ram-meta">
+            <span style="color:var(--mist);">Arsitektur v1 (Tauri + WebKitGTK WebView)</span>
+            <span style="font-family:var(--mono);color:var(--mist);">~722 MB RAM</span>
+          </div>
+          <div class="ram-track"><div class="ram-bar" style="width:100%;background:rgba(248,113,113,0.45);"></div></div>
         </div>
       </div>
     </section>
 
-    <!-- Install Terminal Command -->
+    <!-- INSTALL SECTION -->
     <section id="install" class="wrap install-sec">
-      <h2 class="sec-title">Pasang di Komputer Anda</h2>
-      <p class="sec-lede">Cukup satu perintah di terminal Arch Linux untuk mengunduh, mengompilasi, dan langsung menjalankannya.</p>
+      <h2 class="sec-title">Pasang di Arch Linux Anda</h2>
+      <p class="sec-lede">Kompilasi native GTK4, pasang otomatis ke <code>~/.local/bin/arch-island</code>, dan langsung jalan di i3wm.</p>
+
+      <div class="install-tabs">
+        <button class="inst-tab active" onclick="setInstallTab('native', this)">⚡ Install Native GTK4 (Rekomendasi)</button>
+        <button class="inst-tab" onclick="setInstallTab('deps', this)">📦 Dependensi Pacman</button>
+        <button class="inst-tab" onclick="setInstallTab('i3', this)">🪟 Autostart i3wm</button>
+      </div>
 
       <div class="term-box">
-        <div class="term-cmd" id="install-cmd">git clone https://github.com/WaLMaN-s/arch-island.git && cd arch-island && npm run update</div>
-        <button class="term-copy" onclick="copyCmd()">Salin</button>
+        <div class="term-cmd" id="install-cmd">git clone -b feat/native-gtk https://github.com/WaLMaN-s/arch-island.git && cd arch-island && ./scripts/update-native.sh</div>
+        <button class="term-copy" id="btn-copy-cmd" onclick="copyCmd()">Salin</button>
       </div>
     </section>
 
     <!-- FAQ -->
     <section id="faq" class="wrap">
       <h2 class="sec-title">Pertanyaan Umum (FAQ)</h2>
-      <p class="sec-lede">Beberapa hal yang sering ditanyakan mengenai Arch-dinamic.</p>
+      <p class="sec-lede">Hal penting seputar arsitektur baru Native GTK4, QR Wi-Fi, dan Rekam Layar.</p>
 
       <div class="faq-list">
         <details>
-          <summary>Apakah Arch-dinamic gratis dan open source?</summary>
-          <p>Ya! Arch-dinamic 100% gratis dan open source di bawah lisensi MIT. Source code lengkap tersedia di GitHub.</p>
+          <summary>Kenapa v2 pindah dari Tauri/WebKit ke Native Rust + GTK4?</summary>
+          <p>WebKitGTK memuat engine browser penuh (~722 MB RSS) bahkan saat idle. Dengan rewrite native Rust + GTK4 + Cairo (<code>GSK_RENDERER=cairo</code>), konsumsi RAM turun lebih dari 94% menjadi hanya <b>~22 MB Private Dirty / ~40 MB PSS</b> dengan fitur yang justru lebih lengkap.</p>
         </details>
         <details>
-          <summary>Window manager apa saja yang didukung?</summary>
-          <p>Arch-dinamic dioptimalkan khusus untuk <b>i3wm</b> (X11) dengan Picom compositor. Jendela otomatis diset sticky, floating, dan berada di lapisan paling atas.</p>
+          <summary>Bagaimana cara kerja Scan QR Wi-Fi dan apakah kameranya aman?</summary>
+          <p>Saat kamu membuka <b>Wi-Fi › Scan QR</b>, aplikasi membaca frame kamera lewat <code>ffmpeg</code> dan mendecode secara lokal di CPU menggunakan crate pure-Rust <code>rqrr</code> (offline). Begitu QR terbaca atau panel ditutup, proses kamera langsung dimatikan dan lampu webcam mati seketika. Kamu juga bisa pilih <b>Scan Layar</b> (<code>maim -s</code>) tanpa menyalakan kamera.</p>
         </details>
         <details>
-          <summary>Media player apa saja yang mendukung lirik sinkron?</summary>
-          <p>Semua pemutar media Linux yang mengekspos standar MPRIS di D-Bus: Spotify, Firefox, Google Chrome, MPV, VLC, Amberol, dan lainnya.</p>
+          <summary>Di mana hasil Rekam Layar, Tasks, dan Jadwal Kuliah disimpan?</summary>
+          <p>Hasil rekaman MP4 disimpan di folder pilihanmu (default <code>~/Videos/Recordings</code>, bisa diubah kapan saja lewat tombol <b>📁 Pilih Folder</b> sebelum rekam dan tersimpan di <code>~/.config/arch-island/recorder.json</code>). Tasks dan Jadwal Kuliah tersimpan lokal 100% offline di <code>~/.config/arch-island/todos.json</code> &amp; <code>schedule.json</code>.</p>
         </details>
         <details>
-          <summary>Di mana tugas dan jadwal kuliah saya disimpan?</summary>
-          <p>Semuanya disimpan secara offline di komputer lokal Anda (melalui storage lokal webview Tauri). Tidak ada server eksternal, akun, atau pelacak analitik.</p>
+          <summary>Kenapa menu Display / Proyektor tidak selalu terlihat di Control Center?</summary>
+          <p>Sengaja dibuat kontekstual agar Control Center tetap bersih. Begitu kamu mencolokkan kabel proyektor/monitor eksternal (HDMI/DP/VGA/USB-C), banner hijau <b>Proyektor / Monitor Terhubung</b> langsung muncul otomatis siap diatur.</p>
+        </details>
+        <details>
+          <summary>Apakah otomatis berjalan lagi setelah laptop dimatikan &amp; dinyalakan?</summary>
+          <p>Ya! Tambahkan baris <code>exec_always</code> di <code>~/.config/i3/config</code> (atau desktop entry di <code>~/.config/autostart/arch-island.desktop</code>) mengarah ke <code>~/.local/bin/arch-island</code>. Proteksi <i>single-instance lock</i> menjamin tidak pernah jalan dobel.</p>
         </details>
       </div>
     </section>
   </main>
 
-  <!-- Footer -->
   <footer>
     <div class="wrap">
       <p>
-        <b>Arch-dinamic</b> — Crafted for Arch Linux by <a href="https://github.com/WaLMaN-s" target="_blank">WaLMaN-s</a>.<br />
-        Download & Source Code di <a href="https://github.com/WaLMaN-s/arch-island" target="_blank">GitHub Repository</a>.
+        <b>Arch-dinamic v2</b> — Native Rust + GTK4 Dynamic Island untuk Arch Linux &amp; i3wm oleh <a href="https://github.com/WaLMaN-s" target="_blank" rel="noopener">WaLMaN-s</a>.<br />
+        Source Code &amp; Release di <a href="https://github.com/WaLMaN-s/arch-island/tree/feat/native-gtk" target="_blank" rel="noopener">GitHub Repository (feat/native-gtk)</a>.
       </p>
     </div>
   </footer>
 
   <script>
+    const ARCH_SVG_SM = '<svg width="16" height="16" viewBox="0 0 256 256" fill="#1793d1" xmlns="http://www.w3.org/2000/svg"><path d="m127.98 12.07c-10.316 25.309-16.543 41.855-28.031 66.41 7.043 7.4609 15.691 16.156 29.734 25.977-15.098-6.207-25.395-12.445-33.094-18.918-14.703 30.68-37.742 74.391-84.492 158.39 36.746-21.219 65.23-34.293 91.773-39.289-1.1406-4.8945-1.7852-10.195-1.7422-15.734l0.042969-1.1719c0.58203-23.551 12.828-41.645 27.336-40.418 14.508 1.2266 25.781 21.316 25.199 44.867-0.10938 4.4219-0.60938 8.6914-1.4805 12.641 26.258 5.1328 54.438 18.18 90.684 39.105-7.1484-13.156-13.527-25.016-19.621-36.316-9.5938-7.4336-19.605-17.117-40.023-27.594 14.035 3.6406 24.082 7.8516 31.914 12.555-61.941-115.32-66.957-130.66-88.199-180.5z" fill-rule="evenodd"/></svg>';
+
     const TABS = ['controls', 'music', 'tasks', 'kuliah'];
-    let currentTabIdx = 0;
+    const REC_FOLDERS = ['~/Videos/Recordings', '~/Videos/Kuliah', '~/Desktop', '~/Downloads'];
 
-    function setTab(tabName) {
-      document.querySelectorAll('.t-btn').forEach(btn => btn.classList.remove('active'));
-      document.querySelectorAll('.pane-view').forEach(p => p.classList.remove('active'));
+    const simState = {
+      expanded: true,
+      tab: 'controls',
+      ctrlSub: 'main',
+      lyricsOpen: false,
+      wifiOn: true,
+      ssid: 'OPPUNG TOBA-5G',
+      wifiPass: 'ArchLinux#2026',
+      qrPassShown: false,
+      btOn: false,
+      btDevices: [
+        { name: 'Sony WH-1000XM5', bat: 84, connected: false },
+        { name: 'Redmi Buds 5 Pro', bat: 92, connected: false }
+      ],
+      airplane: false,
+      projectorPlugged: false,
+      displayMode: 'Mirror / Duplikat',
+      volMuted: false,
+      micMuted: false,
+      recording: false,
+      recSecs: 0,
+      recFolderIdx: 0,
+      recFolder: REC_FOLDERS[0],
+      recAudio: 'Sistem',
+      recFps: 30,
+      notifs: [
+        { title: 'Arch-dinamic v2 aktif', body: 'Native Rust + GTK4 • RAM ~22 MB', time: '01:36', tag: 'System', kind: 'info' }
+      ],
+      notifCountdown: 0,
+      notifTimer: null,
+      taskFilter: 'all',
+      tasks: [
+        { id: 1, text: 'Laporan praktikum robotika cerdas', done: true },
+        { id: 2, text: 'Revisi diagram SRS Sistem Informasi', done: false },
+        { id: 3, text: 'Siapkan slide presentasi proyektor', done: false }
+      ],
+      selectedDay: 'Rabu',
+      schedule: {
+        Senin: [
+          { title: 'Sistem Operasi Linux', time: '08:00 - 10:00', room: 'Lab D412', dosen: 'Dr. Budi Santoso' }
+        ],
+        Selasa: [
+          { title: 'Jaringan Komputer Lanjut', time: '09:30 - 11:30', room: 'Ruang G305', dosen: 'Ir. Hendra Wijaya' }
+        ],
+        Rabu: [
+          { title: 'Praktikum Robotika Cerdas', time: '07:30 - 09:30', room: 'Lab G421', dosen: 'Tim Dosen' },
+          { title: 'Pengelolaan Proyek SI', time: '10:30 - 12:30', room: 'Ruang E210', dosen: 'Widya Silfianti' }
+        ],
+        Kamis: [
+          { title: 'Keamanan Siber & Kriptografi', time: '13:00 - 15:00', room: 'Lab Cyber 2', dosen: 'Raka Pratama, M.Kom' }
+        ],
+        Jumat: [
+          { title: 'Pemrograman Sistem (Rust)', time: '08:30 - 10:30', room: 'Ruang F104', dosen: 'Andi Nugroho' }
+        ],
+        Sabtu: []
+      },
+      trackIdx: 0,
+      playing: true,
+      posSec: 18
+    };
 
-      const activeBtn = Array.from(document.querySelectorAll('.t-btn')).find(b => b.getAttribute('onclick').includes(tabName));
-      if (activeBtn) activeBtn.classList.add('active');
+    const TRACKS = [
+      {
+        title: 'Midnight City',
+        artist: "M83 • Hurry Up, We're Dreaming",
+        player: 'Spotify',
+        dur: 243,
+        bg: 'linear-gradient(135deg, #1d4ed8 0%, #7c3aed 55%, #0f172a 100%)',
+        ico: '🌌',
+        lyrics: [
+          { t: 0, text: 'Waiting in a car' },
+          { t: 10, text: 'Waiting for a ride in the dark' },
+          { t: 18, text: 'The night city grows' },
+          { t: 28, text: 'Look at the horizon glow' },
+          { t: 38, text: 'Waiting in a car' },
+          { t: 48, text: 'Waiting for a ride in the dark' },
+          { t: 60, text: 'Drinking in the lounge' },
+          { t: 72, text: 'Following the neon signs' }
+        ]
+      },
+      {
+        title: 'Nightcall',
+        artist: 'Kavinsky • OutRun',
+        player: 'Firefox • YouTube Music',
+        dur: 258,
+        bg: 'linear-gradient(135deg, #be123c 0%, #4c1d95 60%, #090d16 100%)',
+        ico: '🏎️',
+        lyrics: [
+          { t: 0, text: "I'm giving you a night call to tell you how I feel" },
+          { t: 14, text: 'I want to drive you through the night, down the hills' },
+          { t: 28, text: "I'm gonna tell you something you don't want to hear" },
+          { t: 42, text: "I'm gonna show you where it's dark, but have no fear" },
+          { t: 56, text: "There's something inside you, it's hard to explain" }
+        ]
+      },
+      {
+        title: 'Resonance',
+        artist: 'HOME • Odyssey',
+        player: 'MPV',
+        dur: 212,
+        bg: 'linear-gradient(135deg, #0284c7 0%, #0f766e 55%, #0b1020 100%)',
+        ico: '🌊',
+        lyrics: [
+          { t: 0, text: '♪ Synthwave Instrumental Intro ♪' },
+          { t: 16, text: 'Warm analog chords floating over Arch Linux...' },
+          { t: 32, text: 'Klik baris mana pun untuk loncat ke detik tersebut!' },
+          { t: 48, text: 'Zero-bloat Cairo rendering • 60 FPS smooth morphing' }
+        ]
+      }
+    ];
 
-      const targetPane = document.getElementById('pv-' + tabName);
-      if (targetPane) targetPane.classList.add('active');
+    const WIFI_NETWORKS = [
+      { ssid: 'OPPUNG TOBA-5G', sig: 92, sec: 'WPA2' },
+      { ssid: 'Kampus-Lab-5G', sig: 78, sec: 'WPA2' },
+      { ssid: 'Kopi-Studio-WiFi', sig: 64, sec: 'WPA2' },
+      { ssid: 'Hotspot-HP', sig: 51, sec: 'WPA3' }
+    ];
 
-      currentTabIdx = TABS.indexOf(tabName);
+    const INSTALL_SNIPPETS = {
+      native: 'git clone -b feat/native-gtk https://github.com/WaLMaN-s/arch-island.git && cd arch-island && ./scripts/update-native.sh',
+      deps: 'sudo pacman -S --needed gtk4 rust cargo networkmanager bluez-utils brightnessctl playerctl dunst xorg-xrandr qrencode ffmpeg maim slop xclip',
+      i3: 'exec_always --no-startup-id "pgrep -x arch-island >/dev/null || ~/.local/bin/arch-island"'
+    };
+
+    function escHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     }
 
-    // Keyboard arrow navigation on the web simulator
+    function fmtTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    }
+    function fmtDur(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('desktop-toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    /* Live Real Clock */
+    function tickClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const days = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+      const fullDays = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      const hm = `${hh}:${mm}`;
+      document.getElementById('hdr-clock').textContent = hm;
+      document.getElementById('sc-clock').textContent = hm;
+      document.getElementById('cc-clock').textContent = hm;
+      document.getElementById('sc-date').textContent = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]}`;
+      document.getElementById('cc-date').textContent = `${fullDays[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]}`;
+    }
+
+    /* Card Size Morph */
+    function syncCardSize() {
+      const card = document.getElementById('island-card');
+      card.classList.remove('size-controls', 'size-music', 'size-lyrics', 'size-tasks', 'size-kuliah');
+      if (simState.tab === 'music') {
+        card.classList.add(simState.lyricsOpen ? 'size-lyrics' : 'size-music');
+      } else {
+        card.classList.add('size-' + simState.tab);
+      }
+      card.classList.toggle('collapsed', !simState.expanded);
+    }
+
+    function setTab(tabName) {
+      simState.tab = tabName;
+      if (tabName !== 'music') {
+        simState.lyricsOpen = false;
+        document.getElementById('ms-player').style.display = 'block';
+        document.getElementById('ms-lyrics').style.display = 'none';
+      }
+      if (!simState.expanded) {
+        simState.expanded = true;
+      }
+      document.querySelectorAll('.t-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+      document.querySelectorAll('.pane-view').forEach(p => p.classList.toggle('active', p.id === 'pv-' + tabName));
+      closePowerPop();
+      syncCardSize();
+    }
+
+    function toggleIslandExpand() {
+      simState.expanded = !simState.expanded;
+      closePowerPop();
+      syncCardSize();
+    }
+
+    function collapseIsland() {
+      simState.expanded = false;
+      closePowerPop();
+      syncCardSize();
+    }
+
+    function onCompactClick() {
+      simState.expanded = !simState.expanded;
+      if (simState.expanded && simState.recording) {
+        setTab('controls');
+      } else {
+        syncCardSize();
+      }
+    }
+
+    /* Power Menu (2-click safety confirm) */
+    function togglePowerPop(e) {
+      e.stopPropagation();
+      const pop = document.getElementById('power-pop');
+      resetPowerLabels();
+      pop.classList.toggle('open');
+    }
+    function closePowerPop() {
+      const pop = document.getElementById('power-pop');
+      if (pop) pop.classList.remove('open');
+      resetPowerLabels();
+    }
+    function resetPowerLabels() {
+      const defaults = { lock: '🔒 Lock Screen', suspend: '🌙 Sleep', reboot: '↻ Restart', shutdown: '⏻ Power Off' };
+      document.querySelectorAll('.pow-item').forEach(b => {
+        b.classList.remove('confirm');
+        b.textContent = defaults[b.dataset.key];
+      });
+    }
+    function clickPower(btn, defLbl, confLbl) {
+      if (!btn.classList.contains('confirm')) {
+        resetPowerLabels();
+        btn.classList.add('confirm');
+        btn.textContent = confLbl;
+        return;
+      }
+      closePowerPop();
+      collapseIsland();
+      showToast(`⏻ Simulasi aksi daya: ${defLbl} dijalankan`);
+    }
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.hdr-actions')) closePowerPop();
+    });
+
+    /* Control Center Subpages & Toggles */
+    function openCtrlSub(sub) {
+      simState.ctrlSub = sub;
+      document.querySelectorAll('#pv-controls .subpage').forEach(s => s.classList.toggle('active', s.id === 'cs-' + sub));
+      if (sub === 'wifi') renderWifiList();
+      if (sub === 'bt') renderBtList();
+      if (sub === 'qr-share') {
+        document.getElementById('qrs-ssid').textContent = simState.wifiOn ? simState.ssid : 'Tidak terhubung';
+        simState.qrPassShown = false;
+        document.getElementById('qrs-pw').textContent = '••••••••••••';
+        document.getElementById('btn-qrs-eye').textContent = '👁 Lihat';
+      }
+    }
+
+    function syncControlPills() {
+      // Wi-Fi / Arch Network
+      const wp = document.getElementById('pill-wifi');
+      const wi = document.getElementById('wifi-ico');
+      const wt = document.getElementById('wifi-title');
+      const ws = document.getElementById('wifi-sub');
+      const scLeft = document.getElementById('sc-left-slot');
+      if (simState.wifiOn && !simState.airplane) {
+        wp.classList.add('active-blue');
+        wi.innerHTML = ARCH_SVG_SM;
+        wt.textContent = 'Arch Network';
+        ws.textContent = simState.ssid;
+        scLeft.innerHTML = ARCH_SVG_SM;
+      } else {
+        wp.classList.remove('active-blue');
+        wi.textContent = '📶';
+        wt.textContent = 'Wi-Fi';
+        ws.textContent = simState.airplane ? 'Mode Pesawat' : 'Mati';
+        scLeft.innerHTML = '<span style="color:#64748b;font-size:11px;font-weight:700;">✕</span>';
+      }
+
+      // Bluetooth
+      const bp = document.getElementById('pill-bt');
+      const bs = document.getElementById('bt-sub');
+      const connBt = simState.btDevices.find(d => d.connected);
+      if (simState.btOn && !simState.airplane) {
+        bp.classList.add('active-blue');
+        bs.textContent = connBt ? `${connBt.name} (${connBt.bat}%)` : 'Aktif';
+      } else {
+        bp.classList.remove('active-blue');
+        bs.textContent = 'Mati';
+      }
+
+      // Airplane
+      const ap = document.getElementById('pill-air');
+      ap.classList.toggle('active-amber', simState.airplane);
+      document.getElementById('air-sub').textContent = simState.airplane ? 'Aktif' : 'Mati';
+
+      // Recorder
+      const rp = document.getElementById('pill-rec');
+      const scRec = document.getElementById('sc-rec-pill');
+      const hdrRec = document.getElementById('hdr-rec');
+      if (simState.recording) {
+        const d = fmtDur(simState.recSecs);
+        rp.classList.add('active-red');
+        document.getElementById('rec-ico').textContent = '⏹';
+        document.getElementById('rec-title').textContent = `Stop (${d})`;
+        document.getElementById('rec-sub').textContent = 'Sedang merekam...';
+        document.getElementById('rec-start-row').style.display = 'none';
+        const stopBig = document.getElementById('rec-stop-big');
+        stopBig.style.display = 'block';
+        stopBig.textContent = `⏹ Stop & Simpan Rekaman (${d})`;
+        scRec.textContent = `⏺ ${d}`;
+        scRec.classList.add('on');
+        hdrRec.textContent = `⏺ ${d}`;
+        hdrRec.classList.add('on');
+      } else {
+        rp.classList.remove('active-red');
+        document.getElementById('rec-ico').textContent = '⏺';
+        document.getElementById('rec-title').textContent = 'Rekam Layar';
+        document.getElementById('rec-sub').textContent = 'Siap • MP4';
+        document.getElementById('rec-start-row').style.display = 'grid';
+        document.getElementById('rec-stop-big').style.display = 'none';
+        scRec.classList.remove('on');
+        hdrRec.classList.remove('on');
+      }
+
+      // Conditional Display / Proyektor Banner
+      const db = document.getElementById('disp-banner');
+      const btnSimP = document.getElementById('btn-sim-proj');
+      db.classList.toggle('visible', simState.projectorPlugged);
+      btnSimP.classList.toggle('active', simState.projectorPlugged);
+      btnSimP.textContent = simState.projectorPlugged ? '📽 Cabut Proyektor' : '📽 Colok Proyektor';
+      document.getElementById('disp-banner-sub').textContent = `${simState.displayMode} • HDMI-1 aktif`;
+      if (!simState.projectorPlugged && simState.ctrlSub === 'display') {
+        openCtrlSub('main');
+      }
+    }
+
+    function toggleWifi() {
+      if (simState.airplane) simState.airplane = false;
+      simState.wifiOn = !simState.wifiOn;
+      syncControlPills();
+      showToast(simState.wifiOn ? `Arch Network terhubung (${simState.ssid})` : 'Wi-Fi dimatikan');
+    }
+    function toggleBt() {
+      if (simState.airplane) simState.airplane = false;
+      simState.btOn = !simState.btOn;
+      syncControlPills();
+      showToast(simState.btOn ? 'Bluetooth dinyalakan' : 'Bluetooth dimatikan');
+    }
+    function toggleAirplane() {
+      simState.airplane = !simState.airplane;
+      syncControlPills();
+      showToast(simState.airplane ? '✈ Mode Pesawat aktif' : '✈ Mode Pesawat dimatikan');
+    }
+
+    /* Wi-Fi List & QR */
+    function renderWifiList() {
+      const box = document.getElementById('wifi-list');
+      box.innerHTML = WIFI_NETWORKS.map(n => {
+        const active = simState.wifiOn && !simState.airplane && n.ssid === simState.ssid;
+        return `<div class="flat-row ${active ? 'active-green' : ''}">
+          <div>
+            <div class="flat-title">${active ? '✓' : '📶'} ${escHtml(n.ssid)}</div>
+            <div class="flat-sub">${n.sig}% sinyal • ${n.sec}</div>
+          </div>
+          <button class="pill-sm ${active ? 'danger' : 'primary'}" onclick="selectWifi('${escHtml(n.ssid)}', ${active})">${active ? 'Putus' : 'Sambung'}</button>
+        </div>`;
+      }).join('');
+    }
+    function selectWifi(ssid, wasActive) {
+      if (wasActive) {
+        simState.wifiOn = false;
+        showToast(`Terputus dari ${ssid}`);
+      } else {
+        simState.airplane = false;
+        simState.wifiOn = true;
+        simState.ssid = ssid;
+        showToast(`✓ Terhubung ke ${ssid}`);
+      }
+      syncControlPills();
+      renderWifiList();
+    }
+    function toggleQrPass() {
+      simState.qrPassShown = !simState.qrPassShown;
+      document.getElementById('qrs-pw').textContent = simState.qrPassShown ? simState.wifiPass : '••••••••••••';
+      document.getElementById('btn-qrs-eye').textContent = simState.qrPassShown ? '🙈 Sembunyi' : '👁 Lihat';
+    }
+    function copyQrPass() {
+      if (navigator.clipboard) navigator.clipboard.writeText(simState.wifiPass).catch(() => {});
+      showToast('📋 Password Wi-Fi disalin ke clipboard');
+    }
+    function simulateQrConnect(ssid, via) {
+      document.getElementById('qr-scan-msg').textContent = `✓ QR Wi-Fi (${via}) terbaca: ${ssid} — Menyambungkan...`;
+      setTimeout(() => {
+        simState.airplane = false;
+        simState.wifiOn = true;
+        simState.ssid = ssid;
+        syncControlPills();
+        openCtrlSub('wifi');
+        showToast(`✓ Berhasil konek via QR ${via}: ${ssid}`);
+      }, 650);
+    }
+
+    /* Bluetooth List */
+    function renderBtList() {
+      const box = document.getElementById('bt-list');
+      box.innerHTML = simState.btDevices.map((d, i) => `
+        <div class="flat-row ${d.connected ? 'active-blue' : ''}">
+          <div>
+            <div class="flat-title">🎧 ${escHtml(d.name)}</div>
+            <div class="flat-sub">${d.connected ? `Tersambung • Baterai ${d.bat}%` : 'Tersimpan'}</div>
+          </div>
+          <button class="pill-sm ${d.connected ? 'danger' : 'primary'}" onclick="toggleBtDev(${i})">${d.connected ? 'Putus' : 'Sambung'}</button>
+        </div>`).join('');
+    }
+    function toggleBtDev(i) {
+      simState.btOn = true;
+      simState.airplane = false;
+      simState.btDevices[i].connected = !simState.btDevices[i].connected;
+      syncControlPills();
+      renderBtList();
+      showToast(simState.btDevices[i].connected ? `🎧 Tersambung ke ${simState.btDevices[i].name}` : `🎧 ${simState.btDevices[i].name} diputus`);
+    }
+
+    /* Screen Recorder Simulator */
+    function onRecMainClick() {
+      if (simState.recording) {
+        stopSimRecording();
+      } else {
+        openCtrlSub('recorder');
+      }
+    }
+    function cycleRecFolder() {
+      simState.recFolderIdx = (simState.recFolderIdx + 1) % REC_FOLDERS.length;
+      simState.recFolder = REC_FOLDERS[simState.recFolderIdx];
+      document.getElementById('rec-folder-lbl').textContent = simState.recFolder;
+      showToast(`📁 Folder simpan diubah ke ${simState.recFolder}`);
+    }
+    function setRecAudio(btn, mode) {
+      simState.recAudio = mode;
+      document.querySelectorAll('#rec-aud-bar .seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+    function setRecFps(fps) {
+      simState.recFps = fps;
+      document.getElementById('fps-30').classList.toggle('active', fps === 30);
+      document.getElementById('fps-60').classList.toggle('active', fps === 60);
+    }
+    function startSimRecording(area) {
+      simState.recording = true;
+      simState.recSecs = 0;
+      openCtrlSub('main');
+      collapseIsland();
+      syncControlPills();
+      showToast(`🔴 Merekam ${area} (${simState.recFps} FPS, Audio: ${simState.recAudio}) → ${simState.recFolder}`);
+    }
+    function stopSimRecording() {
+      if (!simState.recording) return;
+      const d = fmtDur(simState.recSecs);
+      simState.recording = false;
+      syncControlPills();
+      const fname = `arch-rec-${d.replace(':', '')}.mp4`;
+      pushNotif('Rekaman Layar Tersimpan', `${simState.recFolder}/${fname}`, 'Recorder', 'info', '🎬');
+      showToast(`✓ Video tersimpan di ${simState.recFolder}/${fname}`);
+    }
+
+    /* Conditional Display / Proyektor */
+    function toggleSimProjector() {
+      simState.projectorPlugged = !simState.projectorPlugged;
+      syncControlPills();
+      if (simState.projectorPlugged) {
+        setTab('controls');
+        openCtrlSub('main');
+        showToast('📽 Monitor / Proyektor HDMI-1 terdeteksi! Banner muncul otomatis.');
+      } else {
+        showToast('📽 Proyektor dicabut — menu Display disembunyikan otomatis.');
+      }
+    }
+    function applySimDisplay(btn) {
+      simState.displayMode = btn.dataset.dmode;
+      document.querySelectorAll('#cs-display .mode-btn').forEach(b => b.classList.toggle('active', b === btn));
+      syncControlPills();
+      showToast(`🖥 xrandr: Mode layar diubah ke ${simState.displayMode}`);
+    }
+
+    /* Sliders (Wheel scroll blocked just like GTK4 disable_scale_scroll!) */
+    function updateSliders() {
+      const v = document.getElementById('sl-vol').value;
+      const m = document.getElementById('sl-mic').value;
+      const b = document.getElementById('sl-bright').value;
+      document.getElementById('val-vol').textContent = simState.volMuted ? 'MUTE' : `${v}%`;
+      document.getElementById('val-mic').textContent = simState.micMuted ? 'MUTE' : `${m}%`;
+      document.getElementById('val-bright').textContent = `${b}%`;
+      document.getElementById('sl-vol').style.background = `linear-gradient(90deg, #60a5fa ${v}%, rgba(255,255,255,0.14) ${v}%)`;
+      document.getElementById('sl-mic').style.background = `linear-gradient(90deg, #c084fc ${m}%, rgba(255,255,255,0.14) ${m}%)`;
+      document.getElementById('sl-bright').style.background = `linear-gradient(90deg, #f59e0b ${b}%, rgba(255,255,255,0.14) ${b}%)`;
+    }
+    function toggleVolMute() {
+      simState.volMuted = !simState.volMuted;
+      document.getElementById('btn-vol-mute').textContent = simState.volMuted ? '🔇' : '🔊';
+      updateSliders();
+    }
+    function toggleMicMute() {
+      simState.micMuted = !simState.micMuted;
+      document.getElementById('btn-mic-mute').textContent = simState.micMuted ? '🎙✕' : '🎤';
+      updateSliders();
+    }
+    document.querySelectorAll('.sl-range').forEach(el => {
+      el.addEventListener('wheel', e => e.preventDefault(), { passive: false });
+    });
+
+    /* Notifications & Click-to-Tab Popup */
+    function renderNotifs() {
+      const box = document.getElementById('notif-hist');
+      if (!simState.notifs.length) {
+        box.innerHTML = '<div class="flat-sub" style="padding:4px 2px;">Belum ada notifikasi masuk</div>';
+        return;
+      }
+      box.innerHTML = simState.notifs.slice(0, 5).map(n => `
+        <div class="flat-row">
+          <div style="min-width:0;">
+            <div class="flat-title">${escHtml(n.title)} • <span style="color:var(--mist);font-weight:500;">${n.time}</span></div>
+            <div class="flat-sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(n.body)}</div>
+          </div>
+          <button class="mini-link-btn" onclick="showToast('↗ Membuka tab ${escHtml(n.tag)}')">↗</button>
+        </div>`).join('');
+    }
+    function clearNotifs() {
+      simState.notifs = [];
+      renderNotifs();
+    }
+    function pushNotif(title, body, tag, kind, badge) {
+      const now = new Date();
+      const time = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      simState.notifs.unshift({ title, body, time, tag, kind });
+      renderNotifs();
+
+      document.getElementById('sn-title').textContent = title;
+      document.getElementById('sn-body').textContent = body;
+      const tagEl = document.getElementById('sn-tag');
+      tagEl.textContent = `${tag} ↗`;
+      tagEl.className = 'sc-notif-tag' + (kind === 'info' ? ' info' : '');
+      const badgeEl = document.getElementById('sn-badge');
+      badgeEl.textContent = badge;
+      badgeEl.className = 'sc-notif-badge' + (kind === 'info' ? ' info' : '');
+      const prog = document.getElementById('sn-prog');
+      prog.className = 'sc-progress-fill' + (kind === 'info' ? ' info' : '');
+
+      document.getElementById('sim-compact').classList.add('hidden');
+      document.getElementById('sim-compact-notif').classList.remove('hidden');
+
+      clearInterval(simState.notifTimer);
+      simState.notifCountdown = 50;
+      prog.style.width = '100%';
+      simState.notifTimer = setInterval(() => {
+        simState.notifCountdown -= 1;
+        prog.style.width = Math.max(0, simState.notifCountdown * 2) + '%';
+        if (simState.notifCountdown <= 0) dismissNotif();
+      }, 100);
+    }
+    function triggerWaNotif() {
+      pushNotif('Grup Lab Robotika', 'Link absensi & modul minggu 7 sudah diupload di WA Web!', 'WhatsApp', 'wa', '💬');
+    }
+    function clickActiveNotif() {
+      const tag = document.getElementById('sn-tag').textContent;
+      dismissNotif();
+      showToast(`↗ Click-to-Tab: Langsung melompat ke tab ${tag.replace(' ↗', '')} via dunstctl!`);
+    }
+    function dismissNotif(e) {
+      if (e) e.stopPropagation();
+      clearInterval(simState.notifTimer);
+      document.getElementById('sim-compact-notif').classList.add('hidden');
+      document.getElementById('sim-compact').classList.remove('hidden');
+    }
+
+    /* Music & Click-Album-Art-for-Synced-Lyrics */
+    function renderMusic() {
+      const tr = TRACKS[simState.trackIdx];
+      document.getElementById('album-art-bg').style.background = tr.bg;
+      document.getElementById('album-art-ico').textContent = tr.ico;
+      document.getElementById('m-player').textContent = tr.player;
+      document.getElementById('m-status').textContent = simState.playing ? 'Playing' : 'Paused';
+      document.getElementById('m-title').textContent = tr.title;
+      document.getElementById('m-artist').textContent = tr.artist;
+      document.getElementById('lyr-song').textContent = `${tr.title} • ${tr.artist}`;
+      const ico = simState.playing ? '⏸' : '▶';
+      document.getElementById('m-play-btn').textContent = ico;
+      document.getElementById('lyr-play-btn').textContent = ico;
+
+      const pct = Math.min(100, Math.round((simState.posSec / tr.dur) * 100));
+      document.getElementById('m-seek').value = pct;
+      document.getElementById('lyr-seek').value = pct;
+      document.getElementById('m-seek').style.background = `linear-gradient(90deg, #7aa2f7 ${pct}%, rgba(255,255,255,0.15) ${pct}%)`;
+      document.getElementById('lyr-seek').style.background = `linear-gradient(90deg, #7aa2f7 ${pct}%, rgba(255,255,255,0.15) ${pct}%)`;
+      document.getElementById('m-cur').textContent = fmtTime(simState.posSec);
+      document.getElementById('m-tot').textContent = fmtTime(tr.dur);
+      document.getElementById('lyr-time').textContent = `${fmtTime(simState.posSec)} / ${fmtTime(tr.dur)}`;
+
+      renderLyricsLines();
+    }
+    let lastLyricsTrackIdx = -1;
+    let lastLyricsActiveIdx = -1;
+    function renderLyricsLines(forceScroll) {
+      const tr = TRACKS[simState.trackIdx];
+      let activeIdx = 0;
+      tr.lyrics.forEach((l, i) => { if (l.t <= simState.posSec) activeIdx = i; });
+      const list = document.getElementById('lyrics-list');
+
+      if (lastLyricsTrackIdx !== simState.trackIdx) {
+        lastLyricsTrackIdx = simState.trackIdx;
+        lastLyricsActiveIdx = -1;
+        list.innerHTML = tr.lyrics.map(l =>
+          `<button class="lyric-line" onclick="jumpLyric(${l.t})" title="Loncat ke ${fmtTime(l.t)}">${escHtml(l.text)}</button>`
+        ).join('');
+      }
+
+      const changed = (lastLyricsActiveIdx !== activeIdx) || forceScroll;
+      if (changed) {
+        lastLyricsActiveIdx = activeIdx;
+        const btns = list.querySelectorAll('.lyric-line');
+        btns.forEach((b, i) => {
+          b.classList.toggle('active', i === activeIdx);
+          b.classList.toggle('past', i < activeIdx);
+        });
+        const actEl = btns[activeIdx];
+        if (actEl && simState.lyricsOpen) {
+          const top = actEl.offsetTop - list.clientHeight * 0.35;
+          list.scrollTop = Math.max(0, top);
+        }
+      }
+    }
+    function toggleLyrics(open) {
+      simState.lyricsOpen = open;
+      document.getElementById('ms-player').style.display = open ? 'none' : 'block';
+      document.getElementById('ms-lyrics').style.display = open ? 'flex' : 'none';
+      syncCardSize();
+      if (open) renderLyricsLines(true);
+    }
+    function togglePlay() {
+      simState.playing = !simState.playing;
+      renderMusic();
+    }
+    function stepTrack(dir) {
+      simState.trackIdx = (simState.trackIdx + dir + TRACKS.length) % TRACKS.length;
+      simState.posSec = 8;
+      renderMusic();
+    }
+    function seekMusic(pct) {
+      const tr = TRACKS[simState.trackIdx];
+      simState.posSec = Math.floor((Number(pct) / 100) * tr.dur);
+      renderMusic();
+    }
+    function jumpLyric(sec) {
+      simState.posSec = sec;
+      simState.playing = true;
+      renderMusic();
+      showToast(`🎵 Loncat ke lirik ${fmtTime(sec)}`);
+    }
+
+    /* Tasks Simulator */
+    function renderTasks() {
+      const activeCnt = simState.tasks.filter(t => !t.done).length;
+      const doneCnt = simState.tasks.length - activeCnt;
+      const banner = document.getElementById('task-banner');
+      if (activeCnt > 0) {
+        banner.style.display = 'block';
+        banner.textContent = `⚠ Pengingat: Ada ${activeCnt} tugas yang belum selesai! (Notif tiap 1 jam)`;
+      } else {
+        banner.style.display = 'none';
+      }
+      document.getElementById('tf-all').textContent = `Semua (${simState.tasks.length})`;
+      document.getElementById('tf-active').textContent = `Aktif (${activeCnt})`;
+      document.getElementById('tf-done').textContent = `Selesai (${doneCnt})`;
+      document.getElementById('tf-clear').style.display = doneCnt > 0 ? 'inline-block' : 'none';
+      ['all', 'active', 'done'].forEach(f => {
+        document.getElementById('tf-' + f).classList.toggle('active', simState.taskFilter === f);
+      });
+
+      const items = simState.tasks.filter(t => simState.taskFilter === 'all' ? true : (simState.taskFilter === 'active' ? !t.done : t.done));
+      const box = document.getElementById('tasks-list');
+      if (!items.length) {
+        box.innerHTML = '<div class="flat-sub" style="text-align:center;padding:18px 0;">Semua tugas beres! 🎉</div>';
+        return;
+      }
+      box.innerHTML = items.map(t => `
+        <div class="t-item">
+          <button class="t-chk ${t.done ? 'done' : ''}" onclick="toggleSimTask(${t.id})">${t.done ? '✓' : ''}</button>
+          <span class="t-txt ${t.done ? 'done' : ''}">${escHtml(t.text)}</span>
+          <button class="t-del" onclick="deleteSimTask(${t.id})" title="Hapus">✕</button>
+        </div>`).join('');
+    }
+    function addSimTask() {
+      const inp = document.getElementById('task-input');
+      const txt = inp.value.trim();
+      if (!txt) return;
+      simState.tasks.unshift({ id: Date.now(), text: txt, done: false });
+      inp.value = '';
+      renderTasks();
+    }
+    function toggleSimTask(id) {
+      const t = simState.tasks.find(x => x.id === id);
+      if (t) t.done = !t.done;
+      renderTasks();
+    }
+    function deleteSimTask(id) {
+      simState.tasks = simState.tasks.filter(x => x.id !== id);
+      renderTasks();
+    }
+    function setTaskFilter(f) {
+      simState.taskFilter = f;
+      renderTasks();
+    }
+    function clearDoneTasks() {
+      simState.tasks = simState.tasks.filter(t => !t.done);
+      renderTasks();
+    }
+
+    /* Kuliah Simulator */
+    const DAYS_LIST = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    function renderKuliah() {
+      document.getElementById('kuliah-days').innerHTML = DAYS_LIST.map(d =>
+        `<button class="seg-btn ${d === simState.selectedDay ? 'active' : ''}" onclick="selectDay('${d}')">${d.slice(0, 3)}</button>`
+      ).join('');
+      const items = simState.schedule[simState.selectedDay] || [];
+      const box = document.getElementById('kuliah-list');
+      if (!items.length) {
+        box.innerHTML = `<div class="flat-sub" style="text-align:center;padding:20px 0;">Tidak ada jadwal kuliah hari ${simState.selectedDay} ☕</div>`;
+        return;
+      }
+      box.innerHTML = items.map((c, idx) => `
+        <div class="k-card">
+          <div class="k-top">
+            <span class="k-title">${escHtml(c.title)}</span>
+            <button class="t-del" onclick="deleteSimClass(${idx})" title="Hapus">✕</button>
+          </div>
+          <div class="k-meta">
+            <span class="k-chip-t">⏱ ${escHtml(c.time)}</span>
+            <span class="k-chip-r">📍 ${escHtml(c.room)}</span>
+            <span>👤 ${escHtml(c.dosen)}</span>
+          </div>
+        </div>`).join('');
+    }
+    function selectDay(d) {
+      simState.selectedDay = d;
+      renderKuliah();
+    }
+    function toggleKuliahForm(force) {
+      const f = document.getElementById('kuliah-form');
+      const next = typeof force === 'boolean' ? force : !f.classList.contains('open');
+      f.classList.toggle('open', next);
+    }
+    function saveSimClass() {
+      const title = document.getElementById('kf-title').value.trim();
+      if (!title) return;
+      const time = document.getElementById('kf-time').value.trim() || '08:30 - 10:30';
+      const room = document.getElementById('kf-room').value.trim() || 'Ruang G421';
+      simState.schedule[simState.selectedDay].push({ title, time, room, dosen: 'Dosen Pengampu' });
+      document.getElementById('kf-title').value = '';
+      document.getElementById('kf-time').value = '';
+      document.getElementById('kf-room').value = '';
+      toggleKuliahForm(false);
+      renderKuliah();
+      showToast(`🎓 Jadwal "${title}" ditambahkan ke hari ${simState.selectedDay}`);
+    }
+    function deleteSimClass(idx) {
+      simState.schedule[simState.selectedDay].splice(idx, 1);
+      renderKuliah();
+    }
+
+    /* Install Snippet Tabs & Copy */
+    function setInstallTab(key, btn) {
+      document.querySelectorAll('.inst-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('install-cmd').textContent = INSTALL_SNIPPETS[key];
+    }
+    function copyCmd() {
+      const text = document.getElementById('install-cmd').textContent;
+      const btn = document.getElementById('btn-copy-cmd');
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(() => {
+          btn.textContent = 'Tersalin ✓';
+          setTimeout(() => { btn.textContent = 'Salin'; }, 1800);
+        }).catch(() => {});
+      }
+    }
+
+    /* Keyboard Arrow & Escape Navigation (safely ignores inputs!) */
     window.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea') return;
+      if (e.key === 'Escape' && simState.expanded) {
+        collapseIsland();
+        return;
+      }
       if (e.key === 'ArrowRight') {
-        currentTabIdx = (currentTabIdx + 1) % TABS.length;
-        setTab(TABS[currentTabIdx]);
+        const idx = (TABS.indexOf(simState.tab) + 1) % TABS.length;
+        setTab(TABS[idx]);
       } else if (e.key === 'ArrowLeft') {
-        currentTabIdx = (currentTabIdx - 1 + TABS.length) % TABS.length;
-        setTab(TABS[currentTabIdx]);
+        const idx = (TABS.indexOf(simState.tab) - 1 + TABS.length) % TABS.length;
+        setTab(TABS[idx]);
       }
     });
 
-    function copyCmd() {
-      const text = document.getElementById('install-cmd').innerText;
-      navigator.clipboard.writeText(text).then(() => {
-        const btn = document.querySelector('.term-copy');
-        btn.innerText = 'Tersalin! ✓';
-        setTimeout(() => { btn.innerText = 'Salin'; }, 2000);
-      });
-    }
+    /* 1-Second Live Heartbeat (Clock, Music Playback, Screen Recorder Timer) */
+    setInterval(() => {
+      tickClock();
+      if (simState.recording) {
+        simState.recSecs += 1;
+        syncControlPills();
+      }
+      if (simState.playing) {
+        const tr = TRACKS[simState.trackIdx];
+        simState.posSec = (simState.posSec + 1) % tr.dur;
+        renderMusic();
+      }
+    }, 1000);
+
+    /* Boot */
+    tickClock();
+    syncControlPills();
+    updateSliders();
+    renderNotifs();
+    renderMusic();
+    renderTasks();
+    renderKuliah();
+    syncCardSize();
   </script>
 </body>
 </html>

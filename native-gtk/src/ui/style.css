@@ -132,6 +132,15 @@ window.background {
   color: #7aa2f7;
 }
 
+.compact-pill-red {
+  background-color: rgba(239, 68, 68, 0.24);
+  border-radius: 99px;
+  padding: 1px 6px;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #f87171;
+}
+
 /* Notification Popup */
 .notif-badge {
   min-width: 34px;
@@ -285,34 +294,137 @@ window.background {
   color: #fca5a5;
 }
 
-/* Ultra-slim transparent slider mute/icon buttons */
+/* Ultra-slim transparent slider rows (NO box around each slider — floats cleanly on glass!) */
 .slider-row {
-  background-color: rgba(255, 255, 255, 0.036);
-  border-radius: 9px;
-  padding: 2px 7px;
+  background-color: transparent;
+  border-radius: 8px;
+  padding: 3px 2px;
 }
 
 .island-root button.slider-icon-btn {
   background-color: transparent;
   border: none;
-  border-radius: 6px;
+  border-radius: 99px;
   padding: 0 2px;
-  min-width: 18px;
-  min-height: 18px;
-  font-size: 11px;
+  min-width: 22px;
+  min-height: 22px;
+  font-size: 12px;
   color: #cbd5e1;
 }
 
 .island-root button.slider-icon-btn:hover {
-  background-color: rgba(255, 255, 255, 0.1);
+  background-color: rgba(255, 255, 255, 0.09);
   color: #ffffff;
 }
 
 .slider-icon-static {
-  min-width: 18px;
-  min-height: 18px;
-  font-size: 11px;
+  min-width: 22px;
+  min-height: 22px;
+  font-size: 12px;
   color: #f59e0b;
+}
+
+/* Fedora GNOME-style Unified Quick Settings Pills (ZERO box-in-box!) */
+.qs-pill {
+  background-color: rgba(255, 255, 255, 0.065);
+  border: none;
+  border-radius: 14px;
+  padding: 0;
+  min-height: 44px;
+}
+
+.qs-pill.active-blue {
+  background-color: rgba(23, 147, 209, 0.24);
+}
+
+.qs-pill.active-green {
+  background-color: rgba(16, 185, 129, 0.2);
+}
+
+.qs-pill.active-amber {
+  background-color: rgba(245, 158, 11, 0.22);
+}
+
+.qs-pill.active-red {
+  background-color: rgba(239, 68, 68, 0.26);
+}
+
+.island-root button.qs-main {
+  background-color: transparent;
+  border: none;
+  border-radius: 14px 0 0 14px;
+  padding: 6px 8px 6px 11px;
+  color: #f8fafc;
+}
+
+.island-root button.qs-main.full-pill {
+  border-radius: 14px;
+  padding: 6px 11px;
+}
+
+.island-root button.qs-main:hover {
+  background-color: rgba(255, 255, 255, 0.07);
+}
+
+.island-root button.qs-chevron {
+  background-color: transparent;
+  border: none;
+  border-left: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 0 14px 14px 0;
+  padding: 0 9px;
+  min-width: 26px;
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(226, 232, 240, 0.72);
+}
+
+.island-root button.qs-chevron:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.qs-icon {
+  font-size: 14px;
+  min-width: 18px;
+  color: #e2e8f0;
+}
+
+.qs-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.qs-sub {
+  font-size: 9.5px;
+  font-weight: 500;
+  color: rgba(203, 213, 225, 0.74);
+}
+
+/* Flat borderless rows for notifications & lists (no nested boxes!) */
+.flat-row {
+  background-color: transparent;
+  border: none;
+  border-radius: 10px;
+  padding: 5px 7px;
+}
+
+.flat-row:hover {
+  background-color: rgba(255, 255, 255, 0.055);
+}
+
+.flat-row.active-green {
+  background-color: rgba(16, 185, 129, 0.14);
+}
+
+.flat-row.active-blue {
+  background-color: rgba(23, 147, 209, 0.16);
+}
+
+.seg-bar {
+  background-color: rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+  padding: 3px;
 }
 
 /* Soft Elevated Surfaces (Compact, Zero Boxy Borders) */
@@ -351,6 +463,10 @@ window.background {
 
 .glass-tile.active-amber {
   background-color: rgba(245, 158, 11, 0.15);
+}
+
+.glass-tile.active-red {
+  background-color: rgba(239, 68, 68, 0.2);
 }
 
 .section-divider {
@@ -711,6 +827,58 @@ button.day-btn.active {
 .lyrics-bottom-bar {
   border-top: 1px solid rgba(255, 255, 255, 0.07);
   padding-top: 5px;
+}
+
+/* Wi-Fi QR Share / Scan & Display Mode Cards */
+.qr-white-card {
+  background-color: #ffffff;
+  border-radius: 14px;
+  padding: 8px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+}
+
+.qr-cam-frame {
+  border-radius: 14px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background-color: #0b0f1a;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+}
+
+.island-root button.display-mode-btn {
+  background-color: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 11px;
+  padding: 9px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.island-root button.display-mode-btn:hover {
+  background-color: rgba(255, 255, 255, 0.11);
+  border-color: rgba(122, 162, 247, 0.38);
+  color: #ffffff;
+}
+
+.island-root button.display-mode-btn.active {
+  background-color: rgba(23, 147, 209, 0.22);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #7dd3fc;
+}
+
+.island-root button.rec-stop-btn {
+  background-color: rgba(239, 68, 68, 0.24);
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fca5a5;
+}
+
+.island-root button.rec-stop-btn:hover {
+  background-color: rgba(239, 68, 68, 0.36);
+  color: #ffffff;
 }
 
 /* Popover dark theme */
