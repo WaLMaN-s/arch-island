@@ -274,6 +274,7 @@ impl MusicView {
         seek_scale.set_draw_value(false);
         seek_scale.set_hexpand(true);
         seek_scale.set_cursor_from_name(Some("pointer"));
+        crate::ui::disable_scale_scroll(&seek_scale);
 
         let times_row = GtkBox::new(Orientation::Horizontal, 0);
         let time_cur_lbl = Label::new(Some("0:00"));
@@ -361,6 +362,8 @@ impl MusicView {
         lyr_seek_scale.add_css_class("music-seek");
         lyr_seek_scale.set_draw_value(false);
         lyr_seek_scale.set_hexpand(true);
+        lyr_seek_scale.set_cursor_from_name(Some("pointer"));
+        crate::ui::disable_scale_scroll(&lyr_seek_scale);
 
         let lyr_mini_row = GtkBox::new(Orientation::Horizontal, 6);
         lyr_mini_row.set_valign(Align::Center);

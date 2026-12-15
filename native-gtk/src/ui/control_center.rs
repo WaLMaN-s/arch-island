@@ -185,6 +185,7 @@ impl ControlCenterView {
         vol_scale.set_draw_value(false);
         vol_scale.set_hexpand(true);
         vol_scale.set_cursor_from_name(Some("pointer"));
+        crate::ui::disable_scale_scroll(&vol_scale);
         let vol_val = Label::new(Some("50%"));
         vol_val.add_css_class("sub-label");
         vol_val.set_width_chars(4);
@@ -205,6 +206,7 @@ impl ControlCenterView {
         mic_scale.set_draw_value(false);
         mic_scale.set_hexpand(true);
         mic_scale.set_cursor_from_name(Some("pointer"));
+        crate::ui::disable_scale_scroll(&mic_scale);
         let mic_val = Label::new(Some("50%"));
         mic_val.add_css_class("sub-label");
         mic_val.set_width_chars(4);
@@ -225,6 +227,7 @@ impl ControlCenterView {
         bright_scale.set_draw_value(false);
         bright_scale.set_hexpand(true);
         bright_scale.set_cursor_from_name(Some("pointer"));
+        crate::ui::disable_scale_scroll(&bright_scale);
         let bright_val = Label::new(Some("50%"));
         bright_val.add_css_class("sub-label");
         bright_val.set_width_chars(4);

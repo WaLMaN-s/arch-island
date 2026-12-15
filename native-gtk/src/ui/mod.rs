@@ -30,6 +30,26 @@ pub fn arch_logo_image(pixel_size: i32) -> gtk4::Image {
     img
 }
 
+/// Remove GTK4 Scale's built-in wheel scroll controller so scrolling inside Control Center
+/// scrolls the page cleanly instead of accidentally changing volume/mic/brightness!
+pub fn disable_scale_scroll(scale: &gtk4::Scale) {
+    use gtk4::prelude::*;
+    let model = scale.observe_controllers();
+    let mut to_remove: Vec<gtk4::EventController> = Vec::new();
+    for i in 0..model.n_items() {
+        if let Some(obj) = model.item(i) {
+            if obj.downcast_ref::<gtk4::EventControllerScroll>().is_some() {
+                if let Ok(ctrl) = obj.downcast::<gtk4::EventController>() {
+                    to_remove.push(ctrl);
+                }
+            }
+        }
+    }
+    for ctrl in to_remove {
+        scale.remove_controller(&ctrl);
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IslandMode {
     Tucked,
