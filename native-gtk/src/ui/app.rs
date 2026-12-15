@@ -1,7 +1,7 @@
 use crate::services::{
     audio, battery, brightness, display, hardware, mpris, network,
     notifications::{self, NotificationPayload},
-    storage, system_stats, system_toggles, window_ops, x11, AppEvent,
+    screen_recorder, storage, system_stats, system_toggles, window_ops, x11, AppEvent,
 };
 use crate::ui::{
     compact::{CompactCallbacks, CompactWidgets},
@@ -38,6 +38,7 @@ enum RefreshResult {
         system: system_stats::SystemState,
         bluetooth: system_toggles::BluetoothState,
         display: display::DisplayState,
+        recorder: screen_recorder::RecorderStatus,
         airplane: bool,
         usb: Vec<system_toggles::UsbDriveInfo>,
         printers: Vec<system_toggles::PrinterInfo>,
@@ -209,6 +210,7 @@ pub fn build_ui(app: &Application) {
                 let sys = system_stats::get_system_state();
                 let bt = system_toggles::get_bluetooth_state();
                 let disp = display::get_display_state();
+                let rec = screen_recorder::get_status();
                 let air = system_toggles::get_airplane_mode();
                 let usb = system_toggles::get_usb_drives();
                 let printers = system_toggles::get_printers();
@@ -219,6 +221,7 @@ pub fn build_ui(app: &Application) {
                     system: sys,
                     bluetooth: bt,
                     display: disp,
+                    recorder: rec,
                     airplane: air,
                     usb,
                     printers,
@@ -469,7 +472,10 @@ pub fn build_ui(app: &Application) {
                     d.has_modal_open = false;
                 } else {
                     d.mode = IslandMode::Expanded;
-                    if d.media.as_ref().map(|m| m.status == "Playing").unwrap_or(false) {
+                    if d.recorder.is_recording {
+                        d.tab = ExpandedTab::Controls;
+                        need_heavy = true;
+                    } else if d.media.as_ref().map(|m| m.status == "Playing").unwrap_or(false) {
                         d.tab = ExpandedTab::Music;
                     } else {
                         d.tab = ExpandedTab::Controls;
@@ -679,6 +685,15 @@ pub fn build_ui(app: &Application) {
         })
     };
 
+    let on_recorder_changed: Rc<dyn Fn()> = {
+        let st = state.clone();
+        let sync = call_sync.clone();
+        Rc::new(move || {
+            st.borrow_mut().recorder = screen_recorder::get_status();
+            sync();
+        })
+    };
+
     let control_view = Rc::new(ControlCenterView::new(ControlCallbacks {
         set_modal_lock: set_modal_lock.clone(),
         on_request_refresh: {
@@ -693,6 +708,7 @@ pub fn build_ui(app: &Application) {
         on_clear_notifs: clear_notifs_fn,
         on_collapse: collapse_fn.clone(),
         on_display_changed: on_display_changed.clone(),
+        on_recorder_changed,
         on_set_window_visible,
     }));
     {
@@ -1217,6 +1233,7 @@ pub fn build_ui(app: &Application) {
                         system,
                         bluetooth,
                         display,
+                        recorder,
                         airplane,
                         usb,
                         printers,
@@ -1229,6 +1246,7 @@ pub fn build_ui(app: &Application) {
                         d.system = system;
                         d.bluetooth = bluetooth;
                         d.display = display;
+                        d.recorder = recorder;
                         d.airplane_mode = airplane;
                         d.usb_drives = usb;
                         d.printers = printers;
@@ -1326,8 +1344,20 @@ pub fn build_ui(app: &Application) {
     {
         let st = state.clone();
         let tr_l = trigger_light_refresh.clone();
+        let sync = call_sync.clone();
         let tick_counter = Rc::new(RefCell::new(0u32));
         glib::timeout_add_local(Duration::from_secs(1), move || {
+            let rec_now = screen_recorder::get_status();
+            let rec_changed = {
+                let mut d = st.borrow_mut();
+                let was = d.recorder.is_recording;
+                d.recorder = rec_now.clone();
+                rec_now.is_recording || was
+            };
+            if rec_changed {
+                sync();
+            }
+
             let (mode, lyrics_open, is_music) = {
                 let d = st.borrow();
                 (d.mode, d.is_lyrics_open, d.tab == ExpandedTab::Music)

@@ -14,6 +14,7 @@ use crate::services::{
     mpris::MediaState,
     network::NetworkState,
     notifications::NotificationPayload,
+    screen_recorder::RecorderStatus,
     system_stats::SystemState,
     system_toggles::{BluetoothState, PrinterInfo, UsbDriveInfo},
 };
@@ -85,6 +86,7 @@ pub struct AppData {
     pub system: SystemState,
     pub bluetooth: BluetoothState,
     pub display: DisplayState,
+    pub recorder: RecorderStatus,
     pub airplane_mode: bool,
     pub usb_drives: Vec<UsbDriveInfo>,
     pub printers: Vec<PrinterInfo>,
@@ -133,6 +135,7 @@ impl Default for AppData {
                 devices: Vec::new(),
             },
             display: DisplayState::default(),
+            recorder: RecorderStatus::default(),
             airplane_mode: false,
             usb_drives: Vec::new(),
             printers: Vec::new(),

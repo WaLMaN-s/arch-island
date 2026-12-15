@@ -132,6 +132,15 @@ window.background {
   color: #7aa2f7;
 }
 
+.compact-pill-red {
+  background-color: rgba(239, 68, 68, 0.24);
+  border-radius: 99px;
+  padding: 1px 6px;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #f87171;
+}
+
 /* Notification Popup */
 .notif-badge {
   min-width: 34px;
@@ -351,6 +360,10 @@ window.background {
 
 .glass-tile.active-amber {
   background-color: rgba(245, 158, 11, 0.15);
+}
+
+.glass-tile.active-red {
+  background-color: rgba(239, 68, 68, 0.2);
 }
 
 .section-divider {
@@ -748,6 +761,21 @@ button.day-btn.active {
   background-color: rgba(23, 147, 209, 0.22);
   border-color: rgba(56, 189, 248, 0.55);
   color: #7dd3fc;
+}
+
+.island-root button.rec-stop-btn {
+  background-color: rgba(239, 68, 68, 0.24);
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fca5a5;
+}
+
+.island-root button.rec-stop-btn:hover {
+  background-color: rgba(239, 68, 68, 0.36);
+  color: #ffffff;
 }
 
 /* Popover dark theme */

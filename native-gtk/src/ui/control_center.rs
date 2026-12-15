@@ -4,6 +4,7 @@ use crate::services::{
     network,
     notifications::NotificationPayload,
     qr_wifi::{self, QrScanResult, WebcamMsg, WifiCredentials},
+    screen_recorder::{self, RecordAudioMode},
     system_toggles,
 };
 use crate::ui::AppData;
@@ -27,6 +28,7 @@ pub struct ControlCallbacks {
     pub on_clear_notifs: Rc<dyn Fn()>,
     pub on_collapse: Rc<dyn Fn()>,
     pub on_display_changed: Rc<dyn Fn()>,
+    pub on_recorder_changed: Rc<dyn Fn()>,
     pub on_set_window_visible: Rc<dyn Fn(bool)>,
 }
 
@@ -38,7 +40,7 @@ pub struct ControlCenterView {
     cpu_lbl: Label,
     ram_lbl: Label,
     bat_lbl: Label,
-    // Fedora-style 2x2 Quick Toggle Tiles
+    // Fedora-style 2x2 Quick Toggle Tiles (Wi-Fi/QR, Bluetooth, Rekam Layar, Pesawat)
     wifi_tile: GtkBox,
     wifi_btn: Button,
     wifi_arch_img: Image,
@@ -48,11 +50,16 @@ pub struct ControlCenterView {
     bt_tile: GtkBox,
     bt_btn: Button,
     bt_sub_lbl: Label,
-    disp_tile: GtkBox,
-    disp_sub_lbl: Label,
+    rec_tile: GtkBox,
+    rec_main_btn: Button,
+    rec_sub_lbl: Label,
     air_tile: GtkBox,
     air_btn: Button,
     air_sub_lbl: Label,
+    // Conditional Display / Proyektor banner (ONLY shown when external monitor/projector is connected!)
+    disp_tile: GtkBox,
+    disp_title_lbl: Label,
+    disp_sub_lbl: Label,
     // Sliders
     vol_mute_btn: Button,
     vol_scale: Scale,
@@ -71,6 +78,11 @@ pub struct ControlCenterView {
     disp_arandr_btn: Button,
     disp_mode_btns: Vec<(String, Button)>,
     disp_status_lbl: Label,
+    // Screen Recorder subpage widgets
+    rec_page_status: Label,
+    rec_start_box: GtkBox,
+    rec_stop_btn: Button,
+    rec_play_last_btn: Button,
     // QR webcam stop handle
     cam_stop: Rc<RefCell<Option<Arc<AtomicBool>>>>,
     cam_running: Rc<RefCell<bool>>,
@@ -230,26 +242,26 @@ impl ControlCenterView {
         let toggles_row2 = GtkBox::new(Orientation::Horizontal, 6);
         toggles_row2.set_homogeneous(true);
 
-        // Tile 3: Display / Proyektor
-        let disp_tile = GtkBox::new(Orientation::Vertical, 2);
-        disp_tile.add_css_class("glass-tile");
-        let disp_hdr = GtkBox::new(Orientation::Horizontal, 4);
-        let disp_open_btn = Button::with_label("🖥 Display / Proyektor");
-        disp_open_btn.add_css_class("pill-btn");
-        disp_open_btn.set_hexpand(true);
-        disp_open_btn.set_cursor_from_name(Some("pointer"));
-        disp_open_btn.set_tooltip_text(Some("Atur Mirror, Extend, atau Proyektor"));
-        let disp_arrow = Button::with_label("›");
-        disp_arrow.add_css_class("icon-btn");
-        disp_arrow.set_cursor_from_name(Some("pointer"));
-        disp_hdr.append(&disp_open_btn);
-        disp_hdr.append(&disp_arrow);
-        let disp_sub_lbl = Label::new(Some("Laptop Saja"));
-        disp_sub_lbl.add_css_class("sub-label");
-        disp_sub_lbl.set_xalign(0.0);
-        disp_sub_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-        disp_tile.append(&disp_hdr);
-        disp_tile.append(&disp_sub_lbl);
+        // Tile 3: Rekam Layar (Screen Recorder)
+        let rec_tile = GtkBox::new(Orientation::Vertical, 2);
+        rec_tile.add_css_class("glass-tile");
+        let rec_hdr = GtkBox::new(Orientation::Horizontal, 4);
+        let rec_main_btn = Button::with_label("⏺ Rekam Layar");
+        rec_main_btn.add_css_class("pill-btn");
+        rec_main_btn.set_hexpand(true);
+        rec_main_btn.set_cursor_from_name(Some("pointer"));
+        rec_main_btn.set_tooltip_text(Some("Buka menu Rekam Layar (atau klik untuk Stop)"));
+        let rec_arrow = Button::with_label("›");
+        rec_arrow.add_css_class("icon-btn");
+        rec_arrow.set_cursor_from_name(Some("pointer"));
+        rec_hdr.append(&rec_main_btn);
+        rec_hdr.append(&rec_arrow);
+        let rec_sub_lbl = Label::new(Some("Siap • MP4"));
+        rec_sub_lbl.add_css_class("sub-label");
+        rec_sub_lbl.set_xalign(0.0);
+        rec_sub_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        rec_tile.append(&rec_hdr);
+        rec_tile.append(&rec_sub_lbl);
 
         // Tile 4: Airplane Mode
         let air_tile = GtkBox::new(Orientation::Vertical, 2);
@@ -265,9 +277,35 @@ impl ControlCenterView {
         air_tile.append(&air_btn);
         air_tile.append(&air_sub_lbl);
 
-        toggles_row2.append(&disp_tile);
+        toggles_row2.append(&rec_tile);
         toggles_row2.append(&air_tile);
         main_col.append(&toggles_row2);
+
+        // Conditional Hardware Banner: Display / Proyektor (ONLY visible when HDMI/DP/VGA/USB-C display is connected!)
+        let disp_tile = GtkBox::new(Orientation::Horizontal, 8);
+        disp_tile.add_css_class("glass-tile");
+        disp_tile.add_css_class("active-green");
+        disp_tile.set_valign(Align::Center);
+        let disp_info_col = GtkBox::new(Orientation::Vertical, 1);
+        disp_info_col.set_hexpand(true);
+        let disp_title_lbl = Label::new(Some("🖥 Display / Proyektor Terhubung"));
+        disp_title_lbl.add_css_class("notif-title");
+        disp_title_lbl.set_xalign(0.0);
+        disp_title_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        let disp_sub_lbl = Label::new(Some("Siap diatur"));
+        disp_sub_lbl.add_css_class("sub-label");
+        disp_sub_lbl.set_xalign(0.0);
+        disp_sub_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        disp_info_col.append(&disp_title_lbl);
+        disp_info_col.append(&disp_sub_lbl);
+        let disp_open_btn = Button::with_label("Atur ›");
+        disp_open_btn.add_css_class("pill-btn");
+        disp_open_btn.add_css_class("success");
+        disp_open_btn.set_cursor_from_name(Some("pointer"));
+        disp_tile.append(&disp_info_col);
+        disp_tile.append(&disp_open_btn);
+        disp_tile.set_visible(false);
+        main_col.append(&disp_tile);
 
         // 3. Sliders (Volume, Mic, Brightness — ultra-slim compact pills, scroll disabled)
         let sliders_card = GtkBox::new(Orientation::Vertical, 4);
@@ -716,12 +754,124 @@ impl ControlCenterView {
             ("external".to_string(), btn_dm_proj.clone()),
         ];
 
+        // === PAGE 5: SCREEN RECORDER (REKAM LAYAR) ===
+        let rec_page = GtkBox::new(Orientation::Vertical, 8);
+        let rp_hdr = GtkBox::new(Orientation::Horizontal, 6);
+        let rp_back = Button::with_label("← Kembali");
+        rp_back.add_css_class("pill-btn");
+        rp_back.set_cursor_from_name(Some("pointer"));
+        let rp_title = Label::new(Some("Rekam Layar"));
+        rp_title.add_css_class("notif-title");
+        rp_title.set_hexpand(true);
+        rp_title.set_xalign(0.0);
+        let rp_folder_btn = Button::with_label("📂 Folder");
+        rp_folder_btn.add_css_class("pill-btn");
+        rp_folder_btn.set_cursor_from_name(Some("pointer"));
+        rp_hdr.append(&rp_back);
+        rp_hdr.append(&rp_title);
+        rp_hdr.append(&rp_folder_btn);
+        rec_page.append(&rp_hdr);
+
+        let rec_page_status = Label::new(Some("Simpan otomatis ke ~/Videos/Recordings (MP4)"));
+        rec_page_status.add_css_class("sub-label");
+        rec_page_status.set_xalign(0.0);
+        rec_page_status.set_wrap(true);
+        rec_page.append(&rec_page_status);
+
+        // Audio source selector pills
+        let rec_audio_mode: Rc<RefCell<RecordAudioMode>> =
+            Rc::new(RefCell::new(RecordAudioMode::System));
+        let rec_fps: Rc<RefCell<u32>> = Rc::new(RefCell::new(30));
+
+        let aud_lbl = Label::new(Some("SUMBER AUDIO"));
+        aud_lbl.add_css_class("section-title");
+        aud_lbl.set_xalign(0.0);
+        rec_page.append(&aud_lbl);
+
+        let aud_row = GtkBox::new(Orientation::Horizontal, 4);
+        aud_row.set_homogeneous(true);
+        let btn_aud_none = Button::with_label("🔇 Tanpa");
+        let btn_aud_sys = Button::with_label("🔊 Sistem");
+        let btn_aud_mic = Button::with_label("🎤 Mic");
+        let btn_aud_both = Button::with_label("🔊+🎤 Semua");
+        let aud_btns = Rc::new(vec![
+            (RecordAudioMode::None, btn_aud_none.clone()),
+            (RecordAudioMode::System, btn_aud_sys.clone()),
+            (RecordAudioMode::Mic, btn_aud_mic.clone()),
+            (RecordAudioMode::Both, btn_aud_both.clone()),
+        ]);
+        for (mode, b) in aud_btns.iter() {
+            b.add_css_class("day-btn");
+            if *mode == RecordAudioMode::System {
+                b.add_css_class("active");
+            }
+            b.set_cursor_from_name(Some("pointer"));
+            aud_row.append(b);
+        }
+        rec_page.append(&aud_row);
+
+        // FPS selector row
+        let fps_row = GtkBox::new(Orientation::Horizontal, 6);
+        let fps_lbl = Label::new(Some("FRAME RATE:"));
+        fps_lbl.add_css_class("section-title");
+        fps_lbl.set_hexpand(true);
+        fps_lbl.set_xalign(0.0);
+        let btn_fps_30 = Button::with_label("30 FPS");
+        btn_fps_30.add_css_class("day-btn");
+        btn_fps_30.add_css_class("active");
+        btn_fps_30.set_cursor_from_name(Some("pointer"));
+        let btn_fps_60 = Button::with_label("60 FPS");
+        btn_fps_60.add_css_class("day-btn");
+        btn_fps_60.set_cursor_from_name(Some("pointer"));
+        fps_row.append(&fps_lbl);
+        fps_row.append(&btn_fps_30);
+        fps_row.append(&btn_fps_60);
+        rec_page.append(&fps_row);
+
+        // Start Recording buttons (Full screen vs Area selection)
+        let rec_start_box = GtkBox::new(Orientation::Horizontal, 8);
+        rec_start_box.set_homogeneous(true);
+        let btn_rec_full = Button::with_label("🖥 Rekam Layar Penuh");
+        btn_rec_full.add_css_class("display-mode-btn");
+        btn_rec_full.add_css_class("active");
+        btn_rec_full.set_cursor_from_name(Some("pointer"));
+        let btn_rec_area = Button::with_label("✂ Rekam Area Pilihan");
+        btn_rec_area.add_css_class("display-mode-btn");
+        btn_rec_area.set_cursor_from_name(Some("pointer"));
+        rec_start_box.append(&btn_rec_full);
+        rec_start_box.append(&btn_rec_area);
+        rec_page.append(&rec_start_box);
+
+        // Stop Recording button (shown when recording is active!)
+        let rec_stop_btn = Button::with_label("⏹ Stop & Simpan Rekaman (00:00)");
+        rec_stop_btn.add_css_class("rec-stop-btn");
+        rec_stop_btn.set_cursor_from_name(Some("pointer"));
+        rec_stop_btn.set_visible(false);
+        rec_page.append(&rec_stop_btn);
+
+        // Bottom row: Play last video + Open recordings folder
+        let rp_footer = GtkBox::new(Orientation::Horizontal, 6);
+        let rec_play_last_btn = Button::with_label("▶ Putar Rekaman Terakhir");
+        rec_play_last_btn.add_css_class("pill-btn");
+        rec_play_last_btn.add_css_class("success");
+        rec_play_last_btn.set_hexpand(true);
+        rec_play_last_btn.set_cursor_from_name(Some("pointer"));
+        rec_play_last_btn.set_visible(false);
+        let rp_open_dir_btn = Button::with_label("📂 Buka ~/Videos/Recordings");
+        rp_open_dir_btn.add_css_class("pill-btn");
+        rp_open_dir_btn.set_hexpand(true);
+        rp_open_dir_btn.set_cursor_from_name(Some("pointer"));
+        rp_footer.append(&rec_play_last_btn);
+        rp_footer.append(&rp_open_dir_btn);
+        rec_page.append(&rp_footer);
+
         stack.add_named(&scroll, Some("main"));
         stack.add_named(&wifi_page, Some("wifi"));
         stack.add_named(&qr_share_page, Some("wifi_qr_share"));
         stack.add_named(&qr_scan_page, Some("wifi_qr_scan"));
         stack.add_named(&bt_page, Some("bluetooth"));
         stack.add_named(&disp_page, Some("display"));
+        stack.add_named(&rec_page, Some("recorder"));
         stack.set_visible_child_name("main");
 
         // --- Helper: Stop Webcam Cleanly (LED off immediately!) ---
@@ -1241,12 +1391,12 @@ impl ControlCenterView {
             bt_refresh_btn.connect_clicked(move |_| req());
         }
 
-        // --- Wire Display / Proyektor subpage ---
-        for btn in [&disp_open_btn, &disp_arrow] {
+        // --- Wire Display / Proyektor subpage (conditional banner button) ---
+        {
             let st = stack.clone();
             let lock = cb.set_modal_lock.clone();
             let req = cb.on_request_refresh.clone();
-            btn.connect_clicked(move |_| {
+            disp_open_btn.connect_clicked(move |_| {
                 lock(true);
                 st.set_visible_child_name("display");
                 req();
@@ -1328,6 +1478,215 @@ impl ControlCenterView {
             disp_arandr_btn.connect_clicked(move |_| {
                 col();
                 display::open_arandr();
+            });
+        }
+
+        // --- Wire Screen Recorder (Rekam Layar) subpage & quick stop ---
+        let do_stop_recording: Rc<dyn Fn()> = {
+            let st_lbl = rec_page_status.clone();
+            let on_rec = cb.on_recorder_changed.clone();
+            Rc::new(move || {
+                st_lbl.set_text("Menyimpan video MP4...");
+                let (tx, rx) = std::sync::mpsc::channel();
+                std::thread::spawn(move || {
+                    let _ = tx.send(screen_recorder::stop_recording());
+                });
+                let st2 = st_lbl.clone();
+                let on_r2 = on_rec.clone();
+                glib::timeout_add_local(std::time::Duration::from_millis(90), move || {
+                    if let Ok(res) = rx.try_recv() {
+                        match res {
+                            Ok(path) => {
+                                let name = std::path::Path::new(&path)
+                                    .file_name()
+                                    .map(|n| n.to_string_lossy().to_string())
+                                    .unwrap_or(path);
+                                st2.set_text(&format!("✓ Tersimpan: {}", name));
+                            }
+                            Err(e) => st2.set_text(&format!("⚠ {}", e)),
+                        }
+                        on_r2();
+                        return glib::ControlFlow::Break;
+                    }
+                    glib::ControlFlow::Continue
+                });
+            })
+        };
+
+        {
+            let st = stack.clone();
+            let lock = cb.set_modal_lock.clone();
+            let stop_rec = do_stop_recording.clone();
+            rec_main_btn.connect_clicked(move |_| {
+                if screen_recorder::get_status().is_recording {
+                    stop_rec();
+                } else {
+                    lock(true);
+                    st.set_visible_child_name("recorder");
+                }
+            });
+        }
+        {
+            let st = stack.clone();
+            let lock = cb.set_modal_lock.clone();
+            rec_arrow.connect_clicked(move |_| {
+                lock(true);
+                st.set_visible_child_name("recorder");
+            });
+        }
+        {
+            let st = stack.clone();
+            let lock = cb.set_modal_lock.clone();
+            rp_back.connect_clicked(move |_| {
+                lock(false);
+                st.set_visible_child_name("main");
+            });
+        }
+
+        // Audio mode selector pills
+        for (mode, btn) in aud_btns.iter() {
+            let m = *mode;
+            let cur = rec_audio_mode.clone();
+            let all = aud_btns.clone();
+            btn.connect_clicked(move |_| {
+                *cur.borrow_mut() = m;
+                for (am, ab) in all.iter() {
+                    if *am == m {
+                        ab.add_css_class("active");
+                    } else {
+                        ab.remove_css_class("active");
+                    }
+                }
+            });
+        }
+
+        // FPS selector pills
+        {
+            let fps_c = rec_fps.clone();
+            let b30 = btn_fps_30.clone();
+            let b60 = btn_fps_60.clone();
+            btn_fps_30.connect_clicked(move |_| {
+                *fps_c.borrow_mut() = 30;
+                b30.add_css_class("active");
+                b60.remove_css_class("active");
+            });
+        }
+        {
+            let fps_c = rec_fps.clone();
+            let b30 = btn_fps_30.clone();
+            let b60 = btn_fps_60.clone();
+            btn_fps_60.connect_clicked(move |_| {
+                *fps_c.borrow_mut() = 60;
+                b60.add_css_class("active");
+                b30.remove_css_class("active");
+            });
+        }
+
+        // Start Fullscreen recording
+        {
+            let aud = rec_audio_mode.clone();
+            let fps = rec_fps.clone();
+            let st_lbl = rec_page_status.clone();
+            let on_rec = cb.on_recorder_changed.clone();
+            let col = cb.on_collapse.clone();
+            let st_stack = stack.clone();
+            let lock = cb.set_modal_lock.clone();
+            btn_rec_full.connect_clicked(move |_| {
+                let a = *aud.borrow();
+                let f = *fps.borrow();
+                st_lbl.set_text("Memulai rekaman layar penuh...");
+                let (tx, rx) = std::sync::mpsc::channel();
+                std::thread::spawn(move || {
+                    let _ = tx.send(screen_recorder::start_recording(None, a, f));
+                });
+                let st2 = st_lbl.clone();
+                let on_r2 = on_rec.clone();
+                let col2 = col.clone();
+                let ss2 = st_stack.clone();
+                let lk2 = lock.clone();
+                glib::timeout_add_local(std::time::Duration::from_millis(80), move || {
+                    if let Ok(res) = rx.try_recv() {
+                        match res {
+                            Ok(_) => {
+                                st2.set_text("🔴 Sedang merekam layar penuh...");
+                                on_r2();
+                                lk2(false);
+                                ss2.set_visible_child_name("main");
+                                col2();
+                            }
+                            Err(e) => st2.set_text(&format!("⚠ {}", e)),
+                        }
+                        return glib::ControlFlow::Break;
+                    }
+                    glib::ControlFlow::Continue
+                });
+            });
+        }
+
+        // Start Area Selection recording (hides Island -> slop drag -> starts ffmpeg!)
+        {
+            let aud = rec_audio_mode.clone();
+            let fps = rec_fps.clone();
+            let st_lbl = rec_page_status.clone();
+            let on_rec = cb.on_recorder_changed.clone();
+            let set_vis = cb.on_set_window_visible.clone();
+            let col = cb.on_collapse.clone();
+            let st_stack = stack.clone();
+            let lock = cb.set_modal_lock.clone();
+            btn_rec_area.connect_clicked(move |_| {
+                let a = *aud.borrow();
+                let f = *fps.borrow();
+                st_lbl.set_text("Drag area layar yang ingin direkam (Esc untuk batal)...");
+                set_vis(false);
+                let (tx, rx) = std::sync::mpsc::channel();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(160));
+                    let res = screen_recorder::select_region_with_slop()
+                        .and_then(|reg| screen_recorder::start_recording(Some(reg), a, f));
+                    let _ = tx.send(res);
+                });
+                let vis2 = set_vis.clone();
+                let st2 = st_lbl.clone();
+                let on_r2 = on_rec.clone();
+                let col2 = col.clone();
+                let ss2 = st_stack.clone();
+                let lk2 = lock.clone();
+                glib::timeout_add_local(std::time::Duration::from_millis(80), move || {
+                    if let Ok(res) = rx.try_recv() {
+                        vis2(true);
+                        match res {
+                            Ok(_) => {
+                                st2.set_text("🔴 Sedang merekam area pilihan...");
+                                on_r2();
+                                lk2(false);
+                                ss2.set_visible_child_name("main");
+                                col2();
+                            }
+                            Err(e) => st2.set_text(&format!("⚠ {}", e)),
+                        }
+                        return glib::ControlFlow::Break;
+                    }
+                    glib::ControlFlow::Continue
+                });
+            });
+        }
+
+        {
+            let stop_rec = do_stop_recording.clone();
+            rec_stop_btn.connect_clicked(move |_| stop_rec());
+        }
+        for b in [&rp_folder_btn, &rp_open_dir_btn] {
+            let col = cb.on_collapse.clone();
+            b.connect_clicked(move |_| {
+                col();
+                screen_recorder::open_recordings_folder();
+            });
+        }
+        {
+            let col = cb.on_collapse.clone();
+            rec_play_last_btn.connect_clicked(move |_| {
+                col();
+                screen_recorder::open_last_recording();
             });
         }
 
@@ -1447,11 +1806,15 @@ impl ControlCenterView {
             bt_tile,
             bt_btn,
             bt_sub_lbl,
-            disp_tile,
-            disp_sub_lbl,
+            rec_tile,
+            rec_main_btn,
+            rec_sub_lbl,
             air_tile,
             air_btn,
             air_sub_lbl,
+            disp_tile,
+            disp_title_lbl,
+            disp_sub_lbl,
             vol_mute_btn,
             vol_scale,
             vol_val,
@@ -1468,6 +1831,10 @@ impl ControlCenterView {
             disp_arandr_btn,
             disp_mode_btns,
             disp_status_lbl,
+            rec_page_status,
+            rec_start_box,
+            rec_stop_btn,
+            rec_play_last_btn,
             cam_stop,
             cam_running,
             cam_toggle_btn,
@@ -1552,17 +1919,46 @@ impl ControlCenterView {
             self.bt_sub_lbl.set_text("Mati");
         }
 
-        // Display / Proyektor tile & subpage
-        let disp_lbl = if data.display.mode_label.is_empty() {
-            "Laptop Saja"
+        // Rekam Layar (Screen Recorder) tile & subpage
+        if data.recorder.is_recording {
+            let dur = screen_recorder::fmt_duration(data.recorder.elapsed_secs);
+            self.rec_tile.add_css_class("active-red");
+            self.rec_main_btn.add_css_class("danger");
+            self.rec_main_btn.set_label(&format!("⏹ Stop ({})", dur));
+            self.rec_sub_lbl.set_text("🔴 Sedang merekam layar...");
+            self.rec_start_box.set_visible(false);
+            self.rec_stop_btn.set_visible(true);
+            self.rec_stop_btn
+                .set_label(&format!("⏹ Stop & Simpan Rekaman ({})", dur));
+            self.rec_page_status
+                .set_text(&format!("🔴 Merekam aktif • Durasi {}", dur));
         } else {
-            &data.display.mode_label
-        };
-        self.disp_sub_lbl.set_text(disp_lbl);
-        if data.display.external_name.is_some() {
-            self.disp_tile.add_css_class("active-green");
+            self.rec_tile.remove_css_class("active-red");
+            self.rec_main_btn.remove_css_class("danger");
+            self.rec_main_btn.set_label("⏺ Rekam Layar");
+            self.rec_sub_lbl.set_text("Siap • MP4");
+            self.rec_start_box.set_visible(true);
+            self.rec_stop_btn.set_visible(false);
+        }
+        self.rec_play_last_btn
+            .set_visible(!data.recorder.is_recording && data.recorder.last_file.is_some());
+
+        // Conditional Display / Proyektor banner: ONLY visible when external display/projector is connected!
+        if let Some(ref ext) = data.display.external_name {
+            self.disp_tile.set_visible(true);
+            self.disp_title_lbl
+                .set_text(&format!("🖥 Proyektor / Monitor ({})", ext));
+            let disp_lbl = if data.display.mode_label.is_empty() {
+                "Terhubung • Klik Atur"
+            } else {
+                &data.display.mode_label
+            };
+            self.disp_sub_lbl.set_text(disp_lbl);
         } else {
-            self.disp_tile.remove_css_class("active-green");
+            self.disp_tile.set_visible(false);
+            if self.stack.visible_child_name().as_deref() == Some("display") {
+                self.stack.set_visible_child_name("main");
+            }
         }
         self.disp_arandr_btn.set_visible(data.display.has_arandr);
 
