@@ -119,11 +119,27 @@ export const tauriBridge = {
     await invoke('disconnect_wifi');
   },
 
-  async dismissSystemNotifications(): Promise<void> {
+  async dismissSystemNotifications(dbusId?: number | null): Promise<void> {
     if (!isTauri()) return;
     try {
-      await invoke('dismiss_system_notifications');
+      await invoke('dismiss_system_notifications', { dbusId: dbusId ?? null });
     } catch {}
+  },
+
+  async activateNotification(payload: NotificationPayload): Promise<void> {
+    if (!isTauri()) return;
+    try {
+      await invoke('activate_notification', {
+        dbusId: payload.dbus_id ?? null,
+        appName: payload.app_name || '',
+        desktopEntry: payload.desktop_entry ?? null,
+        summary: payload.summary || null,
+        body: payload.body || null,
+        hasAction: Boolean(payload.has_action),
+      });
+    } catch (e) {
+      console.warn('activateNotification error:', e);
+    }
   },
 
   async fetchVolumeState(): Promise<VolumeState> {

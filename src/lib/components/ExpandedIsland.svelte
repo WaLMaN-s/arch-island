@@ -444,9 +444,9 @@
                 type="button"
                 class="notif-action-btn primary"
                 onclick={async () => {
-                  const app = notif.app_name;
+                  const targetNotif = notif;
                   islandState.collapse();
-                  await tauriBridge.focusAppWindow(app);
+                  await tauriBridge.activateNotification(targetNotif);
                 }}
               >
                 <ExternalLink size={12} />

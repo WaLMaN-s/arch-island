@@ -88,10 +88,13 @@ export interface PrinterInfo {
 
 export interface NotificationPayload {
   id: number;
+  dbus_id?: number | null;
   app_name: string;
   summary: string;
   body: string;
   icon: string;
+  desktop_entry?: string | null;
+  has_action?: boolean;
 }
 
 export interface StoredNotification extends NotificationPayload {

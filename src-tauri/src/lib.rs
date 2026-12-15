@@ -35,9 +35,9 @@ pub fn run() {
                     "[instance=\"arch-island\"] floating enable, border pixel 0, sticky enable, resize set {} {}, move position {} {}",
                     width as i32, height as i32, x as i32, y as i32
                 );
-                let _ = std::process::Command::new("i3-msg")
-                    .arg(&i3_cmd)
-                    .spawn();
+                let mut i3_startup = std::process::Command::new("i3-msg");
+                i3_startup.arg(&i3_cmd);
+                services::notifications::run_detached(i3_startup);
             }
 
 
@@ -67,6 +67,7 @@ pub fn run() {
             commands::system::connect_wifi,
             commands::system::disconnect_wifi,
             commands::system::dismiss_system_notifications,
+            commands::system::activate_notification,
             commands::system::get_bluetooth_state,
             commands::system::toggle_bluetooth,
             commands::system::connect_bluetooth,

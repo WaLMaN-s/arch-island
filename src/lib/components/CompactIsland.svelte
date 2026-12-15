@@ -40,8 +40,10 @@
   <div class="ear-wing left"></div>
   <div class="ear-wing right"></div>
 
-  <!-- Camera sensor dot at top center -->
-  <div class="camera-lens"></div>
+  <!-- Camera sensor dot at top center (hidden during notification so text stays clean) -->
+  {#if !islandState.activeNotification}
+    <div class="camera-lens"></div>
+  {/if}
 
   {#if islandState.activeHardwareEvent}
     <!-- Transient Hardware Notification: Pops down only for 2.8s when plugged/unplugged -->
@@ -185,10 +187,19 @@
   }
 
   .notch-island.has-notification {
-    width: 424px;
-    height: 52px;
-    padding: 0 8px;
-    border-radius: 0 0 18px 18px;
+    width: 428px;
+    height: 64px;
+    padding: 0;
+    background: rgba(13, 16, 24, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    border-top: none;
+    border-radius: 0 0 22px 22px;
+    box-shadow: 0 12px 26px rgba(0, 0, 0, 0.62);
+  }
+
+  .notch-island.has-notification:hover {
+    background: rgba(16, 20, 31, 0.97);
+    border-color: rgba(255, 255, 255, 0.22);
   }
 
   /* Concave ear wings connecting smoothly to top screen bezel (Nusa formula) */

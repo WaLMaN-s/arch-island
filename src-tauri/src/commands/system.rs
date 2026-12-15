@@ -1,5 +1,6 @@
 use crate::services::battery::{self, BatteryState};
 use crate::services::network::{self, NetworkState, WifiNetworkInfo};
+use crate::services::notifications;
 use crate::services::system_stats::{self, SystemState};
 use crate::services::system_toggles::{self, BluetoothState, PrinterInfo, UsbDriveInfo};
 use std::process::Command;
@@ -40,8 +41,54 @@ pub async fn disconnect_wifi() -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn dismiss_system_notifications() -> Result<(), String> {
-    let _ = Command::new("dunstctl").arg("close-all").spawn();
+pub async fn dismiss_system_notifications(dbus_id: Option<u32>) -> Result<(), String> {
+    if let Some(id) = dbus_id {
+        notifications::close_dunst_notification(id);
+    } else {
+        notifications::close_all_dunst_notifications();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn activate_notification(
+    dbus_id: Option<u32>,
+    app_name: String,
+    desktop_entry: Option<String>,
+    summary: Option<String>,
+    body: Option<String>,
+    has_action: Option<bool>,
+) -> Result<(), String> {
+    // 1. Trigger native D-Bus default action via dunst so browsers (Firefox/Chromium)
+    //    switch directly to the exact tab that sent the notification (e.g. WhatsApp Web).
+    if has_action.unwrap_or(false) {
+        if let Some(did) = dbus_id {
+            let _ = tokio::task::spawn_blocking(move || notifications::invoke_dunst_action(did)).await;
+        }
+    } else if let Some(did) = dbus_id {
+        notifications::close_dunst_notification(did);
+    }
+
+    // 2. Focus the app/browser window in i3wm so we jump directly to its workspace
+    let target_name = desktop_entry
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or(&app_name)
+        .to_string();
+
+    let combined_hint = format!(
+        "{} {} {}",
+        app_name,
+        summary.unwrap_or_default(),
+        body.unwrap_or_default()
+    )
+    .to_lowercase();
+
+    let _ = tokio::task::spawn_blocking(move || {
+        focus_window_smart(&target_name, &combined_hint);
+    })
+    .await;
+
     Ok(())
 }
 
@@ -133,37 +180,92 @@ pub fn send_desktop_notification(title: String, body: String, icon: Option<Strin
     if let Some(i) = icon {
         cmd.arg("-i").arg(i);
     }
-    let _ = cmd.spawn();
+    notifications::run_detached(cmd);
     Ok(())
 }
 
-#[tauri::command]
-pub async fn focus_app_window(app_name: String) -> Result<(), String> {
-    let trimmed = app_name.trim();
-    if trimmed.is_empty() {
-        return Ok(());
+fn try_i3_focus(criteria: &str) -> bool {
+    Command::new("i3-msg")
+        .arg(format!("{} focus", criteria))
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).contains("\"success\":true"))
+        .unwrap_or(false)
+}
+
+fn focus_window_smart(app_name: &str, combined_hint: &str) {
+    let lower = app_name.trim().to_lowercase();
+
+    // Known browser / web-app class mappings
+    let known_class: Option<&str> = if lower.contains("firefox") || lower.contains("mozilla") {
+        Some("(?i)firefox|navigator")
+    } else if lower.contains("chromium") || lower.contains("chrome") {
+        Some("(?i)chromium|google-chrome|chrome")
+    } else if lower.contains("brave") {
+        Some("(?i)brave")
+    } else if lower.contains("zen") {
+        Some("(?i)zen")
+    } else if lower.contains("discord") {
+        Some("(?i)discord|vesktop")
+    } else if lower.contains("telegram") {
+        Some("(?i)telegram")
+    } else if lower.contains("whatsapp") {
+        Some("(?i)whatsapp|wasistlos")
+    } else if lower.contains("spotify") {
+        Some("(?i)spotify")
+    } else if lower.contains("code") || lower.contains("vscode") {
+        Some("(?i)code|vscodium")
+    } else {
+        None
+    };
+
+    // If notification looks like a WhatsApp/web tab notification, try focusing matching title first
+    if combined_hint.contains("whatsapp") {
+        if try_i3_focus("[title=\"(?i)whatsapp\"]") {
+            return;
+        }
     }
 
-    let safe_pattern: String = trimmed
+    if let Some(cls) = known_class {
+        if try_i3_focus(&format!("[class=\"{}\"]", cls)) {
+            return;
+        }
+    }
+
+    let safe_pattern: String = app_name
+        .trim()
         .chars()
         .filter(|c| c.is_alphanumeric() || *c == '-' || *c == '_' || *c == ' ')
         .collect();
 
-    if safe_pattern.is_empty() {
+    if !safe_pattern.is_empty() {
+        if try_i3_focus(&format!("[class=\"(?i){}\"]", safe_pattern)) {
+            return;
+        }
+        if try_i3_focus(&format!("[title=\"(?i){}\"]", safe_pattern)) {
+            return;
+        }
+    }
+
+    // Final fallback: if it came from a web domain (e.g. web.whatsapp.com), focus Firefox/browser
+    if combined_hint.contains("whatsapp")
+        || combined_hint.contains("http")
+        || combined_hint.contains(".com")
+        || combined_hint.contains(".id")
+    {
+        let _ = try_i3_focus("[class=\"(?i)firefox|navigator|chromium|google-chrome|brave\"]");
+    }
+}
+
+#[tauri::command]
+pub async fn focus_app_window(app_name: String) -> Result<(), String> {
+    let trimmed = app_name.trim().to_string();
+    if trimmed.is_empty() {
         return Ok(());
     }
-
-    // Try focusing by window class or title in i3wm
-    let class_cmd = format!("[class=\"(?i){}\"] focus", safe_pattern);
-    let res = Command::new("i3-msg").arg(&class_cmd).output();
-    let focused_by_class = res
-        .map(|o| String::from_utf8_lossy(&o.stdout).contains("\"success\":true"))
-        .unwrap_or(false);
-
-    if !focused_by_class {
-        let title_cmd = format!("[title=\"(?i){}\"] focus", safe_pattern);
-        let _ = Command::new("i3-msg").arg(&title_cmd).spawn();
-    }
-
+    let hint = trimmed.to_lowercase();
+    let _ = tokio::task::spawn_blocking(move || {
+        focus_window_smart(&trimmed, &hint);
+    })
+    .await;
     Ok(())
 }

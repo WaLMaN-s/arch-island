@@ -34,12 +34,16 @@ class IslandStateStore {
       clearTimeout(this.leaveDebounceTimer);
       this.leaveDebounceTimer = null;
     }
+    if (this.activeNotification && this.notifTimer) {
+      clearTimeout(this.notifTimer);
+      this.notifTimer = null;
+    }
     this.isRetracting = false;
     this.isHovered = true;
 
     if (this.mode === 'tucked') {
-      this.mode = 'compact';
       await tauriBridge.resizeIsland('compact');
+      this.mode = 'compact';
     }
   }
 
@@ -69,13 +73,19 @@ class IslandStateStore {
       return;
     }
 
+    // If a notification banner was paused on hover, resume auto-hide shortly after leaving
+    if (this.mode === 'compact' && this.activeNotification) {
+      this.scheduleNotificationAutoHide(1800);
+      return;
+    }
+
     // In compact mode: smoothly slide back up to tucked notch
     if (this.mode === 'compact' && !this.activeNotification && !this.activeHardwareEvent && !this.hudType) {
       this.leaveDebounceTimer = window.setTimeout(async () => {
         if (!this.isHovered && this.mode === 'compact') {
           this.isRetracting = true;
           // Smooth slide-up animation duration
-          await new Promise((resolve) => setTimeout(resolve, 380));
+          await new Promise((resolve) => setTimeout(resolve, 240));
           if (!this.isHovered && this.mode === 'compact') {
             this.mode = 'tucked';
             this.isRetracting = false;
@@ -134,31 +144,52 @@ class IslandStateStore {
     }
   }
 
-  async triggerNotification(payload: NotificationPayload) {
+  private scheduleNotificationAutoHide(delayMs: number) {
     if (this.notifTimer) clearTimeout(this.notifTimer);
-    this.activeHardwareEvent = null;
-    this.activeNotification = payload;
-
-    tauriBridge.dismissSystemNotifications();
-
-    if (this.mode === 'tucked') {
-      this.mode = 'compact';
-      await tauriBridge.resizeIsland('compact', 440, 58);
-    } else if (this.mode === 'compact') {
-      await tauriBridge.resizeIsland('compact', 440, 58);
-    }
-
     this.notifTimer = window.setTimeout(async () => {
-      this.activeNotification = null;
-      if (this.mode === 'compact') {
-        if (!this.isHovered) {
+      if (this.isHovered) return;
+      if (this.mode === 'compact' && this.activeNotification) {
+        this.isRetracting = true;
+        await new Promise((resolve) => setTimeout(resolve, 230));
+        if (!this.isHovered && this.mode === 'compact') {
+          this.activeNotification = null;
+          this.isRetracting = false;
           this.mode = 'tucked';
           await tauriBridge.resizeIsland('tucked');
         } else {
-          await tauriBridge.resizeIsland('compact');
+          this.isRetracting = false;
         }
+      } else {
+        this.activeNotification = null;
       }
-    }, 5500);
+    }, delayMs);
+  }
+
+  async triggerNotification(payload: NotificationPayload) {
+    if (this.notifTimer) clearTimeout(this.notifTimer);
+    if (this.leaveDebounceTimer) {
+      clearTimeout(this.leaveDebounceTimer);
+      this.leaveDebounceTimer = null;
+    }
+    this.activeHardwareEvent = null;
+    this.isRetracting = false;
+
+    // Resize window BEFORE revealing compact notification so spring drop-down is smooth & never clipped
+    if (this.mode === 'tucked') {
+      await tauriBridge.resizeIsland('compact', 456, 86);
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+      this.activeNotification = payload;
+      this.mode = 'compact';
+    } else if (this.mode === 'compact') {
+      this.activeNotification = payload;
+      await tauriBridge.resizeIsland('compact', 456, 86);
+    } else {
+      this.activeNotification = payload;
+    }
+
+    if (!this.isHovered) {
+      this.scheduleNotificationAutoHide(6000);
+    }
   }
 
   async triggerHardwareEvent(payload: HardwareEventPayload) {
@@ -167,35 +198,66 @@ class IslandStateStore {
     this.activeHardwareEvent = payload;
 
     if (this.mode === 'tucked') {
-      this.mode = 'compact';
       await tauriBridge.resizeIsland('compact');
+      this.mode = 'compact';
     }
 
     this.hwTimer = window.setTimeout(async () => {
       this.activeHardwareEvent = null;
       if (!this.isHovered && this.mode === 'compact') {
-        this.mode = 'tucked';
-        await tauriBridge.resizeIsland('tucked');
+        this.isRetracting = true;
+        await new Promise((resolve) => setTimeout(resolve, 220));
+        if (!this.isHovered && this.mode === 'compact') {
+          this.mode = 'tucked';
+          this.isRetracting = false;
+          await tauriBridge.resizeIsland('tucked');
+        }
       }
     }, 2800);
   }
 
-  dismissNotification() {
-    this.activeNotification = null;
-    this.activeHardwareEvent = null;
-    if (this.notifTimer) clearTimeout(this.notifTimer);
-    if (this.hwTimer) clearTimeout(this.hwTimer);
+  async dismissNotification() {
+    const closingDbusId = this.activeNotification?.dbus_id;
+    if (this.notifTimer) {
+      clearTimeout(this.notifTimer);
+      this.notifTimer = null;
+    }
+    if (this.hwTimer) {
+      clearTimeout(this.hwTimer);
+      this.hwTimer = null;
+    }
+
+    if (closingDbusId) {
+      tauriBridge.dismissSystemNotifications(closingDbusId);
+    }
+
     if (this.mode === 'compact') {
+      this.isRetracting = true;
+      await new Promise((resolve) => setTimeout(resolve, 210));
+      this.activeNotification = null;
+      this.activeHardwareEvent = null;
+      this.isRetracting = false;
       if (!this.isHovered) {
         this.mode = 'tucked';
-        tauriBridge.resizeIsland('tucked');
+        await tauriBridge.resizeIsland('tucked');
       } else {
-        tauriBridge.resizeIsland('compact');
+        await tauriBridge.resizeIsland('compact');
       }
+    } else {
+      this.activeNotification = null;
+      this.activeHardwareEvent = null;
     }
   }
 
-  getNotificationTarget(payload: NotificationPayload): 'kuliah' | 'tasks' | 'music' | 'notification' {
+  isExternalAppNotification(payload: NotificationPayload): boolean {
+    const app = (payload.app_name || '').trim().toLowerCase();
+    const entry = (payload.desktop_entry || '').trim().toLowerCase();
+    if (!app && !entry) return false;
+    if (app === 'notify-send' || app === 'arch-island') return false;
+    return Boolean(payload.has_action || entry || app);
+  }
+
+  getNotificationTarget(payload: NotificationPayload): 'kuliah' | 'tasks' | 'music' | 'external' | 'notification' {
     const combined = `${payload.app_name} ${payload.summary} ${payload.body}`.toLowerCase();
     if (
       payload.icon === 'appointment-soon' ||
@@ -213,6 +275,9 @@ class IslandStateStore {
     }
     if (combined.includes('spotify') || combined.includes('now playing')) {
       return 'music';
+    }
+    if (this.isExternalAppNotification(payload)) {
+      return 'external';
     }
     return 'notification';
   }
@@ -256,7 +321,36 @@ class IslandStateStore {
       return;
     }
 
-    // General notification: expand into full Notification Detail view
+    if (target === 'external') {
+      // Jump straight to the browser tab (e.g. WhatsApp Web) or desktop app!
+      this.selectedNotification = null;
+      if (this.mode === 'expanded') {
+        await this.collapse();
+      } else if (this.mode === 'compact') {
+        this.mode = 'tucked';
+        this.isRetracting = false;
+        await tauriBridge.resizeIsland('tucked');
+      }
+      await tauriBridge.activateNotification(payload);
+      return;
+    }
+
+    // Fallback: expand into Notification Detail view
+    this.selectedNotification = payload;
+    await this.expand('notification');
+  }
+
+  async openNotificationDetail(payload: NotificationPayload) {
+    if (this.notifTimer) {
+      clearTimeout(this.notifTimer);
+      this.notifTimer = null;
+    }
+    if (this.hwTimer) {
+      clearTimeout(this.hwTimer);
+      this.hwTimer = null;
+    }
+    this.activeNotification = null;
+    this.activeHardwareEvent = null;
     this.selectedNotification = payload;
     await this.expand('notification');
   }

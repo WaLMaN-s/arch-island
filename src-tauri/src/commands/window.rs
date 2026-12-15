@@ -28,9 +28,9 @@ pub fn resize_island(window: Window, mode: String, custom_width: Option<f64>, cu
         "[instance=\"arch-island\"] floating enable, border pixel 0, sticky enable, resize set {} {}, move position {} {}{}",
         width as i32, height as i32, x as i32, y as i32, focus_cmd
     );
-    let _ = std::process::Command::new("i3-msg")
-        .arg(&i3_cmd)
-        .spawn();
+    let mut cmd = std::process::Command::new("i3-msg");
+    cmd.arg(&i3_cmd);
+    crate::services::notifications::run_detached(cmd);
 
     if mode == "expanded" {
         let _ = window.set_focus();
