@@ -1,4 +1,5 @@
 use crate::services::window_ops;
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
@@ -36,27 +37,91 @@ struct ActiveRecorder {
     output_path: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct RecorderConfig {
+    output_dir: String,
+}
+
 struct RecorderState {
     active: Option<ActiveRecorder>,
     last_file: Option<String>,
+    output_dir: PathBuf,
 }
 
 static RECORDER: OnceLock<Mutex<RecorderState>> = OnceLock::new();
+
+fn config_path() -> PathBuf {
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".into());
+    PathBuf::from(home)
+        .join(".config")
+        .join("arch-island")
+        .join("recorder.json")
+}
+
+fn default_recordings_dir() -> PathBuf {
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".into());
+    PathBuf::from(home).join("Videos").join("Recordings")
+}
+
+fn load_saved_dir() -> PathBuf {
+    if let Ok(raw) = fs::read_to_string(config_path()) {
+        if let Ok(cfg) = serde_json::from_str::<RecorderConfig>(&raw) {
+            let trimmed = cfg.output_dir.trim();
+            if !trimmed.is_empty() {
+                return PathBuf::from(trimmed);
+            }
+        }
+    }
+    default_recordings_dir()
+}
 
 fn state_lock() -> &'static Mutex<RecorderState> {
     RECORDER.get_or_init(|| {
         Mutex::new(RecorderState {
             active: None,
             last_file: None,
+            output_dir: load_saved_dir(),
         })
     })
 }
 
 pub fn recordings_dir() -> PathBuf {
-    let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".into());
-    let dir = PathBuf::from(home).join("Videos").join("Recordings");
+    let dir = state_lock()
+        .lock()
+        .map(|g| g.output_dir.clone())
+        .unwrap_or_else(|_| default_recordings_dir());
     let _ = fs::create_dir_all(&dir);
     dir
+}
+
+pub fn set_recordings_dir(dir: PathBuf) -> Result<String, String> {
+    fs::create_dir_all(&dir).map_err(|e| format!("Gagal memakai folder: {}", e))?;
+    let dir_str = dir.to_string_lossy().to_string();
+    if let Ok(mut guard) = state_lock().lock() {
+        guard.output_dir = dir;
+    }
+    let cfg_path = config_path();
+    if let Some(parent) = cfg_path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    if let Ok(json) = serde_json::to_string_pretty(&RecorderConfig {
+        output_dir: dir_str.clone(),
+    }) {
+        let _ = fs::write(cfg_path, json);
+    }
+    Ok(dir_str)
+}
+
+pub fn short_display_path(path: &str) -> String {
+    if let Ok(home) = std::env::var("HOME") {
+        if let Some(rest) = path.strip_prefix(&home) {
+            if rest.is_empty() {
+                return "~".to_string();
+            }
+            return format!("~{}", rest);
+        }
+    }
+    path.to_string()
 }
 
 pub fn get_status() -> RecorderStatus {
@@ -373,14 +438,11 @@ pub fn stop_recording() -> Result<String, String> {
         guard.last_file = Some(act.output_path.clone());
     }
 
-    let fname = PathBuf::from(&act.output_path)
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| act.output_path.clone());
+    let short_full = short_display_path(&act.output_path);
 
     window_ops::send_desktop_notification(
         "Rekaman Layar Tersimpan",
-        &format!("Disimpan di ~/Videos/Recordings/{}", fname),
+        &format!("Disimpan di {}", short_full),
         Some("video-x-generic"),
     );
 

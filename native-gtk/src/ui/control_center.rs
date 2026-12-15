@@ -13,8 +13,8 @@ use gtk4::gdk::Texture;
 use gtk4::glib;
 use gtk4::prelude::*;
 use gtk4::{
-    Align, Box as GtkBox, Button, DrawingArea, Image, Label, Orientation, Overflow, PasswordEntry,
-    Scale, ScrolledWindow, Stack,
+    gio, Align, Box as GtkBox, Button, DrawingArea, FileDialog, Image, Label, Orientation,
+    Overflow, PasswordEntry, Scale, ScrolledWindow, Stack,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -81,6 +81,7 @@ pub struct ControlCenterView {
     disp_status_lbl: Label,
     // Screen Recorder subpage widgets
     rec_page_status: Label,
+    rec_dir_lbl: Label,
     rec_start_box: GtkBox,
     rec_stop_btn: Button,
     rec_play_last_btn: Button,
@@ -824,11 +825,38 @@ impl ControlCenterView {
         rp_hdr.append(&rp_folder_btn);
         rec_page.append(&rp_hdr);
 
-        let rec_page_status = Label::new(Some("Simpan otomatis ke ~/Videos/Recordings (MP4)"));
+        let init_rec_dir = screen_recorder::short_display_path(
+            &screen_recorder::recordings_dir().to_string_lossy(),
+        );
+        let rec_page_status = Label::new(Some("Siap merekam layar (MP4 H.264)"));
         rec_page_status.add_css_class("sub-label");
         rec_page_status.set_xalign(0.0);
         rec_page_status.set_wrap(true);
         rec_page.append(&rec_page_status);
+
+        // Save location picker row (choose folder directly before recording!)
+        let rec_dir_row = GtkBox::new(Orientation::Horizontal, 6);
+        rec_dir_row.add_css_class("flat-row");
+        rec_dir_row.set_valign(Align::Center);
+        let rec_dir_col = GtkBox::new(Orientation::Vertical, 0);
+        rec_dir_col.set_hexpand(true);
+        let rec_dir_cap = Label::new(Some("FOLDER SIMPAN"));
+        rec_dir_cap.add_css_class("section-title");
+        rec_dir_cap.set_xalign(0.0);
+        let rec_dir_lbl = Label::new(Some(&init_rec_dir));
+        rec_dir_lbl.add_css_class("notif-body");
+        rec_dir_lbl.set_xalign(0.0);
+        rec_dir_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::Start);
+        rec_dir_col.append(&rec_dir_cap);
+        rec_dir_col.append(&rec_dir_lbl);
+        let btn_pick_dir = Button::with_label("📁 Pilih Folder");
+        btn_pick_dir.add_css_class("pill-btn");
+        btn_pick_dir.add_css_class("active");
+        btn_pick_dir.set_cursor_from_name(Some("pointer"));
+        btn_pick_dir.set_tooltip_text(Some("Pilih folder tujuan penyimpanan video sebelum merekam"));
+        rec_dir_row.append(&rec_dir_col);
+        rec_dir_row.append(&btn_pick_dir);
+        rec_page.append(&rec_dir_row);
 
         // Audio source selector pills
         let rec_audio_mode: Rc<RefCell<RecordAudioMode>> =
@@ -910,7 +938,7 @@ impl ControlCenterView {
         rec_play_last_btn.set_hexpand(true);
         rec_play_last_btn.set_cursor_from_name(Some("pointer"));
         rec_play_last_btn.set_visible(false);
-        let rp_open_dir_btn = Button::with_label("📂 Buka ~/Videos/Recordings");
+        let rp_open_dir_btn = Button::with_label("📂 Buka Folder Simpan");
         rp_open_dir_btn.add_css_class("pill-btn");
         rp_open_dir_btn.set_hexpand(true);
         rp_open_dir_btn.set_cursor_from_name(Some("pointer"));
@@ -1725,6 +1753,39 @@ impl ControlCenterView {
         }
 
         {
+            let dir_lbl = rec_dir_lbl.clone();
+            let st_lbl = rec_page_status.clone();
+            let on_rec = cb.on_recorder_changed.clone();
+            let lock = cb.set_modal_lock.clone();
+            btn_pick_dir.connect_clicked(move |_| {
+                lock(true);
+                let cur_dir = screen_recorder::recordings_dir();
+                let dialog = FileDialog::builder()
+                    .title("Pilih Folder Simpan Rekaman")
+                    .modal(false)
+                    .initial_folder(&gio::File::for_path(&cur_dir))
+                    .build();
+                let dir_lbl2 = dir_lbl.clone();
+                let st2 = st_lbl.clone();
+                let on_r2 = on_rec.clone();
+                dialog.select_folder(None::<&gtk4::Window>, gio::Cancellable::NONE, move |res| {
+                    if let Ok(file) = res {
+                        if let Some(path) = file.path() {
+                            match screen_recorder::set_recordings_dir(path) {
+                                Ok(saved) => {
+                                    let short = screen_recorder::short_display_path(&saved);
+                                    dir_lbl2.set_text(&short);
+                                    st2.set_text(&format!("✓ Folder simpan diubah ke {}", short));
+                                    on_r2();
+                                }
+                                Err(e) => st2.set_text(&format!("⚠ {}", e)),
+                            }
+                        }
+                    }
+                });
+            });
+        }
+        {
             let stop_rec = do_stop_recording.clone();
             rec_stop_btn.connect_clicked(move |_| stop_rec());
         }
@@ -1886,6 +1947,7 @@ impl ControlCenterView {
             disp_mode_btns,
             disp_status_lbl,
             rec_page_status,
+            rec_dir_lbl,
             rec_start_box,
             rec_stop_btn,
             rec_play_last_btn,
@@ -1974,6 +2036,10 @@ impl ControlCenterView {
         }
 
         // Rekam Layar (Screen Recorder) tile & subpage
+        if !data.recorder.output_dir.is_empty() {
+            self.rec_dir_lbl
+                .set_text(&screen_recorder::short_display_path(&data.recorder.output_dir));
+        }
         if data.recorder.is_recording {
             let dur = screen_recorder::fmt_duration(data.recorder.elapsed_secs);
             self.rec_tile.add_css_class("active-red");
