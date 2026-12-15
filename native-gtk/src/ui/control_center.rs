@@ -61,7 +61,7 @@ impl ControlCenterView {
         scroll.set_vexpand(true);
         scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
 
-        let main_col = GtkBox::new(Orientation::Vertical, 8);
+        let main_col = GtkBox::new(Orientation::Vertical, 6);
         scroll.set_child(Some(&main_col));
 
         // 1. Clock & System Stats
@@ -155,50 +155,64 @@ impl ControlCenterView {
         toggles_row.append(&air_tile);
         main_col.append(&toggles_row);
 
-        // 3. Sliders (Volume, Mic, Brightness)
-        let sliders_card = GtkBox::new(Orientation::Vertical, 7);
-        sliders_card.add_css_class("soft-panel");
+        // 3. Sliders (Volume, Mic, Brightness — ultra-slim compact pills)
+        let sliders_card = GtkBox::new(Orientation::Vertical, 4);
 
         // Volume row
         let vol_row = GtkBox::new(Orientation::Horizontal, 6);
+        vol_row.add_css_class("slider-row");
+        vol_row.set_valign(Align::Center);
         let vol_mute_btn = Button::with_label("🔊");
-        vol_mute_btn.add_css_class("icon-btn");
+        vol_mute_btn.add_css_class("slider-icon-btn");
+        vol_mute_btn.set_cursor_from_name(Some("pointer"));
         let vol_scale = Scale::with_range(Orientation::Horizontal, 0.0, 100.0, 1.0);
         vol_scale.set_draw_value(false);
         vol_scale.set_hexpand(true);
+        vol_scale.set_cursor_from_name(Some("pointer"));
         let vol_val = Label::new(Some("50%"));
         vol_val.add_css_class("sub-label");
         vol_val.set_width_chars(4);
+        vol_val.set_xalign(1.0);
         vol_row.append(&vol_mute_btn);
         vol_row.append(&vol_scale);
         vol_row.append(&vol_val);
 
         // Mic row
         let mic_row = GtkBox::new(Orientation::Horizontal, 6);
+        mic_row.add_css_class("slider-row");
+        mic_row.set_valign(Align::Center);
         let mic_mute_btn = Button::with_label("🎤");
-        mic_mute_btn.add_css_class("icon-btn");
+        mic_mute_btn.add_css_class("slider-icon-btn");
+        mic_mute_btn.set_cursor_from_name(Some("pointer"));
         let mic_scale = Scale::with_range(Orientation::Horizontal, 0.0, 100.0, 1.0);
         mic_scale.add_css_class("mic");
         mic_scale.set_draw_value(false);
         mic_scale.set_hexpand(true);
+        mic_scale.set_cursor_from_name(Some("pointer"));
         let mic_val = Label::new(Some("50%"));
         mic_val.add_css_class("sub-label");
         mic_val.set_width_chars(4);
+        mic_val.set_xalign(1.0);
         mic_row.append(&mic_mute_btn);
         mic_row.append(&mic_scale);
         mic_row.append(&mic_val);
 
         // Brightness row
         let bright_row = GtkBox::new(Orientation::Horizontal, 6);
+        bright_row.add_css_class("slider-row");
+        bright_row.set_valign(Align::Center);
         let bright_ico = Label::new(Some("☀"));
-        bright_ico.set_width_chars(3);
+        bright_ico.add_css_class("slider-icon-static");
+        bright_ico.set_halign(Align::Center);
         let bright_scale = Scale::with_range(Orientation::Horizontal, 5.0, 100.0, 1.0);
         bright_scale.add_css_class("bright");
         bright_scale.set_draw_value(false);
         bright_scale.set_hexpand(true);
+        bright_scale.set_cursor_from_name(Some("pointer"));
         let bright_val = Label::new(Some("50%"));
         bright_val.add_css_class("sub-label");
         bright_val.set_width_chars(4);
+        bright_val.set_xalign(1.0);
         bright_row.append(&bright_ico);
         bright_row.append(&bright_scale);
         bright_row.append(&bright_val);

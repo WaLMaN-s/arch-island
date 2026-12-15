@@ -1,4 +1,4 @@
-/* Arch Island Native GTK4 Theme — Refined Obsidian Glass (Non-Boxy Hierarchy) */
+/* Arch Island Native GTK4 Theme — Sleek Compact Glass + Real Shadows */
 
 window,
 window.background {
@@ -11,6 +11,29 @@ window.background {
   background-color: transparent;
 }
 
+/* Kill Adwaita's oversized touch defaults inside arch-island with high specificity */
+.island-root button,
+.island-root button.text-button,
+.island-root button.image-button {
+  min-height: 0;
+  min-width: 0;
+  padding: 2px 6px;
+  box-shadow: none;
+  background-image: none;
+}
+
+.island-root scale,
+.island-root scale.horizontal {
+  padding: 2px 0;
+  margin: 0;
+  min-height: 14px;
+}
+
+.island-root scale.horizontal > contents {
+  padding: 0;
+  margin: 0;
+}
+
 /* Tucked 2px top-edge trigger */
 .tuck-strip {
   min-width: 180px;
@@ -18,64 +41,67 @@ window.background {
   background-color: rgba(255, 255, 255, 0.01);
 }
 
-/* Compact Notch Island */
+/* Compact Notch Island (with margin room for real unclipped drop shadow) */
 .compact-notch {
-  background-color: rgba(11, 13, 21, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background-image: linear-gradient(180deg, rgba(18, 21, 33, 0.88), rgba(11, 13, 21, 0.93));
+  border: 1px solid rgba(255, 255, 255, 0.13);
   border-top: none;
   border-radius: 0 0 18px 18px;
-  padding: 0 14px;
+  padding: 0 13px;
   min-height: 32px;
+  margin: 0 16px 20px 16px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.68);
   color: #f8fafc;
 }
 
 .compact-notch:hover {
-  background-color: rgba(16, 19, 31, 0.98);
-  border-color: rgba(122, 162, 247, 0.36);
+  background-image: linear-gradient(180deg, rgba(24, 28, 44, 0.93), rgba(14, 17, 28, 0.96));
+  border-color: rgba(122, 162, 247, 0.42);
 }
 
 .compact-notch.notif-mode {
-  border-radius: 0 0 22px 22px;
-  padding: 9px 13px 10px 13px;
-  min-height: 64px;
+  border-radius: 0 0 21px 21px;
+  padding: 8px 12px 9px 12px;
+  min-height: 60px;
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.74);
 }
 
 .compact-clock {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   color: #ffffff;
 }
 
 .compact-date {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.7);
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .compact-dot {
-  font-size: 9px;
+  font-size: 8px;
   color: rgba(255, 255, 255, 0.32);
 }
 
 .compact-arch {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   color: #1793d1;
 }
 
 .compact-playing {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   color: #7aa2f7;
 }
 
 .compact-offline {
-  font-size: 11px;
+  font-size: 10.5px;
   color: #64748b;
 }
 
 .compact-bat {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: #ffffff;
 }
@@ -89,10 +115,10 @@ window.background {
 }
 
 .compact-pill-green {
-  background-color: rgba(16, 185, 129, 0.15);
+  background-color: rgba(16, 185, 129, 0.16);
   border-radius: 99px;
-  padding: 1px 6px;
-  font-size: 10px;
+  padding: 1px 5px;
+  font-size: 9.5px;
   font-weight: 700;
   color: #34d399;
 }
@@ -100,18 +126,18 @@ window.background {
 .compact-pill-blue {
   background-color: rgba(122, 162, 247, 0.16);
   border-radius: 99px;
-  padding: 1px 6px;
-  font-size: 10px;
+  padding: 1px 5px;
+  font-size: 9.5px;
   font-weight: 700;
   color: #7aa2f7;
 }
 
 /* Notification Popup */
 .notif-badge {
-  min-width: 36px;
-  min-height: 36px;
-  border-radius: 12px;
-  font-size: 16px;
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 11px;
+  font-size: 15px;
   font-weight: 700;
   background-color: rgba(56, 189, 248, 0.16);
   color: #38bdf8;
@@ -138,18 +164,18 @@ window.background {
 }
 
 .notif-title {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: #f8fafc;
 }
 
 .notif-app-tag {
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 700;
   color: #38bdf8;
   background-color: rgba(56, 189, 248, 0.14);
-  border-radius: 6px;
-  padding: 1px 6px;
+  border-radius: 5px;
+  padding: 1px 5px;
 }
 
 .notif-app-tag.whatsapp {
@@ -158,7 +184,7 @@ window.background {
 }
 
 .notif-body {
-  font-size: 11px;
+  font-size: 10.5px;
   color: #cbd5e1;
 }
 
@@ -174,132 +200,157 @@ window.background {
   border-radius: 99px;
 }
 
-/* Expanded Card — Sleek Floating Obsidian Surface */
+/* Expanded Card — Floating Frosted Obsidian with Real Deep Drop Shadow */
 .expanded-card {
-  background-color: rgba(11, 13, 21, 0.97);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  border-radius: 22px;
-  padding: 11px 14px 13px 14px;
-  margin-top: 4px;
+  background-image: linear-gradient(180deg, rgba(19, 22, 35, 0.88), rgba(11, 13, 21, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 20px;
+  padding: 8px 11px 10px 11px;
+  margin: 6px 18px 26px 18px;
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.78), 0 4px 12px rgba(0, 0, 0, 0.5);
   color: #f8fafc;
 }
 
 .header-bar {
-  padding-bottom: 9px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  margin-bottom: 9px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  margin-bottom: 6px;
 }
 
 .tab-pill-box {
-  background-color: rgba(255, 255, 255, 0.04);
+  background-color: rgba(255, 255, 255, 0.045);
   border-radius: 99px;
-  padding: 3px;
+  padding: 2px;
 }
 
-button.tab-btn {
+.island-root button.tab-btn {
   background-color: transparent;
-  background-image: none;
   border: none;
   border-radius: 99px;
-  padding: 4px 10px;
-  font-size: 11px;
+  padding: 2px 8px;
+  font-size: 9.5px;
   font-weight: 700;
   color: #7c87a6;
-  min-height: 0;
-  min-width: 0;
-  box-shadow: none;
 }
 
-button.tab-btn:hover {
+.island-root button.tab-btn:hover {
   color: #e2e8f0;
-  background-color: rgba(255, 255, 255, 0.05);
+  background-color: rgba(255, 255, 255, 0.06);
 }
 
-button.tab-btn.active {
+.island-root button.tab-btn.active {
   background-color: rgba(122, 162, 247, 0.22);
   color: #93c5fd;
 }
 
-button.icon-btn {
-  background-color: rgba(255, 255, 255, 0.055);
-  background-image: none;
+.island-root button.icon-btn {
+  background-color: rgba(255, 255, 255, 0.06);
   border: none;
-  border-radius: 9px;
-  padding: 4px 7px;
-  font-size: 11px;
+  border-radius: 6px;
+  padding: 1px 4px;
+  font-size: 9.5px;
   color: #cbd5e1;
-  min-height: 24px;
-  min-width: 24px;
-  box-shadow: none;
+  min-height: 18px;
+  min-width: 18px;
 }
 
-button.icon-btn:hover {
-  background-color: rgba(255, 255, 255, 0.13);
+.island-root button.icon-btn:hover {
+  background-color: rgba(255, 255, 255, 0.14);
   color: #ffffff;
 }
 
-button.icon-btn.danger:hover {
-  background-color: rgba(239, 68, 68, 0.26);
+.island-root button.icon-btn.danger:hover {
+  background-color: rgba(239, 68, 68, 0.28);
   color: #fca5a5;
 }
 
-/* Soft Elevated Surfaces (No Heavy Boxy Borders) */
-.soft-panel {
-  background-color: rgba(255, 255, 255, 0.038);
+/* Ultra-slim transparent slider mute/icon buttons */
+.slider-row {
+  background-color: rgba(255, 255, 255, 0.036);
+  border-radius: 9px;
+  padding: 2px 7px;
+}
+
+.island-root button.slider-icon-btn {
+  background-color: transparent;
   border: none;
-  border-radius: 14px;
-  padding: 9px 11px;
+  border-radius: 6px;
+  padding: 0 2px;
+  min-width: 18px;
+  min-height: 18px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.island-root button.slider-icon-btn:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.slider-icon-static {
+  min-width: 18px;
+  min-height: 18px;
+  font-size: 11px;
+  color: #f59e0b;
+}
+
+/* Soft Elevated Surfaces (Compact, Zero Boxy Borders) */
+.soft-panel {
+  background-color: rgba(255, 255, 255, 0.04);
+  border: none;
+  border-radius: 12px;
+  padding: 6px 9px;
 }
 
 .soft-row {
-  background-color: rgba(255, 255, 255, 0.032);
+  background-color: rgba(255, 255, 255, 0.035);
   border: none;
-  border-radius: 11px;
-  padding: 7px 10px;
+  border-radius: 9px;
+  padding: 5px 8px;
 }
 
 .soft-row:hover {
-  background-color: rgba(255, 255, 255, 0.068);
+  background-color: rgba(255, 255, 255, 0.075);
 }
 
 .glass-tile {
-  background-color: rgba(255, 255, 255, 0.038);
+  background-color: rgba(255, 255, 255, 0.04);
   border: none;
-  border-radius: 13px;
-  padding: 8px 10px;
+  border-radius: 11px;
+  padding: 6px 8px;
 }
 
 .glass-tile.active-blue {
-  background-color: rgba(23, 147, 209, 0.15);
+  background-color: rgba(23, 147, 209, 0.16);
 }
 
 .glass-tile.active-green {
-  background-color: rgba(16, 185, 129, 0.14);
+  background-color: rgba(16, 185, 129, 0.15);
 }
 
 .glass-tile.active-amber {
-  background-color: rgba(245, 158, 11, 0.14);
+  background-color: rgba(245, 158, 11, 0.15);
 }
 
 .section-divider {
   border-top: 1px solid rgba(255, 255, 255, 0.06);
-  padding-top: 8px;
+  padding-top: 6px;
   margin-top: 2px;
 }
 
 .big-clock {
-  font-size: 24px;
+  font-size: 19px;
   font-weight: 800;
   color: #ffffff;
 }
 
 .sub-label {
-  font-size: 10.5px;
+  font-size: 9.5px;
   color: #94a3b8;
 }
 
 .section-title {
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.5px;
   color: #64748b;
@@ -308,8 +359,8 @@ button.icon-btn.danger:hover {
 .stat-chip {
   background-color: rgba(255, 255, 255, 0.055);
   border-radius: 99px;
-  padding: 3px 9px;
-  font-size: 10.5px;
+  padding: 2px 7px;
+  font-size: 9.5px;
   font-weight: 700;
   color: #e2e8f0;
 }
@@ -329,98 +380,104 @@ button.icon-btn.danger:hover {
   background-color: rgba(16, 185, 129, 0.13);
 }
 
-/* Action Buttons */
-button.pill-btn {
+/* Compact Pill Buttons */
+.island-root button.pill-btn {
   background-color: rgba(255, 255, 255, 0.065);
-  background-image: none;
   border: none;
-  border-radius: 10px;
-  padding: 5px 11px;
-  font-size: 11px;
+  border-radius: 7px;
+  padding: 2px 7px;
+  font-size: 9.5px;
   font-weight: 600;
   color: #e2e8f0;
-  min-height: 0;
-  box-shadow: none;
 }
 
-button.pill-btn:hover {
-  background-color: rgba(255, 255, 255, 0.13);
+.island-root button.pill-btn:hover {
+  background-color: rgba(255, 255, 255, 0.14);
   color: #ffffff;
 }
 
-button.pill-btn.primary {
+.island-root button.pill-btn.primary {
   background-color: #1793d1;
   color: #ffffff;
 }
 
-button.pill-btn.primary:hover {
+.island-root button.pill-btn.primary:hover {
   background-color: #0284c7;
 }
 
-button.pill-btn.active {
-  background-color: rgba(23, 147, 209, 0.25);
+.island-root button.pill-btn.active {
+  background-color: rgba(23, 147, 209, 0.26);
   color: #7dd3fc;
 }
 
-button.pill-btn.danger {
+.island-root button.pill-btn.danger {
   background-color: rgba(239, 68, 68, 0.18);
   color: #fca5a5;
 }
 
-button.pill-btn.success {
+.island-root button.pill-btn.success {
   background-color: rgba(16, 185, 129, 0.2);
   color: #4ade80;
 }
 
-/* Sliders (GTK4 Scale) */
-scale trough {
-  min-height: 6px;
-  background-color: rgba(255, 255, 255, 0.1);
+/* Slim Sleek Sliders (High Specificity to Override GTK4 Default/Adwaita!) */
+.island-root scale.horizontal trough {
+  min-height: 5px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background-color: rgba(255, 255, 255, 0.12);
   border-radius: 99px;
 }
 
-scale highlight {
+.island-root scale.horizontal highlight {
+  min-height: 5px;
+  margin: 0;
+  border: none;
   background-color: #60a5fa;
   border-radius: 99px;
 }
 
-scale.bright highlight {
+.island-root scale.horizontal.bright highlight {
   background-color: #f59e0b;
 }
 
-scale.mic highlight {
+.island-root scale.horizontal.mic highlight {
   background-color: #c084fc;
 }
 
-scale.music-seek trough {
-  min-height: 5px;
-  background-color: rgba(255, 255, 255, 0.13);
+.island-root scale.horizontal.music-seek trough {
+  min-height: 4px;
+  background-color: rgba(255, 255, 255, 0.15);
 }
 
-scale.music-seek highlight {
-  background-color: #38bdf8;
+.island-root scale.horizontal.music-seek highlight {
+  min-height: 4px;
+  background-color: #7aa2f7;
 }
 
-scale slider {
-  min-width: 12px;
-  min-height: 12px;
-  margin: 0;
+.island-root scale.horizontal slider {
+  min-width: 10px;
+  min-height: 10px;
+  margin: -2px;
   padding: 0;
   border-radius: 99px;
   background-color: #ffffff;
-  border: 1px solid rgba(0, 0, 0, 0.3);
+  background-image: none;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
 }
 
-/* Text Entries */
+/* Compact Text Entries */
 entry {
   background-color: rgba(255, 255, 255, 0.06);
   background-image: none;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
+  border-radius: 8px;
   color: #f8fafc;
-  font-size: 11.5px;
-  padding: 5px 10px;
-  min-height: 28px;
+  font-size: 11px;
+  padding: 3px 8px;
+  min-height: 24px;
   caret-color: #38bdf8;
 }
 
@@ -435,27 +492,23 @@ entry:focus-within {
 }
 
 .todo-pending-badge {
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 700;
   color: #f59e0b;
   background-color: rgba(245, 158, 11, 0.14);
-  border-radius: 6px;
-  padding: 1px 6px;
+  border-radius: 5px;
+  padding: 1px 5px;
 }
 
 /* Schedule Day Tabs & Cards */
 button.day-btn {
   background-color: transparent;
-  background-image: none;
   border: none;
-  border-radius: 8px;
-  padding: 4px 6px;
-  font-size: 10.5px;
+  border-radius: 7px;
+  padding: 3px 5px;
+  font-size: 10px;
   font-weight: 700;
   color: rgba(255, 255, 255, 0.55);
-  min-height: 0;
-  min-width: 0;
-  box-shadow: none;
 }
 
 button.day-btn:hover {
@@ -472,136 +525,186 @@ button.day-btn.active {
   background-color: rgba(255, 255, 255, 0.036);
   border: none;
   border-left: 3px solid #38bdf8;
-  border-radius: 11px;
-  padding: 8px 10px;
+  border-radius: 10px;
+  padding: 6px 9px;
 }
 
 .time-chip {
   background-color: rgba(23, 147, 209, 0.16);
-  border-radius: 7px;
-  padding: 2px 7px;
-  font-size: 10px;
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 9px;
   font-weight: 700;
   color: #7dd3fc;
 }
 
 .room-chip {
   background-color: rgba(168, 85, 247, 0.16);
-  border-radius: 6px;
-  padding: 1px 6px;
-  font-size: 10px;
+  border-radius: 5px;
+  padding: 1px 5px;
+  font-size: 9.5px;
   font-weight: 600;
   color: #d8b4fe;
 }
 
-/* Music Player & Album Cover */
+/* Music Card — Exact Compact Layout + Clickable Album Art Overlay */
 .album-frame {
-  min-width: 66px;
-  min-height: 66px;
+  min-width: 96px;
+  min-height: 96px;
   border-radius: 14px;
-  background-image: linear-gradient(135deg, rgba(23, 147, 209, 0.35), rgba(168, 85, 247, 0.32));
+  background-image: linear-gradient(135deg, rgba(31, 35, 53, 0.95), rgba(22, 22, 30, 0.95));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
 }
 
 .album-fallback {
-  font-size: 26px;
+  font-size: 30px;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.85);
+  color: #7aa2f7;
+}
+
+.album-hover-overlay {
+  background-color: rgba(10, 12, 20, 0.74);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.album-hover-overlay.visible {
+  opacity: 1;
+}
+
+.album-mini-badge {
+  background-color: rgba(0, 0, 0, 0.68);
+  border-radius: 99px;
+  padding: 1px 5px;
+  margin: 4px;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #7aa2f7;
 }
 
 .music-title {
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 800;
   color: #ffffff;
 }
 
 .music-artist {
-  font-size: 11.5px;
+  font-size: 10.5px;
   font-weight: 500;
+  color: #bb9af7;
+}
+
+.music-status-playing {
+  font-size: 9px;
+  font-weight: 700;
+  color: #73daca;
+}
+
+.music-status-paused {
+  font-size: 9px;
+  font-weight: 700;
   color: #94a3b8;
 }
 
-button.transport-btn {
-  background-color: rgba(255, 255, 255, 0.07);
-  background-image: none;
+.island-root button.transport-btn {
+  background-color: rgba(255, 255, 255, 0.05);
   border: none;
   border-radius: 99px;
-  min-width: 32px;
-  min-height: 32px;
+  min-width: 24px;
+  min-height: 24px;
   padding: 0;
-  font-size: 13px;
-  color: #e2e8f0;
-  box-shadow: none;
+  font-size: 11.5px;
+  color: #c0caf5;
 }
 
-button.transport-btn:hover {
-  background-color: rgba(255, 255, 255, 0.16);
+.island-root button.transport-btn:hover {
+  background-color: rgba(255, 255, 255, 0.14);
   color: #ffffff;
 }
 
-button.transport-play {
-  background-color: #ffffff;
-  background-image: none;
+.island-root button.transport-play {
+  background-color: #e2e8f0;
   border: none;
   border-radius: 99px;
-  min-width: 38px;
-  min-height: 38px;
+  min-width: 28px;
+  min-height: 28px;
   padding: 0;
-  font-size: 15px;
+  font-size: 12px;
   font-weight: 800;
   color: #0b0d15;
-  box-shadow: none;
 }
 
-button.transport-play:hover {
-  background-color: #e0f2fe;
+.island-root button.transport-play:hover {
+  background-color: #ffffff;
 }
 
-/* Large Readable Synced Lyrics */
+/* Large Clickable Auto-Scroll Synced Lyrics */
 .lyrics-header-title {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   color: #e2e8f0;
 }
 
-.lyric-line {
-  font-size: 14.5px;
-  font-weight: 500;
-  color: rgba(203, 213, 225, 0.48);
-  padding: 5px 10px;
-  border-radius: 10px;
+.island-root button.lyric-btn {
+  background-color: transparent;
+  border: none;
+  border-radius: 9px;
+  padding: 4px 10px;
 }
 
-.lyric-line.past {
+.island-root button.lyric-btn:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.island-root button.lyric-btn label {
+  font-size: 14px;
+  font-weight: 500;
+  color: rgba(203, 213, 225, 0.48);
+}
+
+.island-root button.lyric-btn.past label {
   color: rgba(203, 213, 225, 0.34);
 }
 
-.lyric-line.active {
-  font-size: 19px;
-  font-weight: 800;
-  color: #ffffff;
+.island-root button.lyric-btn.active {
   background-color: rgba(56, 189, 248, 0.16);
   border-left: 3px solid #38bdf8;
-  padding: 8px 12px;
+  padding: 7px 12px;
+}
+
+.island-root button.lyric-btn.active label {
+  font-size: 18px;
+  font-weight: 800;
+  color: #ffffff;
 }
 
 .lyric-plain {
-  font-size: 14.5px;
+  font-size: 13.5px;
   color: #e2e8f0;
   padding: 6px 10px;
 }
 
+.lyrics-bottom-bar {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  padding-top: 5px;
+}
+
 /* Popover dark theme */
 popover > contents {
-  background-color: #121521;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 14px;
-  padding: 7px;
+  background-color: rgba(16, 19, 30, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 13px;
+  padding: 6px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.72);
   color: #f8fafc;
 }
 
 scrolledwindow scrollbar slider {
-  min-width: 4px;
-  min-height: 24px;
-  background-color: rgba(255, 255, 255, 0.16);
+  min-width: 3px;
+  min-height: 20px;
+  background-color: rgba(255, 255, 255, 0.18);
   border-radius: 99px;
 }

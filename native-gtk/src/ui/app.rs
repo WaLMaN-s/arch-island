@@ -16,13 +16,14 @@ use gtk4::glib::{self, SourceId};
 use gtk4::prelude::*;
 use gtk4::{
     Align, Application, ApplicationWindow, Box as GtkBox, Button, CssProvider, EventControllerKey,
-    EventControllerMotion, Label, Orientation, Popover, ScrolledWindow, Stack,
-    StackTransitionType, STYLE_PROVIDER_PRIORITY_APPLICATION,
+    EventControllerMotion, GestureClick, Label, Orientation, Popover, Revealer,
+    RevealerTransitionType, ScrolledWindow, Stack, StackTransitionType,
+    STYLE_PROVIDER_PRIORITY_APPLICATION,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 enum RefreshResult {
     Light {
@@ -75,37 +76,54 @@ fn classify_notification(p: &NotificationPayload) -> &'static str {
     }
 }
 
-fn dimensions_for(data: &AppData) -> (i32, i32, bool) {
-    match data.mode {
-        IslandMode::Tucked => (180, 2, false),
-        IslandMode::Compact => {
-            if data.active_notification.is_some() {
-                (444, 76, false)
+/// Target card size (inner visible glass card) per tab
+fn card_dimensions_for(tab: ExpandedTab, lyrics_open: bool) -> (i32, i32) {
+    match tab {
+        ExpandedTab::Controls => (404, 296),
+        ExpandedTab::Tasks => (388, 304),
+        ExpandedTab::Kuliah => (424, 336),
+        ExpandedTab::Notification => (408, 250),
+        ExpandedTab::Music => {
+            if lyrics_open {
+                (448, 392)
             } else {
-                (332, 34, false)
+                (368, 160)
             }
-        }
-        IslandMode::Expanded => {
-            let (w, h) = match data.tab {
-                ExpandedTab::Controls => (446, 360),
-                ExpandedTab::Tasks => (412, 345),
-                ExpandedTab::Kuliah => (456, 365),
-                ExpandedTab::Notification => (440, 280),
-                ExpandedTab::Music => {
-                    if data.is_lyrics_open {
-                        (480, 440)
-                    } else {
-                        (396, 206)
-                    }
-                }
-            };
-            (w, h, true)
         }
     }
 }
 
+/// Outer transparent X11 window dimensions (includes margin for real unclipped drop shadows!)
+fn window_dimensions_for(data: &AppData) -> (i32, i32, bool) {
+    match data.mode {
+        IslandMode::Tucked => (180, 2, false),
+        IslandMode::Compact => {
+            if data.active_notification.is_some() {
+                (472, 104, false)
+            } else {
+                (366, 56, false)
+            }
+        }
+        IslandMode::Expanded => {
+            // Stable transparent canvas while expanded so 60fps card morphing has zero X11 jitter
+            // and deep box-shadow is never clipped!
+            (490, 434, true)
+        }
+    }
+}
+
+struct MorphAnim {
+    start_w: f64,
+    start_h: f64,
+    target_w: f64,
+    target_h: f64,
+    cur_w: f64,
+    cur_h: f64,
+    started_at: Instant,
+    active: bool,
+}
+
 pub fn build_ui(app: &Application) {
-    // Load GTK4 dark glass CSS
     let provider = CssProvider::new();
     provider.load_from_string(include_str!("style.css"));
     if let Some(display) = Display::default() {
@@ -206,7 +224,6 @@ pub fn build_ui(app: &Application) {
         })
     };
 
-    // Forward-declared sync closure so every action can re-layout window + widgets cleanly
     let sync_ui_holder: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(None));
     let call_sync = {
         let h = sync_ui_holder.clone();
@@ -218,13 +235,18 @@ pub fn build_ui(app: &Application) {
     };
 
     let leave_timer: Rc<RefCell<Option<SourceId>>> = Rc::new(RefCell::new(None));
-    let notif_ticks_left: Rc<RefCell<u32>> = Rc::new(RefCell::new(0)); // 60 ticks * 100ms = 6.0s
+    let retract_timer: Rc<RefCell<Option<SourceId>>> = Rc::new(RefCell::new(None));
+    let notif_ticks_left: Rc<RefCell<u32>> = Rc::new(RefCell::new(0));
     let hw_timer: Rc<RefCell<Option<SourceId>>> = Rc::new(RefCell::new(None));
 
-    let cancel_leave_timer = {
+    let cancel_timers = {
         let lt = leave_timer.clone();
+        let rt = retract_timer.clone();
         Rc::new(move || {
             if let Some(id) = lt.borrow_mut().take() {
+                id.remove();
+            }
+            if let Some(id) = rt.borrow_mut().take() {
                 id.remove();
             }
         })
@@ -237,33 +259,83 @@ pub fn build_ui(app: &Application) {
         })
     };
 
+    // Smooth slide-up retract helper before tucking X11 window to 180x2!
+    let compact_revealer = Revealer::new();
+    compact_revealer.set_transition_type(RevealerTransitionType::SlideDown);
+    compact_revealer.set_transition_duration(210);
+    compact_revealer.set_reveal_child(false);
+
+    let expanded_revealer = Revealer::new();
+    expanded_revealer.set_transition_type(RevealerTransitionType::SlideDown);
+    expanded_revealer.set_transition_duration(220);
+    expanded_revealer.set_reveal_child(false);
+
+    let smooth_tuck_fn: Rc<dyn Fn()> = {
+        let st = state.clone();
+        let sync = call_sync.clone();
+        let crev = compact_revealer.clone();
+        let erev = expanded_revealer.clone();
+        let rt = retract_timer.clone();
+        Rc::new(move || {
+            if let Some(old) = rt.borrow_mut().take() {
+                old.remove();
+            }
+            crev.set_reveal_child(false);
+            erev.set_reveal_child(false);
+            let st2 = st.clone();
+            let sync2 = sync.clone();
+            let rt2 = rt.clone();
+            let id = glib::timeout_add_local_once(Duration::from_millis(215), move || {
+                rt2.borrow_mut().take();
+                let should = {
+                    let mut d = st2.borrow_mut();
+                    if !d.is_hovered && !d.has_modal_open && !d.is_lyrics_open {
+                        d.mode = IslandMode::Tucked;
+                        d.active_notification = None;
+                        d.active_hardware = None;
+                        d.selected_notification = None;
+                        true
+                    } else {
+                        false
+                    }
+                };
+                if should {
+                    sync2();
+                }
+            });
+            *rt.borrow_mut() = Some(id);
+        })
+    };
+
     let collapse_fn: Rc<dyn Fn()> = {
         let st = state.clone();
         let sync = call_sync.clone();
-        let clt = cancel_leave_timer.clone();
+        let ct = cancel_timers.clone();
+        let tuck = smooth_tuck_fn.clone();
         Rc::new(move || {
-            clt();
-            {
+            ct();
+            let hovered = {
                 let mut d = st.borrow_mut();
                 d.is_lyrics_open = false;
                 d.has_modal_open = false;
                 d.selected_notification = None;
-                d.mode = if d.is_hovered {
-                    IslandMode::Compact
-                } else {
-                    IslandMode::Tucked
-                };
+                d.is_hovered
+            };
+            if hovered {
+                st.borrow_mut().mode = IslandMode::Compact;
+                sync();
+            } else {
+                tuck();
             }
-            sync();
         })
     };
 
-    // Open notification action (jumps straight to WhatsApp/Browser tab for external apps!)
     let open_notification_fn: Rc<dyn Fn(NotificationPayload)> = {
         let st = state.clone();
         let sync = call_sync.clone();
         let nticks = notif_ticks_left.clone();
         let tr_heavy = trigger_heavy_refresh.clone();
+        let tuck = smooth_tuck_fn.clone();
         Rc::new(move |payload| {
             *nticks.borrow_mut() = 0;
             let target = classify_notification(&payload);
@@ -303,11 +375,11 @@ pub fn build_ui(app: &Application) {
                         let mut d = st.borrow_mut();
                         d.active_notification = None;
                         d.selected_notification = None;
+                        d.is_hovered = false;
                         d.is_lyrics_open = false;
                         d.has_modal_open = false;
-                        d.mode = IslandMode::Tucked;
                     }
-                    sync();
+                    tuck();
                     window_ops::activate_notification(payload);
                 }
                 _ => {
@@ -346,22 +418,24 @@ pub fn build_ui(app: &Application) {
         let st = state.clone();
         let sync = call_sync.clone();
         let nticks = notif_ticks_left.clone();
+        let tuck = smooth_tuck_fn.clone();
         Rc::new(move || {
             *nticks.borrow_mut() = 0;
-            let did = {
+            let (did, hovered) = {
                 let mut d = st.borrow_mut();
                 let id = d.active_notification.as_ref().and_then(|n| n.dbus_id);
                 d.active_notification = None;
                 d.active_hardware = None;
-                if !d.is_hovered && d.mode == IslandMode::Compact {
-                    d.mode = IslandMode::Tucked;
-                }
-                id
+                (id, d.is_hovered)
             };
             if let Some(id) = did {
                 notifications::close_dunst_notification(id);
             }
-            sync();
+            if hovered {
+                sync();
+            } else {
+                tuck();
+            }
         })
     };
 
@@ -396,21 +470,55 @@ pub fn build_ui(app: &Application) {
         })
     };
 
-    // === COMPACT WIDGET ===
+    // === COMPACT WIDGET (inside SlideDown Revealer) ===
     let compact_widgets = Rc::new(CompactWidgets::new(CompactCallbacks {
         on_toggle_expand: toggle_expand_fn.clone(),
         on_open_notif: open_notification_fn.clone(),
         on_detail_notif: open_notif_detail_fn.clone(),
         on_dismiss_notif: dismiss_notif_fn.clone(),
     }));
+    compact_revealer.set_child(Some(&compact_widgets.root));
 
-    // === EXPANDED CONTAINER ===
+    // === EXPANDED CANVAS + SMOOTHLY MORPHING CARD ===
+    let expanded_backdrop = GtkBox::new(Orientation::Vertical, 0);
+    expanded_backdrop.set_hexpand(true);
+    expanded_backdrop.set_vexpand(true);
+    expanded_backdrop.set_halign(Align::Fill);
+    expanded_backdrop.set_valign(Align::Fill);
+
     let expanded_card = GtkBox::new(Orientation::Vertical, 0);
     expanded_card.add_css_class("expanded-card");
     expanded_card.set_halign(Align::Center);
     expanded_card.set_valign(Align::Start);
 
-    // Header bar (Tabs + Power Menu + Close)
+    // Click on transparent backdrop around card collapses immediately!
+    let backdrop_click = GestureClick::new();
+    {
+        let st = state.clone();
+        let col = collapse_fn.clone();
+        let ecard = expanded_card.clone();
+        let bdrop = expanded_backdrop.clone();
+        backdrop_click.connect_released(move |_, _, x, y| {
+            let d = st.borrow();
+            if d.mode == IslandMode::Expanded && !d.is_lyrics_open && !d.has_modal_open {
+                let inside = ecard
+                    .compute_bounds(&bdrop)
+                    .map(|b| {
+                        let px = x as f32;
+                        let py = y as f32;
+                        px >= b.x() && px <= b.x() + b.width() && py >= b.y() && py <= b.y() + b.height()
+                    })
+                    .unwrap_or(true);
+                drop(d);
+                if !inside {
+                    col();
+                }
+            }
+        });
+    }
+    expanded_backdrop.add_controller(backdrop_click);
+
+    // Header bar
     let hdr_bar = GtkBox::new(Orientation::Horizontal, 6);
     hdr_bar.add_css_class("header-bar");
 
@@ -434,7 +542,7 @@ pub fn build_ui(app: &Application) {
     let hdr_spacer = GtkBox::new(Orientation::Horizontal, 0);
     hdr_spacer.set_hexpand(true);
 
-    // Power Menu Button + Popover (2-click confirm)
+    // Power Menu
     let power_btn = Button::with_label("⏻");
     power_btn.add_css_class("icon-btn");
     power_btn.set_tooltip_text(Some("Menu Daya"));
@@ -504,13 +612,12 @@ pub fn build_ui(app: &Application) {
     hdr_bar.append(&close_btn);
     expanded_card.append(&hdr_bar);
 
-    // Tab content stack (non-homogeneous so window dynamically resizes width & height per tab!)
     let tab_stack = Stack::new();
     tab_stack.set_hhomogeneous(false);
     tab_stack.set_vhomogeneous(false);
     tab_stack.set_vexpand(true);
     tab_stack.set_transition_type(StackTransitionType::Crossfade);
-    tab_stack.set_transition_duration(110);
+    tab_stack.set_transition_duration(120);
     expanded_card.append(&tab_stack);
 
     let clear_notifs_fn: Rc<dyn Fn()> = {
@@ -553,7 +660,7 @@ pub fn build_ui(app: &Application) {
     let schedule_view = Rc::new(ScheduleView::new(None, set_modal_lock.clone()));
 
     // Notification Detail Pane
-    let notif_detail_page = GtkBox::new(Orientation::Vertical, 8);
+    let notif_detail_page = GtkBox::new(Orientation::Vertical, 7);
     let nd_top = GtkBox::new(Orientation::Horizontal, 6);
     let nd_back = Button::with_label("← Kembali");
     nd_back.add_css_class("pill-btn");
@@ -565,7 +672,7 @@ pub fn build_ui(app: &Application) {
     nd_top.append(&nd_app_lbl);
 
     let nd_card = GtkBox::new(Orientation::Vertical, 6);
-    nd_card.add_css_class("glass-tile");
+    nd_card.add_css_class("soft-panel");
     nd_card.set_vexpand(true);
     let nd_title = Label::new(Some(""));
     nd_title.add_css_class("notif-title");
@@ -644,7 +751,6 @@ pub fn build_ui(app: &Application) {
     tab_stack.add_named(&schedule_view.root, Some("kuliah"));
     tab_stack.add_named(&notif_detail_page, Some("notification"));
 
-    // Wire tab buttons
     for (btn, tab) in [
         (&btn_tab_ctrl, ExpandedTab::Controls),
         (&btn_tab_music, ExpandedTab::Music),
@@ -672,23 +778,66 @@ pub fn build_ui(app: &Application) {
         });
     }
 
+    expanded_revealer.set_child(Some(&expanded_card));
+    expanded_backdrop.append(&expanded_revealer);
+
     mode_stack.add_named(&tuck_box, Some("tucked"));
-    mode_stack.add_named(&compact_widgets.root, Some("compact"));
-    mode_stack.add_named(&expanded_card, Some("expanded"));
+    mode_stack.add_named(&compact_revealer, Some("compact"));
+    mode_stack.add_named(&expanded_backdrop, Some("expanded"));
     mode_stack.set_visible_child_name("tucked");
 
-    // === MASTER UI SYNC FUNCTION ===
-    let last_geom: Rc<RefCell<(i32, i32, bool)>> = Rc::new(RefCell::new((0, 0, false)));
+    // === 60 FPS SMOOTH CUBIC EASE-OUT MORPH ANIMATOR FOR EXPANDED CARD ===
+    let morph = Rc::new(RefCell::new(MorphAnim {
+        start_w: 368.0,
+        start_h: 160.0,
+        target_w: 368.0,
+        target_h: 160.0,
+        cur_w: 368.0,
+        cur_h: 160.0,
+        started_at: Instant::now(),
+        active: false,
+    }));
+
+    {
+        let m = morph.clone();
+        let ecard = expanded_card.clone();
+        expanded_card.add_tick_callback(move |_, _| {
+            let mut anim = m.borrow_mut();
+            if !anim.active {
+                return glib::ControlFlow::Continue;
+            }
+            let elapsed = anim.started_at.elapsed().as_secs_f64();
+            let dur = 0.23; // 230ms smooth ease-out morph
+            let t = (elapsed / dur).clamp(0.0, 1.0);
+            let ease = 1.0 - (1.0 - t).powi(3);
+            anim.cur_w = anim.start_w + (anim.target_w - anim.start_w) * ease;
+            anim.cur_h = anim.start_h + (anim.target_h - anim.start_h) * ease;
+            ecard.set_size_request(anim.cur_w.round() as i32, anim.cur_h.round() as i32);
+            if t >= 1.0 {
+                anim.active = false;
+            }
+            glib::ControlFlow::Continue
+        });
+    }
+
+    // === MASTER UI SYNC ===
+    let last_win_geom: Rc<RefCell<(i32, i32, bool)>> = Rc::new(RefCell::new((0, 0, false)));
+    let last_mode: Rc<RefCell<IslandMode>> = Rc::new(RefCell::new(IslandMode::Tucked));
     {
         let st = state.clone();
         let win = window.clone();
         let mstack = mode_stack.clone();
         let tstack = tab_stack.clone();
         let ecard = expanded_card.clone();
+        let crev = compact_revealer.clone();
+        let erev = expanded_revealer.clone();
         let cw = compact_widgets.clone();
         let cv = control_view.clone();
         let mv = music_view.clone();
-        let lg = last_geom.clone();
+        let lg = last_win_geom.clone();
+        let lm = last_mode.clone();
+        let rt_check = retract_timer.clone();
+        let m_anim = morph.clone();
         let b_ctrl = btn_tab_ctrl.clone();
         let b_mus = btn_tab_music.clone();
         let b_tsk = btn_tab_tasks.clone();
@@ -707,22 +856,81 @@ pub fn build_ui(app: &Application) {
 
         let sync: Rc<dyn Fn()> = Rc::new(move || {
             let data = st.borrow().clone();
-            let (w, h, focus) = dimensions_for(&data);
+            let (w, h, focus) = window_dimensions_for(&data);
+            let prev_mode = *lm.borrow();
+            *lm.borrow_mut() = data.mode;
 
-            // Switch visible views FIRST so GTK4 computes accurate minimum size for the target tab
+            if *lg.borrow() != (w, h, focus) {
+                *lg.borrow_mut() = (w, h, focus);
+                win.set_default_size(w, h);
+                win.queue_resize();
+                let sw = data.screen_width;
+                glib::idle_add_local_once(move || {
+                    window_ops::i3_configure_window(w, h, focus, sw);
+                });
+            }
+
             match data.mode {
                 IslandMode::Tucked => {
-                    ecard.set_size_request(-1, -1);
+                    crev.set_reveal_child(false);
+                    erev.set_reveal_child(false);
                     mstack.set_visible_child_name("tucked");
                 }
                 IslandMode::Compact => {
-                    ecard.set_size_request(-1, -1);
+                    erev.set_reveal_child(false);
                     cw.update(&data);
                     mstack.set_visible_child_name("compact");
+                    // Trigger smooth slide-down reveal (unless retract animation is underway!)
+                    if rt_check.borrow().is_none() {
+                        let crev2 = crev.clone();
+                        let rt2 = rt_check.clone();
+                        glib::idle_add_local_once(move || {
+                            if rt2.borrow().is_none() {
+                                crev2.set_reveal_child(true);
+                            }
+                        });
+                    }
                 }
                 IslandMode::Expanded => {
-                    ecard.set_size_request(w - 10, h - 8);
+                    crev.set_reveal_child(false);
+                    let (tw, th) = card_dimensions_for(data.tab, data.is_lyrics_open);
+                    {
+                        let mut anim = m_anim.borrow_mut();
+                        if prev_mode != IslandMode::Expanded {
+                            // Fresh expand: start slightly smaller and spring smoothly to target
+                            anim.start_w = (tw as f64) * 0.9;
+                            anim.start_h = (th as f64) * 0.85;
+                            anim.cur_w = anim.start_w;
+                            anim.cur_h = anim.start_h;
+                            anim.target_w = tw as f64;
+                            anim.target_h = th as f64;
+                            anim.started_at = Instant::now();
+                            anim.active = true;
+                            ecard.set_size_request(anim.cur_w as i32, anim.cur_h as i32);
+                        } else if (anim.target_w - tw as f64).abs() > 0.5
+                            || (anim.target_h - th as f64).abs() > 0.5
+                        {
+                            // Smooth 60fps morph between tabs!
+                            anim.start_w = anim.cur_w;
+                            anim.start_h = anim.cur_h;
+                            anim.target_w = tw as f64;
+                            anim.target_h = th as f64;
+                            anim.started_at = Instant::now();
+                            anim.active = true;
+                        }
+                    }
+
                     mstack.set_visible_child_name("expanded");
+                    if rt_check.borrow().is_none() {
+                        let erev2 = erev.clone();
+                        let rt2 = rt_check.clone();
+                        glib::idle_add_local_once(move || {
+                            if rt2.borrow().is_none() {
+                                erev2.set_reveal_child(true);
+                            }
+                        });
+                    }
+
                     for (btn, tab) in [
                         (&b_ctrl, ExpandedTab::Controls),
                         (&b_mus, ExpandedTab::Music),
@@ -767,29 +975,21 @@ pub fn build_ui(app: &Application) {
                     }
                 }
             }
-
-            if *lg.borrow() != (w, h, focus) {
-                *lg.borrow_mut() = (w, h, focus);
-                win.set_default_size(w, h);
-                win.queue_resize();
-                let sw = data.screen_width;
-                glib::idle_add_local_once(move || {
-                    window_ops::i3_configure_window(w, h, focus, sw);
-                });
-            }
         });
         *sync_ui_holder.borrow_mut() = Some(sync);
     }
 
-    // === HOVER ENTER / LEAVE CONTROLLER ===
-    let motion = EventControllerMotion::new();
-    {
+    // === PRECISE HOVER CONTROLLERS ON VISIBLE SURFACES (Not transparent shadow backdrop!) ===
+    let on_hover_enter = {
         let st = state.clone();
         let sync = call_sync.clone();
-        let clt = cancel_leave_timer.clone();
-        motion.connect_enter(move |_, _, _| {
-            clt();
+        let ct = cancel_timers.clone();
+        let crev = compact_revealer.clone();
+        let erev = expanded_revealer.clone();
+        Rc::new(move || {
+            ct();
             let mut changed = false;
+            let mode_now;
             {
                 let mut d = st.borrow_mut();
                 d.is_hovered = true;
@@ -797,52 +997,50 @@ pub fn build_ui(app: &Application) {
                     d.mode = IslandMode::Compact;
                     changed = true;
                 }
+                mode_now = d.mode;
+            }
+            if mode_now == IslandMode::Compact {
+                crev.set_reveal_child(true);
+            } else if mode_now == IslandMode::Expanded {
+                erev.set_reveal_child(true);
             }
             if changed {
                 sync();
             }
-        });
-    }
-    {
+        })
+    };
+
+    let on_hover_leave = {
         let st = state.clone();
-        let sync = call_sync.clone();
         let lt = leave_timer.clone();
-        let clt = cancel_leave_timer.clone();
+        let ct = cancel_timers.clone();
+        let tuck = smooth_tuck_fn.clone();
         let nticks = notif_ticks_left.clone();
-        motion.connect_leave(move |_| {
-            clt();
-            let mode_now;
-            let has_notif;
-            let skip_close;
-            {
+        Rc::new(move || {
+            ct();
+            let (mode_now, has_notif, skip_close) = {
                 let mut d = st.borrow_mut();
                 d.is_hovered = false;
-                mode_now = d.mode;
-                has_notif = d.active_notification.is_some();
-                skip_close = d.is_lyrics_open || d.has_modal_open;
-            }
+                (
+                    d.mode,
+                    d.active_notification.is_some(),
+                    d.is_lyrics_open || d.has_modal_open,
+                )
+            };
 
             if mode_now == IslandMode::Expanded {
                 if skip_close {
                     return;
                 }
                 let st2 = st.clone();
-                let sync2 = sync.clone();
+                let tuck2 = tuck.clone();
                 let lt2 = lt.clone();
-                let id = glib::timeout_add_local_once(Duration::from_millis(320), move || {
+                let id = glib::timeout_add_local_once(Duration::from_millis(300), move || {
                     lt2.borrow_mut().take();
-                    let should = {
-                        let mut d = st2.borrow_mut();
-                        if !d.is_hovered && d.mode == IslandMode::Expanded && !d.is_lyrics_open && !d.has_modal_open {
-                            d.mode = IslandMode::Tucked;
-                            d.selected_notification = None;
-                            true
-                        } else {
-                            false
-                        }
-                    };
-                    if should {
-                        sync2();
+                    let d = st2.borrow();
+                    if !d.is_hovered && d.mode == IslandMode::Expanded && !d.is_lyrics_open && !d.has_modal_open {
+                        drop(d);
+                        tuck2();
                     }
                 });
                 *lt.borrow_mut() = Some(id);
@@ -850,7 +1048,6 @@ pub fn build_ui(app: &Application) {
             }
 
             if mode_now == IslandMode::Compact && has_notif {
-                // Resume short 1.8s countdown after hover leaves notification
                 if *nticks.borrow() > 18 || *nticks.borrow() == 0 {
                     *nticks.borrow_mut() = 18;
                 }
@@ -859,34 +1056,39 @@ pub fn build_ui(app: &Application) {
 
             if mode_now == IslandMode::Compact {
                 let st2 = st.clone();
-                let sync2 = sync.clone();
+                let tuck2 = tuck.clone();
                 let lt2 = lt.clone();
-                let id = glib::timeout_add_local_once(Duration::from_millis(420), move || {
+                let id = glib::timeout_add_local_once(Duration::from_millis(360), move || {
                     lt2.borrow_mut().take();
-                    let should = {
-                        let mut d = st2.borrow_mut();
-                        if !d.is_hovered
-                            && d.mode == IslandMode::Compact
-                            && d.active_notification.is_none()
-                            && d.active_hardware.is_none()
-                        {
-                            d.mode = IslandMode::Tucked;
-                            true
-                        } else {
-                            false
-                        }
-                    };
-                    if should {
-                        sync2();
+                    let d = st2.borrow();
+                    if !d.is_hovered
+                        && d.mode == IslandMode::Compact
+                        && d.active_notification.is_none()
+                        && d.active_hardware.is_none()
+                    {
+                        drop(d);
+                        tuck2();
                     }
                 });
                 *lt.borrow_mut() = Some(id);
             }
-        });
-    }
-    window.add_controller(motion);
+        })
+    };
 
-    // === KEYBOARD SHORTCUTS (Esc to collapse) ===
+    for widget in [
+        tuck_box.upcast_ref::<gtk4::Widget>(),
+        compact_widgets.root.upcast_ref::<gtk4::Widget>(),
+        expanded_card.upcast_ref::<gtk4::Widget>(),
+    ] {
+        let m = EventControllerMotion::new();
+        let ent = on_hover_enter.clone();
+        m.connect_enter(move |_, _, _| ent());
+        let lv = on_hover_leave.clone();
+        m.connect_leave(move |_| lv());
+        widget.add_controller(m);
+    }
+
+    // Keyboard shortcuts (Esc to collapse)
     let key_ctrl = EventControllerKey::new();
     {
         let st = state.clone();
@@ -901,7 +1103,6 @@ pub fn build_ui(app: &Application) {
     }
     window.add_controller(key_ctrl);
 
-    // Prevent window destroy on close request (collapse instead)
     {
         let col = collapse_fn.clone();
         window.connect_close_request(move |_| {
@@ -917,14 +1118,14 @@ pub fn build_ui(app: &Application) {
     storage::start_reminder_monitor();
     x11::start_x11_enforcer();
 
-    // Initial data load
     trigger_light_refresh();
     trigger_heavy_refresh();
 
-    // === EVENT + COUNTDOWN PUMP (100ms, ~0.0% CPU) ===
+    // === EVENT + COUNTDOWN PUMP ===
     {
         let st = state.clone();
         let sync = call_sync.clone();
+        let tuck = smooth_tuck_fn.clone();
         let cw = compact_widgets.clone();
         let nticks = notif_ticks_left.clone();
         let hwt = hw_timer.clone();
@@ -935,7 +1136,6 @@ pub fn build_ui(app: &Application) {
         glib::timeout_add_local(Duration::from_millis(100), move || {
             let mut need_sync = false;
 
-            // 1. Drain refresh results
             while let Ok(res) = refresh_rx.try_recv() {
                 match res {
                     RefreshResult::Light { media, battery, network } => {
@@ -971,7 +1171,6 @@ pub fn build_ui(app: &Application) {
                 }
             }
 
-            // 2. Drain D-Bus notification & hardware events
             while let Ok(evt) = evt_rx.try_recv() {
                 match evt {
                     AppEvent::Notification(payload) => {
@@ -986,7 +1185,7 @@ pub fn build_ui(app: &Application) {
                                 d.mode = IslandMode::Compact;
                             }
                         }
-                        *nticks.borrow_mut() = 60; // 6.0s
+                        *nticks.borrow_mut() = 60;
                         cw.notif_progress.set_fraction(1.0);
                         need_sync = true;
                     }
@@ -1006,18 +1205,21 @@ pub fn build_ui(app: &Application) {
                             old.remove();
                         }
                         let st2 = st.clone();
+                        let tuck2 = tuck.clone();
                         let sync2 = sync.clone();
                         let hwt2 = hwt.clone();
                         let id = glib::timeout_add_local_once(Duration::from_millis(2800), move || {
                             hwt2.borrow_mut().take();
-                            {
+                            let should_tuck = {
                                 let mut d = st2.borrow_mut();
                                 d.active_hardware = None;
-                                if !d.is_hovered && d.mode == IslandMode::Compact && d.active_notification.is_none() {
-                                    d.mode = IslandMode::Tucked;
-                                }
+                                !d.is_hovered && d.mode == IslandMode::Compact && d.active_notification.is_none()
+                            };
+                            if should_tuck {
+                                tuck2();
+                            } else {
+                                sync2();
                             }
-                            sync2();
                         });
                         *hwt.borrow_mut() = Some(id);
                         need_sync = true;
@@ -1025,7 +1227,6 @@ pub fn build_ui(app: &Application) {
                 }
             }
 
-            // 3. Smooth notification countdown (pauses while hovered)
             let ticks_now = *nticks.borrow();
             if ticks_now > 0 {
                 let hovered = st.borrow().is_hovered;
@@ -1034,12 +1235,16 @@ pub fn build_ui(app: &Application) {
                     *nticks.borrow_mut() = next;
                     cw.notif_progress.set_fraction((next as f64 / 60.0).clamp(0.0, 1.0));
                     if next == 0 {
-                        let mut d = st.borrow_mut();
-                        d.active_notification = None;
-                        if d.mode == IslandMode::Compact && !d.is_hovered {
-                            d.mode = IslandMode::Tucked;
+                        let should_tuck = {
+                            let d = st.borrow();
+                            d.mode == IslandMode::Compact && !d.is_hovered
+                        };
+                        if should_tuck {
+                            tuck();
+                        } else {
+                            st.borrow_mut().active_notification = None;
+                            need_sync = true;
                         }
-                        need_sync = true;
                     }
                 }
             }
@@ -1052,8 +1257,6 @@ pub fn build_ui(app: &Application) {
     }
 
     // === LOW-POWER PERIODIC POLLING ===
-    // When Music lyrics are open, poll every 1s so synced lyric highlighting tracks smoothly!
-    // Otherwise 3s when visible, 9s when tucked
     {
         let st = state.clone();
         let tr_l = trigger_light_refresh.clone();
@@ -1076,7 +1279,6 @@ pub fn build_ui(app: &Application) {
         });
     }
 
-    // Initial present & i3wm positioning
     window.present();
     call_sync();
     window_ops::i3_configure_window(180, 2, false, screen_w);

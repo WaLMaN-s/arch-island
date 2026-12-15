@@ -7,8 +7,8 @@ use gtk4::gdk::Texture;
 use gtk4::glib;
 use gtk4::prelude::*;
 use gtk4::{
-    Align, Box as GtkBox, Button, ContentFit, Label, Orientation, Overflow, Picture, Scale,
-    ScrolledWindow, Stack,
+    Align, Box as GtkBox, Button, ContentFit, EventControllerMotion, GestureClick, Label,
+    Orientation, Overflow, Overlay, Picture, Scale, ScrolledWindow, Stack,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -21,20 +21,26 @@ pub struct MusicView {
     title_lbl: Label,
     artist_lbl: Label,
     player_lbl: Label,
+    status_lbl: Label,
     play_btn: Button,
-    lyr_play_btn: Button,
-    lyr_song_lbl: Label,
     seek_scale: Scale,
     time_cur_lbl: Label,
     time_tot_lbl: Label,
+    // Lyrics page
+    lyr_song_lbl: Label,
+    lyrics_status: Label,
+    lyr_open_btn: Button,
     lyr_scroll: ScrolledWindow,
     lyrics_box: GtkBox,
-    lyrics_status: Label,
+    lyr_seek_scale: Scale,
+    lyr_time_lbl: Label,
+    lyr_play_btn: Button,
+    // Internal state
     updating_seek: Rc<RefCell<bool>>,
     last_track_key: Rc<RefCell<String>>,
     last_art_url: Rc<RefCell<String>>,
     current_lyrics: Rc<RefCell<Option<LyricsResult>>>,
-    lyric_labels: Rc<RefCell<Vec<Label>>>,
+    lyric_buttons: Rc<RefCell<Vec<Button>>>,
     last_active_idx: Rc<RefCell<Option<usize>>>,
     current_player: Rc<RefCell<Option<String>>>,
     current_duration: Rc<RefCell<f64>>,
@@ -91,28 +97,31 @@ impl MusicView {
         let last_track_key = Rc::new(RefCell::new(String::new()));
         let last_art_url = Rc::new(RefCell::new(String::new()));
         let current_lyrics: Rc<RefCell<Option<LyricsResult>>> = Rc::new(RefCell::new(None));
-        let lyric_labels: Rc<RefCell<Vec<Label>>> = Rc::new(RefCell::new(Vec::new()));
+        let lyric_buttons: Rc<RefCell<Vec<Button>>> = Rc::new(RefCell::new(Vec::new()));
         let last_active_idx: Rc<RefCell<Option<usize>>> = Rc::new(RefCell::new(None));
         let current_player: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
         let current_duration: Rc<RefCell<f64>> = Rc::new(RefCell::new(0.0));
 
-        // === PAGE 1: COMPACT SLEEK PLAYER (Zero wasted vertical space!) ===
-        let player_page = GtkBox::new(Orientation::Vertical, 10);
-        player_page.set_valign(Align::Start);
+        // === PAGE 1: COMPACT HORIZONTAL CARD (matches WebKit MusicCard.svelte!) ===
+        let player_page = GtkBox::new(Orientation::Horizontal, 10);
+        player_page.set_valign(Align::Center);
+        player_page.set_vexpand(true);
 
-        // Top row: Rounded 66x66 Album Cover + Track Metadata + Open Player
-        let top_row = GtkBox::new(Orientation::Horizontal, 12);
-        top_row.set_valign(Align::Center);
-
+        // Left: 96x96 Clickable Album Art with Hover "🎤 Lirik" Overlay!
         let album_frame = GtkBox::new(Orientation::Vertical, 0);
         album_frame.add_css_class("album-frame");
-        album_frame.set_size_request(66, 66);
+        album_frame.set_size_request(96, 96);
         album_frame.set_overflow(Overflow::Hidden);
         album_frame.set_halign(Align::Center);
         album_frame.set_valign(Align::Center);
+        album_frame.set_cursor_from_name(Some("pointer"));
+        album_frame.set_tooltip_text(Some("Klik gambar album untuk lihat Lirik"));
+
+        let album_overlay = Overlay::new();
+        album_overlay.set_size_request(96, 96);
 
         let album_stack = Stack::new();
-        album_stack.set_size_request(66, 66);
+        album_stack.set_size_request(96, 96);
 
         let fallback_disc = Label::new(Some("♫"));
         fallback_disc.add_css_class("album-fallback");
@@ -120,18 +129,75 @@ impl MusicView {
         fallback_disc.set_valign(Align::Center);
 
         let album_pic = Picture::new();
-        album_pic.set_size_request(66, 66);
+        album_pic.set_size_request(96, 96);
         album_pic.set_content_fit(ContentFit::Cover);
         album_pic.set_can_shrink(true);
 
         album_stack.add_named(&fallback_disc, Some("fallback"));
         album_stack.add_named(&album_pic, Some("image"));
         album_stack.set_visible_child_name("fallback");
-        album_frame.append(&album_stack);
+        album_overlay.set_child(Some(&album_stack));
 
-        let meta_col = GtkBox::new(Orientation::Vertical, 3);
-        meta_col.set_hexpand(true);
-        meta_col.set_valign(Align::Center);
+        // Bottom-right subtle lyrics/wave hint badge on album art
+        let mini_badge = Label::new(Some("🎤"));
+        mini_badge.add_css_class("album-mini-badge");
+        mini_badge.set_halign(Align::End);
+        mini_badge.set_valign(Align::End);
+        album_overlay.add_overlay(&mini_badge);
+
+        // Hover overlay: "🎤 Lirik"
+        let hover_overlay = GtkBox::new(Orientation::Vertical, 2);
+        hover_overlay.add_css_class("album-hover-overlay");
+        hover_overlay.set_halign(Align::Fill);
+        hover_overlay.set_valign(Align::Fill);
+        let hov_lbl = Label::new(Some("🎤\nLirik"));
+        hov_lbl.set_justify(gtk4::Justification::Center);
+        hov_lbl.set_vexpand(true);
+        hov_lbl.set_valign(Align::Center);
+        hover_overlay.append(&hov_lbl);
+        album_overlay.add_overlay(&hover_overlay);
+
+        // Hover controller on album art
+        let art_motion = EventControllerMotion::new();
+        {
+            let ho = hover_overlay.clone();
+            art_motion.connect_enter(move |_, _, _| ho.add_css_class("visible"));
+        }
+        {
+            let ho = hover_overlay.clone();
+            art_motion.connect_leave(move |_| ho.remove_css_class("visible"));
+        }
+        album_frame.add_controller(art_motion);
+
+        // Click on album art opens Lyrics!
+        let art_click = GestureClick::new();
+        {
+            let st = stack.clone();
+            let cb = on_lyrics_toggle.clone();
+            art_click.connect_released(move |_, _, _, _| {
+                st.set_visible_child_name("lyrics");
+                cb(true);
+            });
+        }
+        album_frame.add_controller(art_click);
+        album_frame.append(&album_overlay);
+
+        // Right: Track info + slim seek + compact transport controls (Lyrics triggered cleanly on Album Art!)
+        let details_col = GtkBox::new(Orientation::Vertical, 2);
+        details_col.set_hexpand(true);
+        details_col.set_valign(Align::Center);
+
+        let meta_row = GtkBox::new(Orientation::Horizontal, 5);
+        let player_lbl = Label::new(Some("MPRIS"));
+        player_lbl.add_css_class("time-chip");
+        let meta_sp = GtkBox::new(Orientation::Horizontal, 0);
+        meta_sp.set_hexpand(true);
+        let status_lbl = Label::new(Some("Idle"));
+        status_lbl.add_css_class("music-status-paused");
+
+        meta_row.append(&player_lbl);
+        meta_row.append(&meta_sp);
+        meta_row.append(&status_lbl);
 
         let title_lbl = Label::new(Some("Tidak ada musik diputar"));
         title_lbl.add_css_class("music-title");
@@ -139,34 +205,18 @@ impl MusicView {
         title_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
         title_lbl.set_max_width_chars(24);
 
-        let artist_lbl = Label::new(Some("Putar Spotify, YouTube, atau player lain"));
+        let artist_lbl = Label::new(Some("Buka Spotify, Firefox, atau VLC"));
         artist_lbl.add_css_class("music-artist");
         artist_lbl.set_xalign(0.0);
         artist_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
         artist_lbl.set_max_width_chars(28);
 
-        let badge_row = GtkBox::new(Orientation::Horizontal, 6);
-        let player_lbl = Label::new(Some("MPRIS"));
-        player_lbl.add_css_class("time-chip");
-        let open_player_btn = Button::with_label("↗ Buka");
-        open_player_btn.add_css_class("day-btn");
-        badge_row.append(&player_lbl);
-        badge_row.append(&open_player_btn);
-
-        meta_col.append(&title_lbl);
-        meta_col.append(&artist_lbl);
-        meta_col.append(&badge_row);
-
-        top_row.append(&album_frame);
-        top_row.append(&meta_col);
-        player_page.append(&top_row);
-
-        // Seek bar + timestamps
-        let seek_col = GtkBox::new(Orientation::Vertical, 2);
+        // Slim progress bar + time row
         let seek_scale = Scale::with_range(Orientation::Horizontal, 0.0, 100.0, 0.5);
         seek_scale.add_css_class("music-seek");
         seek_scale.set_draw_value(false);
         seek_scale.set_hexpand(true);
+        seek_scale.set_cursor_from_name(Some("pointer"));
 
         let times_row = GtkBox::new(Orientation::Horizontal, 0);
         let time_cur_lbl = Label::new(Some("0:00"));
@@ -179,47 +229,40 @@ impl MusicView {
         times_row.append(&t_sp);
         times_row.append(&time_tot_lbl);
 
-        seek_col.append(&seek_scale);
-        seek_col.append(&times_row);
-        player_page.append(&seek_col);
-
-        // Transport controls + prominent Lyrics toggle
+        // Compact transport controls row
         let ctrl_row = GtkBox::new(Orientation::Horizontal, 10);
-        ctrl_row.set_valign(Align::Center);
-
-        let left_sp = GtkBox::new(Orientation::Horizontal, 0);
-        left_sp.set_hexpand(true);
-
+        ctrl_row.set_halign(Align::Center);
         let prev_btn = Button::with_label("⏮");
         prev_btn.add_css_class("transport-btn");
+        prev_btn.set_cursor_from_name(Some("pointer"));
         let play_btn = Button::with_label("▶");
         play_btn.add_css_class("transport-play");
+        play_btn.set_cursor_from_name(Some("pointer"));
         let next_btn = Button::with_label("⏭");
         next_btn.add_css_class("transport-btn");
-
-        let right_sp = GtkBox::new(Orientation::Horizontal, 0);
-        right_sp.set_hexpand(true);
-
-        let lyrics_btn = Button::with_label("🎤 Lirik");
-        lyrics_btn.add_css_class("pill-btn");
-        lyrics_btn.add_css_class("active");
-
-        ctrl_row.append(&left_sp);
+        next_btn.set_cursor_from_name(Some("pointer"));
         ctrl_row.append(&prev_btn);
         ctrl_row.append(&play_btn);
         ctrl_row.append(&next_btn);
-        ctrl_row.append(&right_sp);
-        ctrl_row.append(&lyrics_btn);
-        player_page.append(&ctrl_row);
 
-        // === PAGE 2: BIG AUTO-SCROLLING SYNCED LYRICS ===
-        let lyrics_page = GtkBox::new(Orientation::Vertical, 8);
+        details_col.append(&meta_row);
+        details_col.append(&title_lbl);
+        details_col.append(&artist_lbl);
+        details_col.append(&seek_scale);
+        details_col.append(&times_row);
+        details_col.append(&ctrl_row);
+
+        player_page.append(&album_frame);
+        player_page.append(&details_col);
+
+        // === PAGE 2: LARGE CLICKABLE AUTO-SCROLL SYNCED LYRICS ===
+        let lyrics_page = GtkBox::new(Orientation::Vertical, 6);
         lyrics_page.set_vexpand(true);
 
-        let lyr_hdr = GtkBox::new(Orientation::Horizontal, 8);
+        let lyr_hdr = GtkBox::new(Orientation::Horizontal, 6);
         lyr_hdr.set_valign(Align::Center);
 
-        let back_btn = Button::with_label("← Player");
+        let back_btn = Button::with_label("← Kembali");
         back_btn.add_css_class("pill-btn");
 
         let lyr_meta = GtkBox::new(Orientation::Vertical, 0);
@@ -228,42 +271,68 @@ impl MusicView {
         lyr_song_lbl.add_css_class("lyrics-header-title");
         lyr_song_lbl.set_xalign(0.0);
         lyr_song_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-        let lyrics_status = Label::new(Some("🎤 Synced Lyrics"));
+        let lyrics_status = Label::new(Some("🎤 Real-time"));
         lyrics_status.add_css_class("sub-label");
         lyrics_status.set_xalign(0.0);
         lyr_meta.append(&lyr_song_lbl);
         lyr_meta.append(&lyrics_status);
 
-        // Mini playback controls inside Lyrics header
-        let lyr_prev = Button::with_label("⏮");
-        lyr_prev.add_css_class("icon-btn");
-        let lyr_play_btn = Button::with_label("▶");
-        lyr_play_btn.add_css_class("icon-btn");
-        let lyr_next = Button::with_label("⏭");
-        lyr_next.add_css_class("icon-btn");
+        let lyr_open_btn = Button::with_label("↗ Buka Player");
+        lyr_open_btn.add_css_class("pill-btn");
+        lyr_open_btn.add_css_class("active");
 
         lyr_hdr.append(&back_btn);
         lyr_hdr.append(&lyr_meta);
-        lyr_hdr.append(&lyr_prev);
-        lyr_hdr.append(&lyr_play_btn);
-        lyr_hdr.append(&lyr_next);
+        lyr_hdr.append(&lyr_open_btn);
         lyrics_page.append(&lyr_hdr);
 
         let lyr_scroll = ScrolledWindow::new();
         lyr_scroll.set_vexpand(true);
         lyr_scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
 
-        let lyrics_box = GtkBox::new(Orientation::Vertical, 6);
-        lyrics_box.set_margin_top(12);
+        let lyrics_box = GtkBox::new(Orientation::Vertical, 4);
+        lyrics_box.set_margin_top(10);
         lyrics_box.set_margin_bottom(24);
         lyr_scroll.set_child(Some(&lyrics_box));
         lyrics_page.append(&lyr_scroll);
+
+        // Compact bottom bar in Lyrics View (matches MusicCard.svelte!)
+        let lyr_bottom = GtkBox::new(Orientation::Vertical, 4);
+        lyr_bottom.add_css_class("lyrics-bottom-bar");
+
+        let lyr_seek_scale = Scale::with_range(Orientation::Horizontal, 0.0, 100.0, 0.5);
+        lyr_seek_scale.add_css_class("music-seek");
+        lyr_seek_scale.set_draw_value(false);
+        lyr_seek_scale.set_hexpand(true);
+
+        let lyr_mini_row = GtkBox::new(Orientation::Horizontal, 6);
+        lyr_mini_row.set_valign(Align::Center);
+        let lyr_time_lbl = Label::new(Some("0:00 / 0:00"));
+        lyr_time_lbl.add_css_class("sub-label");
+        let lyr_sp = GtkBox::new(Orientation::Horizontal, 0);
+        lyr_sp.set_hexpand(true);
+        let lyr_prev = Button::with_label("⏮");
+        lyr_prev.add_css_class("icon-btn");
+        let lyr_play_btn = Button::with_label("▶");
+        lyr_play_btn.add_css_class("transport-play");
+        let lyr_next = Button::with_label("⏭");
+        lyr_next.add_css_class("icon-btn");
+
+        lyr_mini_row.append(&lyr_time_lbl);
+        lyr_mini_row.append(&lyr_sp);
+        lyr_mini_row.append(&lyr_prev);
+        lyr_mini_row.append(&lyr_play_btn);
+        lyr_mini_row.append(&lyr_next);
+
+        lyr_bottom.append(&lyr_seek_scale);
+        lyr_bottom.append(&lyr_mini_row);
+        lyrics_page.append(&lyr_bottom);
 
         stack.add_named(&player_page, Some("player"));
         stack.add_named(&lyrics_page, Some("lyrics"));
         stack.set_visible_child_name("player");
 
-        // Wire transport buttons (both player & lyrics header)
+        // Wire controls
         for btn in [&play_btn, &lyr_play_btn] {
             let r = on_refresh.clone();
             btn.connect_clicked(move |_| {
@@ -295,10 +364,10 @@ impl MusicView {
             });
         }
 
-        {
+        for scale in [&seek_scale, &lyr_seek_scale] {
             let guard = updating_seek.clone();
             let dur = current_duration.clone();
-            seek_scale.connect_value_changed(move |sc| {
+            scale.connect_value_changed(move |sc| {
                 if *guard.borrow() {
                     return;
                 }
@@ -311,14 +380,7 @@ impl MusicView {
                 }
             });
         }
-        {
-            let st = stack.clone();
-            let cb = on_lyrics_toggle.clone();
-            lyrics_btn.connect_clicked(move |_| {
-                st.set_visible_child_name("lyrics");
-                cb(true);
-            });
-        }
+
         {
             let st = stack.clone();
             let cb = on_lyrics_toggle.clone();
@@ -330,7 +392,7 @@ impl MusicView {
         {
             let cp = current_player.clone();
             let col = on_collapse.clone();
-            open_player_btn.connect_clicked(move |_| {
+            lyr_open_btn.connect_clicked(move |_| {
                 let p = cp.borrow().clone();
                 col();
                 window_ops::open_media_player(p);
@@ -345,20 +407,24 @@ impl MusicView {
             title_lbl,
             artist_lbl,
             player_lbl,
+            status_lbl,
             play_btn,
-            lyr_play_btn,
-            lyr_song_lbl,
             seek_scale,
             time_cur_lbl,
             time_tot_lbl,
+            lyr_song_lbl,
+            lyrics_status,
+            lyr_open_btn,
             lyr_scroll,
             lyrics_box,
-            lyrics_status,
+            lyr_seek_scale,
+            lyr_time_lbl,
+            lyr_play_btn,
             updating_seek,
             last_track_key,
             last_art_url,
             current_lyrics,
-            lyric_labels,
+            lyric_buttons,
             last_active_idx,
             current_player,
             current_duration,
@@ -371,9 +437,10 @@ impl MusicView {
 
     pub fn update(&self, data: &AppData) {
         let Some(ref m) = data.media else {
-            self.title_lbl.set_text("Tidak ada musik diputar");
-            self.artist_lbl.set_text("Putar Spotify, YouTube, atau player lain");
+            self.title_lbl.set_text("No Media Playing");
+            self.artist_lbl.set_text("Buka Spotify, Firefox, MPV, atau VLC");
             self.player_lbl.set_text("MPRIS");
+            self.status_lbl.set_text("Idle");
             self.play_btn.set_label("▶");
             self.lyr_play_btn.set_label("▶");
             self.album_stack.set_visible_child_name("fallback");
@@ -386,24 +453,40 @@ impl MusicView {
         self.title_lbl.set_text(&m.title);
         self.artist_lbl.set_text(&m.artist);
         self.player_lbl.set_text(&m.player);
-        self.lyr_song_lbl.set_text(&format!("{} — {}", m.title, m.artist));
+        self.lyr_song_lbl.set_text(&format!("{} • {}", m.title, m.artist));
+        self.lyr_open_btn.set_label(&format!("↗ {}", m.player));
 
-        let play_icon = if m.status == "Playing" { "⏸" } else { "▶" };
+        let is_playing = m.status == "Playing";
+        self.status_lbl.set_text(&m.status);
+        self.status_lbl.remove_css_class("music-status-playing");
+        self.status_lbl.remove_css_class("music-status-paused");
+        self.status_lbl.add_css_class(if is_playing {
+            "music-status-playing"
+        } else {
+            "music-status-paused"
+        });
+
+        let play_icon = if is_playing { "⏸" } else { "▶" };
         self.play_btn.set_label(play_icon);
         self.lyr_play_btn.set_label(play_icon);
 
-        self.time_cur_lbl.set_text(&fmt_time(m.position_sec));
-        self.time_tot_lbl.set_text(&fmt_time(m.duration_sec));
+        let cur_s = fmt_time(m.position_sec);
+        let tot_s = fmt_time(m.duration_sec);
+        self.time_cur_lbl.set_text(&cur_s);
+        self.time_tot_lbl.set_text(&tot_s);
+        self.lyr_time_lbl.set_text(&format!("{} / {}", cur_s, tot_s));
+
         *self.updating_seek.borrow_mut() = true;
-        if m.duration_sec > 0.0 {
-            self.seek_scale
-                .set_value(((m.position_sec / m.duration_sec) * 100.0).clamp(0.0, 100.0));
+        let pct = if m.duration_sec > 0.0 {
+            ((m.position_sec / m.duration_sec) * 100.0).clamp(0.0, 100.0)
         } else {
-            self.seek_scale.set_value(0.0);
-        }
+            0.0
+        };
+        self.seek_scale.set_value(pct);
+        self.lyr_seek_scale.set_value(pct);
         *self.updating_seek.borrow_mut() = false;
 
-        // Async album art loader (supports both file:// and https:// Spotify/YouTube cover!)
+        // Async album art loader (supports file:// and https://)
         if *self.last_art_url.borrow() != m.art_url {
             *self.last_art_url.borrow_mut() = m.art_url.clone();
             if m.art_url.trim().is_empty() {
@@ -443,7 +526,7 @@ impl MusicView {
             while let Some(c) = self.lyrics_box.first_child() {
                 self.lyrics_box.remove(&c);
             }
-            self.lyric_labels.borrow_mut().clear();
+            self.lyric_buttons.borrow_mut().clear();
             *self.current_lyrics.borrow_mut() = None;
 
             let title = m.title.clone();
@@ -456,26 +539,36 @@ impl MusicView {
             let lbox = self.lyrics_box.clone();
             let lstat = self.lyrics_status.clone();
             let clyr = self.current_lyrics.clone();
-            let llbls = self.lyric_labels.clone();
+            let lbtns = self.lyric_buttons.clone();
             glib::timeout_add_local(std::time::Duration::from_millis(120), move || {
                 if let Ok(res_opt) = rx.try_recv() {
                     while let Some(c) = lbox.first_child() {
                         lbox.remove(&c);
                     }
-                    llbls.borrow_mut().clear();
+                    lbtns.borrow_mut().clear();
                     if let Some(res) = res_opt {
                         if !res.synced.is_empty() {
-                            lstat.set_text("🎤 Synced Lyrics • LrcLib");
+                            lstat.set_text("🎤 Real-time Synced • Klik baris untuk loncat");
                             for line in &res.synced {
+                                let b = Button::new();
+                                b.add_css_class("lyric-btn");
+                                b.set_cursor_from_name(Some("pointer"));
                                 let lbl = Label::new(Some(&line.text));
-                                lbl.add_css_class("lyric-line");
                                 lbl.set_wrap(true);
                                 lbl.set_xalign(0.0);
-                                lbox.append(&lbl);
-                                llbls.borrow_mut().push(lbl);
+                                b.set_child(Some(&lbl));
+                                let ts = line.time;
+                                b.set_tooltip_text(Some(&format!("Loncat ke {}", fmt_time(ts))));
+                                b.connect_clicked(move |_| {
+                                    std::thread::spawn(move || {
+                                        let _ = mpris::seek(ts);
+                                    });
+                                });
+                                lbox.append(&b);
+                                lbtns.borrow_mut().push(b);
                             }
                         } else if let Some(ref plain) = res.plain {
-                            lstat.set_text("📝 Plain Lyrics • LrcLib");
+                            lstat.set_text("📝 Plain Lyrics");
                             let lbl = Label::new(Some(plain));
                             lbl.add_css_class("lyric-plain");
                             lbl.set_wrap(true);
@@ -492,7 +585,7 @@ impl MusicView {
             });
         }
 
-        // Highlight active synced lyric line & auto-scroll smoothly to center!
+        // Highlight active synced lyric line & smoothly auto-scroll to center
         if let Some(ref lyr) = *self.current_lyrics.borrow() {
             if !lyr.synced.is_empty() {
                 let mut active_idx: Option<usize> = None;
@@ -505,29 +598,29 @@ impl MusicView {
                 }
                 if *self.last_active_idx.borrow() != active_idx {
                     *self.last_active_idx.borrow_mut() = active_idx;
-                    let labels = self.lyric_labels.borrow();
-                    for (i, lbl) in labels.iter().enumerate() {
-                        lbl.remove_css_class("active");
-                        lbl.remove_css_class("past");
+                    let btns = self.lyric_buttons.borrow();
+                    for (i, b) in btns.iter().enumerate() {
+                        b.remove_css_class("active");
+                        b.remove_css_class("past");
                         if Some(i) == active_idx {
-                            lbl.add_css_class("active");
+                            b.add_css_class("active");
                         } else if let Some(ai) = active_idx {
                             if i < ai {
-                                lbl.add_css_class("past");
+                                b.add_css_class("past");
                             }
                         }
                     }
 
-                    // Smoothly keep active lyric line centered in ScrolledWindow
                     if let Some(ai) = active_idx {
-                        if let Some(active_lbl) = labels.get(ai) {
+                        if let Some(active_btn) = btns.get(ai) {
                             let adj = self.lyr_scroll.vadjustment();
-                            let alloc = active_lbl.allocation();
                             let page = adj.page_size();
-                            if alloc.height() > 0 && page > 0.0 {
-                                let target_y = (alloc.y() as f64) - (page * 0.36);
-                                let clamped = target_y.clamp(0.0, (adj.upper() - page).max(0.0));
-                                adj.set_value(clamped);
+                            if let Some(bounds) = active_btn.compute_bounds(&self.lyrics_box) {
+                                if page > 0.0 {
+                                    let target_y = (bounds.y() as f64) - (page * 0.36);
+                                    let clamped = target_y.clamp(0.0, (adj.upper() - page).max(0.0));
+                                    adj.set_value(clamped);
+                                }
                             }
                         }
                     }

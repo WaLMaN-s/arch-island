@@ -57,6 +57,7 @@ impl CompactWidgets {
         let default_row = GtkBox::new(Orientation::Horizontal, 8);
         default_row.set_size_request(302, 32);
         default_row.set_valign(Align::Center);
+        default_row.set_cursor_from_name(Some("pointer"));
 
         let left_label = Label::new(Some(""));
         left_label.add_css_class("compact-arch");
@@ -117,10 +118,12 @@ impl CompactWidgets {
         notif_badge.add_css_class("notif-badge");
         notif_badge.set_halign(Align::Center);
         notif_badge.set_valign(Align::Center);
+        notif_badge.set_cursor_from_name(Some("pointer"));
 
         let notif_text_col = GtkBox::new(Orientation::Vertical, 2);
         notif_text_col.set_hexpand(true);
         notif_text_col.set_valign(Align::Center);
+        notif_text_col.set_cursor_from_name(Some("pointer"));
 
         let notif_header = GtkBox::new(Orientation::Horizontal, 6);
         let notif_title = Label::new(Some("Notifikasi"));
