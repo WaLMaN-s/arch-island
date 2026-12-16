@@ -563,16 +563,18 @@ pub fn build_ui(app: &Application) {
     let hdr_spacer = GtkBox::new(Orientation::Horizontal, 0);
     hdr_spacer.set_hexpand(true);
 
-    // Power Menu
+    // Power Menu (with full keyboard loop: Kuliah -> Right -> Power -> Right -> Controls, plus Up/Down/Enter/P)
     let power_btn = Button::with_label("⏻");
     power_btn.add_css_class("header-circle-btn");
     power_btn.set_cursor_from_name(Some("pointer"));
-    power_btn.set_tooltip_text(Some("Menu Daya"));
+    power_btn.set_tooltip_text(Some("Menu Daya (Panah → dari Kuliah / ← dari Controls / tombol P)"));
 
     let power_pop = Popover::new();
     power_pop.set_parent(&power_btn);
     let power_col = GtkBox::new(Orientation::Vertical, 4);
     let pending_power: Rc<RefCell<Option<&'static str>>> = Rc::new(RefCell::new(None));
+    let power_focus_idx: Rc<RefCell<usize>> = Rc::new(RefCell::new(0));
+    let mut power_items_vec: Vec<(&'static str, &'static str, &'static str, Button)> = Vec::new();
 
     for (key, default_lbl, confirm_lbl, danger) in [
         ("lock", "🔒 Lock Screen", "Yakin Lock?", false),
@@ -582,43 +584,98 @@ pub fn build_ui(app: &Application) {
     ] {
         let b = Button::with_label(default_lbl);
         b.add_css_class("pill-btn");
+        b.set_cursor_from_name(Some("pointer"));
         if danger {
             b.add_css_class("danger");
         }
+        power_col.append(&b);
+        power_items_vec.push((key, default_lbl, confirm_lbl, b));
+    }
+    let power_items = Rc::new(power_items_vec);
+
+    let reset_power_labels: Rc<dyn Fn()> = {
         let pp = pending_power.clone();
+        let items = power_items.clone();
+        Rc::new(move || {
+            *pp.borrow_mut() = None;
+            for (_, def_lbl, _, btn) in items.iter() {
+                btn.set_label(def_lbl);
+            }
+        })
+    };
+
+    let sync_power_focus: Rc<dyn Fn()> = {
+        let idx = power_focus_idx.clone();
+        let items = power_items.clone();
+        Rc::new(move || {
+            let cur = *idx.borrow();
+            for (i, (_, _, _, btn)) in items.iter().enumerate() {
+                if i == cur {
+                    btn.add_css_class("pow-focused");
+                } else {
+                    btn.remove_css_class("pow-focused");
+                }
+            }
+        })
+    };
+
+    for (i, &(key, default_lbl, confirm_lbl, ref b)) in power_items.iter().enumerate() {
+        let pp = pending_power.clone();
+        let pfi = power_focus_idx.clone();
+        let reset = reset_power_labels.clone();
+        let sync_pf = sync_power_focus.clone();
         let pop = power_pop.clone();
         let col_fn = collapse_fn.clone();
         b.connect_clicked(move |btn| {
+            *pfi.borrow_mut() = i;
+            sync_pf();
             let confirmed = *pp.borrow() == Some(key);
             if !confirmed {
+                reset();
                 *pp.borrow_mut() = Some(key);
                 btn.set_label(confirm_lbl);
                 return;
             }
-            *pp.borrow_mut() = None;
-            btn.set_label(default_lbl);
+            reset();
             pop.popdown();
             col_fn();
             window_ops::execute_power_action(key);
+            let _ = default_lbl;
         });
-        power_col.append(&b);
     }
     power_pop.set_child(Some(&power_col));
 
-    {
+    let open_power_menu_fn: Rc<dyn Fn()> = {
         let pop = power_pop.clone();
-        let pp = pending_power.clone();
+        let pbtn = power_btn.clone();
+        let pfi = power_focus_idx.clone();
+        let reset = reset_power_labels.clone();
+        let sync_pf = sync_power_focus.clone();
         let lock = set_modal_lock.clone();
-        power_btn.connect_clicked(move |_| {
-            *pp.borrow_mut() = None;
+        Rc::new(move || {
+            reset();
+            *pfi.borrow_mut() = 0;
+            sync_pf();
+            pbtn.add_css_class("active");
             lock(true);
             pop.popup();
-        });
+        })
+    };
+
+    {
+        let open_pm = open_power_menu_fn.clone();
+        power_btn.connect_clicked(move |_| open_pm());
     }
     {
         let lock = set_modal_lock.clone();
+        let pbtn = power_btn.clone();
+        let reset = reset_power_labels.clone();
+        let win = window.clone();
         power_pop.connect_closed(move |_| {
+            reset();
+            pbtn.remove_css_class("active");
             lock(false);
+            gtk4::prelude::GtkWindowExt::set_focus(&win, gtk4::Widget::NONE);
         });
     }
 
@@ -1202,18 +1259,101 @@ pub fn build_ui(app: &Application) {
         widget.add_controller(m);
     }
 
-    // Keyboard shortcuts (Capture phase: direct Left/Right tab switch WITHOUT pressing Enter, Esc to collapse)
-    let key_ctrl = EventControllerKey::new();
-    key_ctrl.set_propagation_phase(gtk4::PropagationPhase::Capture);
-    {
+    // Shared direct tab switcher (used by both window and power popover keyboard navigation)
+    let switch_to_tab: Rc<dyn Fn(ExpandedTab)> = {
         let st = state.clone();
-        let col = collapse_fn.clone();
         let sync = call_sync.clone();
         let mv = music_view.clone();
         let cv = control_view.clone();
         let tr_h = trigger_heavy_refresh.clone();
         let win = window.clone();
+        Rc::new(move |target| {
+            {
+                let mut d = st.borrow_mut();
+                d.tab = target;
+                d.selected_notification = None;
+                if target != ExpandedTab::Music {
+                    d.is_lyrics_open = false;
+                    mv.close_lyrics();
+                }
+                if target != ExpandedTab::Controls {
+                    cv.stop_active_scanners();
+                }
+            }
+            gtk4::prelude::GtkWindowExt::set_focus(&win, gtk4::Widget::NONE);
+            if target == ExpandedTab::Controls {
+                tr_h();
+            }
+            sync();
+        })
+    };
+
+    // Power Popover keyboard handler (Up/Down/Enter to pick action, Left -> Kuliah, Right -> Controls, Esc -> close)
+    let pop_key_ctrl = EventControllerKey::new();
+    pop_key_ctrl.set_propagation_phase(gtk4::PropagationPhase::Capture);
+    {
         let pop = power_pop.clone();
+        let pfi = power_focus_idx.clone();
+        let items = power_items.clone();
+        let reset = reset_power_labels.clone();
+        let sync_pf = sync_power_focus.clone();
+        let sw = switch_to_tab.clone();
+        pop_key_ctrl.connect_key_pressed(move |_, key, _, _| {
+            if !pop.is_visible() {
+                return glib::Propagation::Proceed;
+            }
+            match key {
+                gtk4::gdk::Key::Down => {
+                    reset();
+                    let len = items.len();
+                    *pfi.borrow_mut() = (*pfi.borrow() + 1) % len;
+                    sync_pf();
+                    glib::Propagation::Stop
+                }
+                gtk4::gdk::Key::Up => {
+                    reset();
+                    let len = items.len();
+                    *pfi.borrow_mut() = (*pfi.borrow() + len - 1) % len;
+                    sync_pf();
+                    glib::Propagation::Stop
+                }
+                gtk4::gdk::Key::Return | gtk4::gdk::Key::KP_Enter => {
+                    let idx = *pfi.borrow();
+                    if let Some((_, _, _, btn)) = items.get(idx) {
+                        btn.emit_clicked();
+                    }
+                    glib::Propagation::Stop
+                }
+                gtk4::gdk::Key::Right => {
+                    pop.popdown();
+                    sw(ExpandedTab::Controls);
+                    glib::Propagation::Stop
+                }
+                gtk4::gdk::Key::Left => {
+                    pop.popdown();
+                    sw(ExpandedTab::Kuliah);
+                    glib::Propagation::Stop
+                }
+                gtk4::gdk::Key::Escape => {
+                    pop.popdown();
+                    glib::Propagation::Stop
+                }
+                _ => glib::Propagation::Proceed,
+            }
+        });
+    }
+    power_pop.add_controller(pop_key_ctrl);
+
+    // Keyboard shortcuts (Capture phase: Controls <-> Music <-> Tasks <-> Kuliah <-> Power, plus 'P' & Esc)
+    let key_ctrl = EventControllerKey::new();
+    key_ctrl.set_propagation_phase(gtk4::PropagationPhase::Capture);
+    {
+        let st = state.clone();
+        let col = collapse_fn.clone();
+        let win = window.clone();
+        let pop = power_pop.clone();
+        let open_pm = open_power_menu_fn.clone();
+        let sw = switch_to_tab.clone();
         const CYCLE_TABS: [ExpandedTab; 4] = [
             ExpandedTab::Controls,
             ExpandedTab::Music,
@@ -1234,51 +1374,59 @@ pub fn build_ui(app: &Application) {
                 return glib::Propagation::Stop;
             }
 
-            if key == gtk4::gdk::Key::Right || key == gtk4::gdk::Key::Left {
-                // Keep normal arrow behavior ONLY when typing inside a text input
-                if let Some(fw) = gtk4::prelude::GtkWindowExt::focus(&win) {
-                    if fw.is::<gtk4::Text>()
+            // Keep normal keyboard behavior ONLY when typing inside a text input
+            let in_text_input = gtk4::prelude::GtkWindowExt::focus(&win)
+                .map(|fw| {
+                    fw.is::<gtk4::Text>()
                         || fw.is::<gtk4::Entry>()
                         || fw.is::<gtk4::PasswordEntry>()
-                    {
-                        return glib::Propagation::Proceed;
-                    }
-                }
+                })
+                .unwrap_or(false);
+            if in_text_input {
+                return glib::Propagation::Proceed;
+            }
 
+            if (key == gtk4::gdk::Key::p || key == gtk4::gdk::Key::P) && !pop.is_visible() {
+                open_pm();
+                return glib::Propagation::Stop;
+            }
+
+            if key == gtk4::gdk::Key::Right || key == gtk4::gdk::Key::Left {
                 if pop.is_visible() {
                     pop.popdown();
-                }
-
-                let next_tab = {
-                    let mut d = st.borrow_mut();
-                    let cur_idx = CYCLE_TABS
-                        .iter()
-                        .position(|&t| t == d.tab)
-                        .unwrap_or(0);
-                    let next_idx = if key == gtk4::gdk::Key::Right {
-                        (cur_idx + 1) % CYCLE_TABS.len()
+                    sw(if key == gtk4::gdk::Key::Right {
+                        ExpandedTab::Controls
                     } else {
-                        (cur_idx + CYCLE_TABS.len() - 1) % CYCLE_TABS.len()
-                    };
-                    let target = CYCLE_TABS[next_idx];
-                    d.tab = target;
-                    d.selected_notification = None;
-                    if target != ExpandedTab::Music {
-                        d.is_lyrics_open = false;
-                        mv.close_lyrics();
-                    }
-                    if target != ExpandedTab::Controls {
-                        cv.stop_active_scanners();
-                    }
-                    target
-                };
-
-                // Clear button focus ring so arrows never get stuck on a header button
-                gtk4::prelude::GtkWindowExt::set_focus(&win, gtk4::Widget::NONE);
-                if next_tab == ExpandedTab::Controls {
-                    tr_h();
+                        ExpandedTab::Kuliah
+                    });
+                    return glib::Propagation::Stop;
                 }
-                sync();
+
+                let cur_tab = st.borrow().tab;
+                if cur_tab == ExpandedTab::Notification {
+                    sw(ExpandedTab::Controls);
+                    return glib::Propagation::Stop;
+                }
+
+                let cur_idx = CYCLE_TABS
+                    .iter()
+                    .position(|&t| t == cur_tab)
+                    .unwrap_or(0);
+
+                if key == gtk4::gdk::Key::Right {
+                    if cur_idx == CYCLE_TABS.len() - 1 {
+                        // From Kuliah -> Right opens Power Menu!
+                        open_pm();
+                    } else {
+                        sw(CYCLE_TABS[cur_idx + 1]);
+                    }
+                } else if cur_idx == 0 {
+                    // From Controls -> Left opens Power Menu!
+                    open_pm();
+                } else {
+                    sw(CYCLE_TABS[cur_idx - 1]);
+                }
+
                 return glib::Propagation::Stop;
             }
 
