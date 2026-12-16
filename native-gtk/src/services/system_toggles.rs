@@ -1,8 +1,54 @@
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct BluetoothPref {
+    desired_enabled: bool,
+}
+
+fn bt_pref_path() -> PathBuf {
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".into());
+    PathBuf::from(home)
+        .join(".config")
+        .join("arch-island")
+        .join("bluetooth.json")
+}
+
+/// Default is FALSE so Bluetooth stays OFF unless the user explicitly turns it ON!
+pub fn load_bluetooth_pref() -> bool {
+    if let Ok(raw) = fs::read_to_string(bt_pref_path()) {
+        if let Ok(p) = serde_json::from_str::<BluetoothPref>(&raw) {
+            return p.desired_enabled;
+        }
+    }
+    false
+}
+
+fn save_bluetooth_pref(enabled: bool) {
+    let path = bt_pref_path();
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    if let Ok(json) = serde_json::to_string_pretty(&BluetoothPref {
+        desired_enabled: enabled,
+    }) {
+        let _ = fs::write(path, json);
+    }
+}
+
+/// Enforced once at arch-island startup: if user has NOT enabled Bluetooth (default: OFF),
+/// cleanly power off & rfkill-block Bluetooth so BlueZ AutoEnable / blueman won't leave it on!
+pub fn enforce_bluetooth_startup_pref() {
+    std::thread::spawn(|| {
+        if !load_bluetooth_pref() {
+            let _ = Command::new("bluetoothctl").args(["power", "off"]).output();
+            let _ = Command::new("rfkill").args(["block", "bluetooth"]).output();
+        }
+    });
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BluetoothDevice {
@@ -131,20 +177,35 @@ pub fn get_bluetooth_state() -> BluetoothState {
 }
 
 pub fn toggle_bluetooth(enabled: bool) -> Result<(), String> {
-    let arg = if enabled { "on" } else { "off" };
-    let output = Command::new("bluetoothctl")
-        .args(["power", arg])
-        .output()
-        .map_err(|e| e.to_string())?;
-
-    if output.status.success() {
-        Ok(())
+    save_bluetooth_pref(enabled);
+    if enabled {
+        let _ = Command::new("rfkill").args(["unblock", "bluetooth"]).output();
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let output = Command::new("bluetoothctl")
+            .args(["power", "on"])
+            .output()
+            .map_err(|e| e.to_string())?;
+        if output.status.success() {
+            Ok(())
+        } else {
+            Err(String::from_utf8_lossy(&output.stderr).to_string())
+        }
     } else {
-        Err(String::from_utf8_lossy(&output.stderr).to_string())
+        let _ = Command::new("bluetoothctl").args(["power", "off"]).output();
+        let output = Command::new("rfkill")
+            .args(["block", "bluetooth"])
+            .output()
+            .map_err(|e| e.to_string())?;
+        if output.status.success() {
+            Ok(())
+        } else {
+            Err(String::from_utf8_lossy(&output.stderr).to_string())
+        }
     }
 }
 
 pub fn connect_bluetooth(mac: String) -> Result<(), String> {
+    let _ = toggle_bluetooth(true);
     let _ = Command::new("bluetoothctl").args(["trust", &mac]).output();
     let output = Command::new("bluetoothctl")
         .args(["connect", &mac])
@@ -173,36 +234,53 @@ pub fn disconnect_bluetooth(mac: String) -> Result<(), String> {
     }
 }
 
+/// Airplane mode is true only when ALL wireless radios (Wi-Fi + Bluetooth) are soft-blocked,
+/// so blocking Bluetooth alone does NOT falsely trigger Airplane Mode!
 pub fn get_airplane_mode() -> bool {
     if let Ok(output) = Command::new("rfkill").arg("list").output() {
         let stdout = String::from_utf8_lossy(&output.stdout);
-        let mut has_blocked = false;
-        let mut total = 0;
+        let mut blocked = 0usize;
+        let mut total = 0usize;
         for line in stdout.lines() {
             let trimmed = line.trim();
-            if trimmed.starts_with("Soft blocked: yes") {
-                has_blocked = true;
-            }
             if trimmed.starts_with("Soft blocked:") {
                 total += 1;
+                if trimmed.contains("yes") {
+                    blocked += 1;
+                }
             }
         }
-        return has_blocked && total > 0;
+        return total > 0 && blocked == total;
     }
     false
 }
 
 pub fn toggle_airplane_mode(enabled: bool) -> Result<(), String> {
-    let arg = if enabled { "block" } else { "unblock" };
-    let output = Command::new("rfkill")
-        .args([arg, "all"])
-        .output()
-        .map_err(|e| e.to_string())?;
-
-    if output.status.success() {
-        Ok(())
+    if enabled {
+        let output = Command::new("rfkill")
+            .args(["block", "all"])
+            .output()
+            .map_err(|e| e.to_string())?;
+        if output.status.success() {
+            Ok(())
+        } else {
+            Err(String::from_utf8_lossy(&output.stderr).to_string())
+        }
     } else {
-        Err(String::from_utf8_lossy(&output.stderr).to_string())
+        // Unblock Wi-Fi; keep Bluetooth OFF unless the user explicitly turned it ON!
+        let output = Command::new("rfkill")
+            .args(["unblock", "wifi"])
+            .output()
+            .map_err(|e| e.to_string())?;
+        if load_bluetooth_pref() {
+            let _ = Command::new("rfkill").args(["unblock", "bluetooth"]).output();
+            let _ = Command::new("bluetoothctl").args(["power", "on"]).output();
+        }
+        if output.status.success() {
+            Ok(())
+        } else {
+            Err(String::from_utf8_lossy(&output.stderr).to_string())
+        }
     }
 }
 

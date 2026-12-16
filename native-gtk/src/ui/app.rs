@@ -1446,6 +1446,7 @@ pub fn build_ui(app: &Application) {
     }
 
     // === START BACKGROUND SERVICES ===
+    system_toggles::enforce_bluetooth_startup_pref();
     let (evt_tx, evt_rx) = mpsc::channel::<AppEvent>();
     notifications::start_notification_monitor(evt_tx.clone());
     hardware::start_hardware_monitor(evt_tx);
