@@ -76,6 +76,7 @@ pub struct AppData {
     pub has_modal_open: bool,
     pub is_lyrics_open: bool,
     pub screen_width: i32,
+    pub controls_target_size: (i32, i32),
     pub tasks_target_h: i32,
     pub kuliah_target_h: i32,
 
@@ -109,6 +110,7 @@ impl Default for AppData {
             has_modal_open: false,
             is_lyrics_open: false,
             screen_width: 1920,
+            controls_target_size: (450, 356),
             tasks_target_h: 220,
             kuliah_target_h: 240,
             media: None,

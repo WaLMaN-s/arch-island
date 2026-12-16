@@ -30,6 +30,7 @@ pub struct ControlCallbacks {
     pub on_display_changed: Rc<dyn Fn()>,
     pub on_recorder_changed: Rc<dyn Fn()>,
     pub on_set_window_visible: Rc<dyn Fn(bool)>,
+    pub on_size_change: Rc<dyn Fn(i32, i32)>,
 }
 
 pub struct ControlCenterView {
@@ -89,6 +90,13 @@ pub struct ControlCenterView {
     cam_stop: Rc<RefCell<Option<Arc<AtomicBool>>>>,
     cam_running: Rc<RefCell<bool>>,
     cam_toggle_btn: Button,
+    // Dynamic size tracking across all Control Center subpages
+    wf_count: Rc<RefCell<usize>>,
+    wf_pw_open: Rc<RefCell<bool>>,
+    bt_count: Rc<RefCell<usize>>,
+    main_extra_h: Rc<RefCell<i32>>,
+    disp_has_profiles: Rc<RefCell<bool>>,
+    recalc_size: Rc<dyn Fn()>,
     updating_sliders: Rc<RefCell<bool>>,
     on_open_notif: Rc<dyn Fn(NotificationPayload)>,
 }
@@ -140,10 +148,64 @@ impl ControlCenterView {
         let updating_sliders = Rc::new(RefCell::new(false));
         let cam_stop: Rc<RefCell<Option<Arc<AtomicBool>>>> = Rc::new(RefCell::new(None));
         let cam_running: Rc<RefCell<bool>> = Rc::new(RefCell::new(false));
+        let wf_count: Rc<RefCell<usize>> = Rc::new(RefCell::new(0));
+        let wf_pw_open: Rc<RefCell<bool>> = Rc::new(RefCell::new(false));
+        let bt_count: Rc<RefCell<usize>> = Rc::new(RefCell::new(0));
+        let main_extra_h: Rc<RefCell<i32>> = Rc::new(RefCell::new(0));
+        let disp_has_profiles: Rc<RefCell<bool>> = Rc::new(RefCell::new(false));
+
+        let recalc_size: Rc<dyn Fn()> = {
+            let st = stack.clone();
+            let wfc = wf_count.clone();
+            let wfp = wf_pw_open.clone();
+            let btc = bt_count.clone();
+            let meh = main_extra_h.clone();
+            let dhp = disp_has_profiles.clone();
+            let cb_sz = cb.on_size_change.clone();
+            Rc::new(move || {
+                let page = st
+                    .visible_child_name()
+                    .map(|g| g.to_string())
+                    .unwrap_or_else(|| "main".to_string());
+                let (w, h) = match page.as_str() {
+                    "wifi" => {
+                        let cnt = *wfc.borrow();
+                        let pw_h = if *wfp.borrow() { 36 } else { 0 };
+                        let list_h = if cnt == 0 { 44 } else { (cnt as i32) * 38 + 10 };
+                        (436, (68 + 34 + 22 + pw_h + list_h).clamp(186, 396))
+                    }
+                    "wifi_qr_share" => (420, 276),
+                    "wifi_qr_scan" => (426, 326),
+                    "bluetooth" => {
+                        let cnt = *btc.borrow();
+                        let list_h = if cnt == 0 { 44 } else { (cnt as i32) * 40 + 10 };
+                        (412, (68 + 34 + list_h).clamp(168, 380))
+                    }
+                    "display" => {
+                        let extra = if *dhp.borrow() { 34 } else { 0 };
+                        (434, 294 + extra)
+                    }
+                    "recorder" => (436, 352),
+                    _ => {
+                        // Main controls page: tight fit when idle, expands cleanly for projector/USB/notifs
+                        let base = 68 + 40 + 106 + 82 + 28;
+                        (450, (base + *meh.borrow()).clamp(336, 412))
+                    }
+                };
+                cb_sz(w, h);
+            })
+        };
+
+        {
+            let rs = recalc_size.clone();
+            stack.connect_visible_child_name_notify(move |_| rs());
+        }
 
         // === PAGE 1: MAIN SCROLLABLE CONTROL PAGE ===
         let scroll = ScrolledWindow::new();
         scroll.set_vexpand(true);
+        scroll.set_min_content_height(0);
+        scroll.set_propagate_natural_height(false);
         scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
 
         let main_col = GtkBox::new(Orientation::Vertical, 6);
@@ -504,6 +566,8 @@ impl ControlCenterView {
 
         let wf_scroll = ScrolledWindow::new();
         wf_scroll.set_vexpand(true);
+        wf_scroll.set_min_content_height(0);
+        wf_scroll.set_propagate_natural_height(false);
         wf_scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
         let wf_list = GtkBox::new(Orientation::Vertical, 4);
         wf_scroll.set_child(Some(&wf_list));
@@ -721,6 +785,8 @@ impl ControlCenterView {
 
         let bt_scroll = ScrolledWindow::new();
         bt_scroll.set_vexpand(true);
+        bt_scroll.set_min_content_height(0);
+        bt_scroll.set_propagate_natural_height(false);
         bt_scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
         let bt_list_box = GtkBox::new(Orientation::Vertical, 5);
         bt_scroll.set_child(Some(&bt_list_box));
@@ -1302,8 +1368,13 @@ impl ControlCenterView {
             let pw_row = wf_pw_row.clone();
             let sel = selected_ssid.clone();
             let req_ref = cb.on_request_refresh.clone();
+            let wfc = wf_count.clone();
+            let wfp = wf_pw_open.clone();
+            let rs = recalc_size.clone();
             Rc::new(move || {
                 status.set_text("Memindai Wi-Fi...");
+                *wfc.borrow_mut() = 0;
+                rs();
                 while let Some(c) = list.first_child() {
                     list.remove(&c);
                 }
@@ -1316,8 +1387,12 @@ impl ControlCenterView {
                 let pw_c = pw_row.clone();
                 let sel_c = sel.clone();
                 let ref_c = req_ref.clone();
+                let wfc2 = wfc.clone();
+                let wfp2 = wfp.clone();
+                let rs2 = rs.clone();
                 glib::timeout_add_local(std::time::Duration::from_millis(80), move || {
                     if let Ok(nets) = rx.try_recv() {
+                        *wfc2.borrow_mut() = nets.len();
                         status_c.set_text(&format!("Ditemukan {} jaringan", nets.len()));
                         for net in nets {
                             let row = GtkBox::new(Orientation::Horizontal, 6);
@@ -1364,15 +1439,20 @@ impl ControlCenterView {
                                 let sel2 = sel_c.clone();
                                 let pw2 = pw_c.clone();
                                 let st2 = status_c.clone();
+                                let wfp3 = wfp2.clone();
+                                let rs3 = rs2.clone();
                                 pick.connect_clicked(move |_| {
                                     *sel2.borrow_mut() = Some(ssid_v.clone());
                                     st2.set_text(&format!("Terpilih: {}", ssid_v));
                                     pw2.set_visible(true);
+                                    *wfp3.borrow_mut() = true;
+                                    rs3();
                                 });
                                 row.append(&pick);
                             }
                             list_c.append(&row);
                         }
+                        rs2();
                         return glib::ControlFlow::Break;
                     }
                     glib::ControlFlow::Continue
@@ -1398,10 +1478,12 @@ impl ControlCenterView {
             let st = stack.clone();
             let lock = cb.set_modal_lock.clone();
             let pw = wf_pw_row.clone();
+            let wfp = wf_pw_open.clone();
             let stop_cam = stop_webcam.clone();
             wf_back.connect_clicked(move |_| {
                 stop_cam();
                 pw.set_visible(false);
+                *wfp.borrow_mut() = false;
                 lock(false);
                 st.set_visible_child_name("main");
             });
@@ -1954,6 +2036,12 @@ impl ControlCenterView {
             cam_stop,
             cam_running,
             cam_toggle_btn,
+            wf_count,
+            wf_pw_open,
+            bt_count,
+            main_extra_h,
+            disp_has_profiles,
+            recalc_size,
             updating_sliders,
             on_open_notif: cb.on_open_notif,
         }
@@ -2243,13 +2331,16 @@ impl ControlCenterView {
         }
 
         // Bluetooth devices subpage list
+        *self.bt_count.borrow_mut() = data.bluetooth.devices.len();
+        *self.disp_has_profiles.borrow_mut() = !data.display.autorandr_profiles.is_empty();
         while let Some(c) = self.bt_list_box.first_child() {
             self.bt_list_box.remove(&c);
         }
         if data.bluetooth.devices.is_empty() {
             let empty = Label::new(Some("Tidak ada perangkat Bluetooth tersimpan"));
             empty.add_css_class("sub-label");
-            empty.set_margin_top(16);
+            empty.set_margin_top(10);
+            empty.set_margin_bottom(6);
             self.bt_list_box.append(&empty);
         } else {
             for dev in &data.bluetooth.devices {
@@ -2332,5 +2423,19 @@ impl ControlCenterView {
                 self.notif_hist_box.append(&row);
             }
         }
+
+        // Update dynamic main page height based on projector banner, USB/printers, and notifications
+        let mut extra_h: i32 = 0;
+        if data.display.external_name.is_some() {
+            extra_h += 50;
+        }
+        extra_h += ((data.usb_drives.len() + data.printers.len()) as i32) * 38;
+        if data.notifications.is_empty() {
+            extra_h += 24;
+        } else {
+            extra_h += (data.notifications.len().min(3) as i32) * 40;
+        }
+        *self.main_extra_h.borrow_mut() = extra_h;
+        (self.recalc_size)();
     }
 }

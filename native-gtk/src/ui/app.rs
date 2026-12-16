@@ -78,10 +78,13 @@ fn classify_notification(p: &NotificationPayload) -> &'static str {
     }
 }
 
-/// Target card size (inner visible glass card) per tab (Tasks & Kuliah dynamically fit content!)
+/// Target card size (inner visible glass card) per tab (Controls subpages, Tasks & Kuliah dynamically fit content!)
 fn card_dimensions_for(data: &AppData) -> (i32, i32) {
     match data.tab {
-        ExpandedTab::Controls => (450, 386),
+        ExpandedTab::Controls => (
+            data.controls_target_size.0.clamp(380, 480),
+            data.controls_target_size.1.clamp(165, 412),
+        ),
         ExpandedTab::Tasks => (424, data.tasks_target_h.clamp(182, 396)),
         ExpandedTab::Kuliah => (462, data.kuliah_target_h.clamp(210, 412)),
         ExpandedTab::Notification => (444, 296),
@@ -767,6 +770,25 @@ pub fn build_ui(app: &Application) {
         on_display_changed: on_display_changed.clone(),
         on_recorder_changed,
         on_set_window_visible,
+        on_size_change: {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            Rc::new(move |w, h| {
+                let changed = {
+                    let mut d = st.borrow_mut();
+                    if d.controls_target_size != (w, h) {
+                        d.controls_target_size = (w, h);
+                        d.mode == IslandMode::Expanded && d.tab == ExpandedTab::Controls
+                    } else {
+                        false
+                    }
+                };
+                if changed {
+                    let s2 = sync.clone();
+                    glib::idle_add_local_once(move || s2());
+                }
+            })
+        },
     }));
     {
         let cv = control_view.clone();
