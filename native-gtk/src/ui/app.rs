@@ -4,6 +4,7 @@ use crate::services::{
     quick_extras, screen_recorder, storage, system_stats, system_toggles, window_ops, x11, AppEvent,
 };
 use crate::ui::{
+    clipboard::ClipboardView,
     compact::{CompactCallbacks, CompactWidgets},
     control_center::{ControlCallbacks, ControlCenterView},
     music::MusicView,
@@ -80,21 +81,26 @@ fn classify_notification(p: &NotificationPayload) -> &'static str {
     }
 }
 
-/// Target card size (inner visible glass card) per tab (Controls subpages, Tasks & Kuliah dynamically fit content!)
+/// Target card size (inner visible glass card) per tab (Controls subpages, Tasks, Kuliah & Clip dynamically fit content!)
 fn card_dimensions_for(data: &AppData) -> (i32, i32) {
     match data.tab {
         ExpandedTab::Controls => (
-            data.controls_target_size.0.clamp(380, 480),
+            data.controls_target_size.0.clamp(424, 480),
             data.controls_target_size.1.clamp(165, 424),
         ),
-        ExpandedTab::Tasks => (424, data.tasks_target_h.clamp(182, 396)),
+        ExpandedTab::Tasks => (428, data.tasks_target_h.clamp(182, 396)),
         ExpandedTab::Kuliah => (462, data.kuliah_target_h.clamp(210, 412)),
+        ExpandedTab::Clipboard => {
+            let cnt = data.clipboard_history.len();
+            let list_h = if cnt == 0 { 44 } else { (cnt as i32) * 46 + 10 };
+            (436, (68 + 30 + 20 + list_h).clamp(178, 396))
+        }
         ExpandedTab::Notification => (444, 296),
         ExpandedTab::Music => {
             if data.is_lyrics_open {
                 (480, 412)
             } else {
-                (400, 210)
+                (424, 210)
             }
         }
     }
@@ -563,20 +569,23 @@ pub fn build_ui(app: &Application) {
     btn_tab_tasks.add_css_class("tab-btn");
     let btn_tab_kuliah = Button::with_label("🎓 Kuliah");
     btn_tab_kuliah.add_css_class("tab-btn");
+    let btn_tab_clip = Button::with_label("📋 Clip");
+    btn_tab_clip.add_css_class("tab-btn");
 
     tab_pill_box.append(&btn_tab_ctrl);
     tab_pill_box.append(&btn_tab_music);
     tab_pill_box.append(&btn_tab_tasks);
     tab_pill_box.append(&btn_tab_kuliah);
+    tab_pill_box.append(&btn_tab_clip);
 
     let hdr_spacer = GtkBox::new(Orientation::Horizontal, 0);
     hdr_spacer.set_hexpand(true);
 
-    // Power Menu (with full keyboard loop: Kuliah -> Right -> Power -> Right -> Controls, plus Up/Down/Enter/P)
+    // Power Menu (with full keyboard loop: Clip -> Right -> Power -> Right -> Controls, plus Up/Down/Enter/P)
     let power_btn = Button::with_label("⏻");
     power_btn.add_css_class("header-circle-btn");
     power_btn.set_cursor_from_name(Some("pointer"));
-    power_btn.set_tooltip_text(Some("Menu Daya (Panah → dari Kuliah / ← dari Controls / tombol P)"));
+    power_btn.set_tooltip_text(Some("Menu Daya (Panah → dari Clip / ← dari Controls / tombol P)"));
 
     let power_pop = Popover::new();
     power_pop.set_parent(&power_btn);
@@ -889,37 +898,6 @@ pub fn build_ui(app: &Application) {
                 glib::timeout_add_local_once(Duration::from_millis(350), move || tr2());
             })
         },
-        on_copy_clipboard_item: {
-            let push = push_clipboard_text.clone();
-            Rc::new(move |text: String| {
-                if let Some(dpy) = Display::default() {
-                    dpy.clipboard().set_text(&text);
-                }
-                push(text);
-            })
-        },
-        on_remove_clipboard_item: {
-            let st = state.clone();
-            let sync = call_sync.clone();
-            Rc::new(move |idx: usize| {
-                {
-                    let mut d = st.borrow_mut();
-                    if idx < d.clipboard_history.len() {
-                        d.clipboard_history.remove(idx);
-                    }
-                }
-                sync();
-            })
-        },
-        on_clear_clipboard: {
-            let st = state.clone();
-            let sync = call_sync.clone();
-            Rc::new(move || {
-                st.borrow_mut().clipboard_history.clear();
-                sync();
-            })
-        },
-        on_refresh_clipboard: read_system_clipboard.clone(),
         on_size_change: {
             let st = state.clone();
             let sync = call_sync.clone();
@@ -996,6 +974,39 @@ pub fn build_ui(app: &Application) {
             }
         })
     }));
+
+    let clipboard_view = Rc::new(ClipboardView::new(
+        {
+            let push = push_clipboard_text.clone();
+            Rc::new(move |text: String| {
+                if let Some(dpy) = Display::default() {
+                    dpy.clipboard().set_text(&text);
+                }
+                push(text);
+            })
+        },
+        {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            Rc::new(move |idx: usize| {
+                {
+                    let mut d = st.borrow_mut();
+                    if idx < d.clipboard_history.len() {
+                        d.clipboard_history.remove(idx);
+                    }
+                }
+                sync();
+            })
+        },
+        {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            Rc::new(move || {
+                st.borrow_mut().clipboard_history.clear();
+                sync();
+            })
+        },
+    ));
 
     // Notification Detail Pane
     let notif_detail_page = GtkBox::new(Orientation::Vertical, 7);
@@ -1087,6 +1098,7 @@ pub fn build_ui(app: &Application) {
     tab_stack.add_named(&music_view.root, Some("music"));
     tab_stack.add_named(&tasks_view.root, Some("tasks"));
     tab_stack.add_named(&schedule_view.root, Some("kuliah"));
+    tab_stack.add_named(&clipboard_view.root, Some("clipboard"));
     tab_stack.add_named(&notif_detail_page, Some("notification"));
 
     for (btn, tab) in [
@@ -1094,12 +1106,15 @@ pub fn build_ui(app: &Application) {
         (&btn_tab_music, ExpandedTab::Music),
         (&btn_tab_tasks, ExpandedTab::Tasks),
         (&btn_tab_kuliah, ExpandedTab::Kuliah),
+        (&btn_tab_clip, ExpandedTab::Clipboard),
     ] {
         let st = state.clone();
         let sync = call_sync.clone();
         let mv = music_view.clone();
         let cv = control_view.clone();
+        let clv = clipboard_view.clone();
         let tr_h = trigger_heavy_refresh.clone();
+        let rd_cb = read_system_clipboard.clone();
         btn.connect_clicked(move |_| {
             {
                 let mut d = st.borrow_mut();
@@ -1115,6 +1130,9 @@ pub fn build_ui(app: &Application) {
             }
             if tab == ExpandedTab::Controls {
                 tr_h();
+            } else if tab == ExpandedTab::Clipboard {
+                clv.reset_hint();
+                rd_cb();
             }
             sync();
         });
@@ -1176,6 +1194,7 @@ pub fn build_ui(app: &Application) {
         let cw = compact_widgets.clone();
         let cv = control_view.clone();
         let mv = music_view.clone();
+        let clv = clipboard_view.clone();
         let lg = last_win_geom.clone();
         let lm = last_mode.clone();
         let rt_check = retract_timer.clone();
@@ -1184,6 +1203,7 @@ pub fn build_ui(app: &Application) {
         let b_mus = btn_tab_music.clone();
         let b_tsk = btn_tab_tasks.clone();
         let b_kul = btn_tab_kuliah.clone();
+        let b_clp = btn_tab_clip.clone();
         let nd_app = nd_app_lbl.clone();
         let nd_t = nd_title.clone();
         let nd_b = nd_body.clone();
@@ -1279,6 +1299,7 @@ pub fn build_ui(app: &Application) {
                         (&b_mus, ExpandedTab::Music),
                         (&b_tsk, ExpandedTab::Tasks),
                         (&b_kul, ExpandedTab::Kuliah),
+                        (&b_clp, ExpandedTab::Clipboard),
                     ] {
                         if data.tab == tab {
                             btn.add_css_class("active");
@@ -1301,6 +1322,10 @@ pub fn build_ui(app: &Application) {
                         }
                         ExpandedTab::Kuliah => {
                             tstack.set_visible_child_name("kuliah");
+                        }
+                        ExpandedTab::Clipboard => {
+                            clv.update(&data);
+                            tstack.set_visible_child_name("clipboard");
                         }
                         ExpandedTab::Notification => {
                             if let Some(ref sel) = data.selected_notification {
@@ -1437,7 +1462,9 @@ pub fn build_ui(app: &Application) {
         let sync = call_sync.clone();
         let mv = music_view.clone();
         let cv = control_view.clone();
+        let clv = clipboard_view.clone();
         let tr_h = trigger_heavy_refresh.clone();
+        let rd_cb = read_system_clipboard.clone();
         let win = window.clone();
         Rc::new(move |target| {
             {
@@ -1455,6 +1482,9 @@ pub fn build_ui(app: &Application) {
             gtk4::prelude::GtkWindowExt::set_focus(&win, gtk4::Widget::NONE);
             if target == ExpandedTab::Controls {
                 tr_h();
+            } else if target == ExpandedTab::Clipboard {
+                clv.reset_hint();
+                rd_cb();
             }
             sync();
         })
@@ -1505,7 +1535,7 @@ pub fn build_ui(app: &Application) {
                 }
                 gtk4::gdk::Key::Left => {
                     pop.popdown();
-                    sw(ExpandedTab::Kuliah);
+                    sw(ExpandedTab::Clipboard);
                     glib::Propagation::Stop
                 }
                 gtk4::gdk::Key::Escape => {
@@ -1528,11 +1558,12 @@ pub fn build_ui(app: &Application) {
         let pop = power_pop.clone();
         let open_pm = open_power_menu_fn.clone();
         let sw = switch_to_tab.clone();
-        const CYCLE_TABS: [ExpandedTab; 4] = [
+        const CYCLE_TABS: [ExpandedTab; 5] = [
             ExpandedTab::Controls,
             ExpandedTab::Music,
             ExpandedTab::Tasks,
             ExpandedTab::Kuliah,
+            ExpandedTab::Clipboard,
         ];
         key_ctrl.connect_key_pressed(move |_, key, _, _| {
             if st.borrow().mode != IslandMode::Expanded {
@@ -1571,7 +1602,7 @@ pub fn build_ui(app: &Application) {
                     sw(if key == gtk4::gdk::Key::Right {
                         ExpandedTab::Controls
                     } else {
-                        ExpandedTab::Kuliah
+                        ExpandedTab::Clipboard
                     });
                     return glib::Propagation::Stop;
                 }

@@ -36,10 +36,6 @@ pub struct ControlCallbacks {
     pub on_toggle_dnd: Rc<dyn Fn()>,
     pub on_toggle_auto_dnd: Rc<dyn Fn()>,
     pub on_set_power_profile: Rc<dyn Fn(String)>,
-    pub on_copy_clipboard_item: Rc<dyn Fn(String)>,
-    pub on_remove_clipboard_item: Rc<dyn Fn(usize)>,
-    pub on_clear_clipboard: Rc<dyn Fn()>,
-    pub on_refresh_clipboard: Rc<dyn Fn()>,
     pub on_size_change: Rc<dyn Fn(i32, i32)>,
 }
 
@@ -68,11 +64,10 @@ pub struct ControlCenterView {
     air_tile: GtkBox,
     air_btn: Button,
     air_sub_lbl: Label,
-    // Fedora-style 4-chip mini strip (Night Light, Caffeine, DND, Clipboard)
+    // Fedora-style 3-chip mini strip (Night Light, Caffeine, Do Not Disturb)
     nl_chip_btn: Button,
     caf_chip_btn: Button,
     dnd_chip_btn: Button,
-    clip_chip_btn: Button,
     // 1-line Power Mode segmented selector (Hemat | Seimbang | Performa)
     pwr_saver_btn: Button,
     pwr_bal_btn: Button,
@@ -94,8 +89,6 @@ pub struct ControlCenterView {
     notif_hist_box: GtkBox,
     bt_list_box: GtkBox,
     audio_list_box: GtkBox,
-    clip_list_box: GtkBox,
-    clip_status_lbl: Label,
     // Display subpage widgets
     disp_outputs_box: GtkBox,
     disp_profiles_box: GtkBox,
@@ -116,14 +109,11 @@ pub struct ControlCenterView {
     // Dynamic size tracking across all Control Center subpages
     bt_count: Rc<RefCell<usize>>,
     audio_count: Rc<RefCell<usize>>,
-    clip_count: Rc<RefCell<usize>>,
     main_extra_h: Rc<RefCell<i32>>,
     disp_has_profiles: Rc<RefCell<bool>>,
     recalc_size: Rc<dyn Fn()>,
     updating_sliders: Rc<RefCell<bool>>,
     on_open_notif: Rc<dyn Fn(NotificationPayload)>,
-    on_copy_clipboard_item: Rc<dyn Fn(String)>,
-    on_remove_clipboard_item: Rc<dyn Fn(usize)>,
 }
 
 fn rgb24_to_cairo_surface(w: usize, h: usize, rgb: &[u8]) -> Option<cairo::ImageSurface> {
@@ -177,7 +167,6 @@ impl ControlCenterView {
         let wf_pw_open: Rc<RefCell<bool>> = Rc::new(RefCell::new(false));
         let bt_count: Rc<RefCell<usize>> = Rc::new(RefCell::new(0));
         let audio_count: Rc<RefCell<usize>> = Rc::new(RefCell::new(0));
-        let clip_count: Rc<RefCell<usize>> = Rc::new(RefCell::new(0));
         let capture_mode_is_ss: Rc<RefCell<bool>> = Rc::new(RefCell::new(true));
         let main_extra_h: Rc<RefCell<i32>> = Rc::new(RefCell::new(0));
         let disp_has_profiles: Rc<RefCell<bool>> = Rc::new(RefCell::new(false));
@@ -188,7 +177,6 @@ impl ControlCenterView {
             let wfp = wf_pw_open.clone();
             let btc = bt_count.clone();
             let ac = audio_count.clone();
-            let cc = clip_count.clone();
             let cap_ss = capture_mode_is_ss.clone();
             let meh = main_extra_h.clone();
             let dhp = disp_has_profiles.clone();
@@ -205,22 +193,17 @@ impl ControlCenterView {
                         let list_h = if cnt == 0 { 44 } else { (cnt as i32) * 38 + 10 };
                         (436, (68 + 34 + 22 + pw_h + list_h).clamp(186, 396))
                     }
-                    "wifi_qr_share" => (420, 276),
+                    "wifi_qr_share" => (424, 276),
                     "wifi_qr_scan" => (426, 326),
                     "bluetooth" => {
                         let cnt = *btc.borrow();
                         let list_h = if cnt == 0 { 44 } else { (cnt as i32) * 40 + 10 };
-                        (412, (68 + 34 + list_h).clamp(168, 380))
+                        (424, (68 + 34 + list_h).clamp(168, 380))
                     }
                     "audio_out" => {
                         let cnt = *ac.borrow();
                         let list_h = if cnt == 0 { 44 } else { (cnt as i32) * 40 + 10 };
-                        (416, (68 + 34 + list_h).clamp(168, 360))
-                    }
-                    "clipboard" => {
-                        let cnt = *cc.borrow();
-                        let list_h = if cnt == 0 { 44 } else { (cnt as i32) * 46 + 10 };
-                        (436, (68 + 34 + 20 + list_h).clamp(182, 396))
+                        (424, (68 + 34 + list_h).clamp(168, 360))
                     }
                     "display" => {
                         let extra = if *dhp.borrow() { 34 } else { 0 };
@@ -434,13 +417,13 @@ impl ControlCenterView {
         toggles_row2.append(&air_tile);
         main_col.append(&toggles_row2);
 
-        // 2B. Sleek 4-Chip Mini Strip: Night Light | Caffeine | DND | Clipboard
-        let mini_chips_row = GtkBox::new(Orientation::Horizontal, 5);
+        // 2B. Sleek 3-Chip Mini Strip: Night Light | Caffeine | Do Not Disturb
+        let mini_chips_row = GtkBox::new(Orientation::Horizontal, 6);
         mini_chips_row.set_homogeneous(true);
-        let nl_chip_btn = Button::with_label("🌙 Night");
+        let nl_chip_btn = Button::with_label("🌙 Night Light");
         nl_chip_btn.add_css_class("mini-toggle-chip");
         nl_chip_btn.set_cursor_from_name(Some("pointer"));
-        nl_chip_btn.set_tooltip_text(Some("Night Light — filter layar hangat agar mata tidak lelah di malam hari"));
+        nl_chip_btn.set_tooltip_text(Some("Filter layar hangat agar mata tidak lelah di malam hari"));
         let caf_chip_btn = Button::with_label("☕ Caffeine");
         caf_chip_btn.add_css_class("mini-toggle-chip");
         caf_chip_btn.set_cursor_from_name(Some("pointer"));
@@ -449,14 +432,9 @@ impl ControlCenterView {
         dnd_chip_btn.add_css_class("mini-toggle-chip");
         dnd_chip_btn.set_cursor_from_name(Some("pointer"));
         dnd_chip_btn.set_tooltip_text(Some("Senyapkan popup notifikasi (riwayat tetap tersimpan)"));
-        let clip_chip_btn = Button::with_label("📋 Klip");
-        clip_chip_btn.add_css_class("mini-toggle-chip");
-        clip_chip_btn.set_cursor_from_name(Some("pointer"));
-        clip_chip_btn.set_tooltip_text(Some("Riwayat Clipboard Mini — 15 teks terakhir yang di-Ctrl+C"));
         mini_chips_row.append(&nl_chip_btn);
         mini_chips_row.append(&caf_chip_btn);
         mini_chips_row.append(&dnd_chip_btn);
-        mini_chips_row.append(&clip_chip_btn);
         main_col.append(&mini_chips_row);
 
         // 2C. Ultra-slim 1-click Power Mode bar (Hemat | Seimbang | Performa)
@@ -1213,39 +1191,6 @@ impl ControlCenterView {
         rp_footer.append(&rp_open_dir_btn);
         rec_tab.append(&rp_footer);
 
-        // === PAGE 5C: MINI CLIPBOARD HISTORY ===
-        let clip_page = GtkBox::new(Orientation::Vertical, 6);
-        let cl_hdr = GtkBox::new(Orientation::Horizontal, 6);
-        let cl_back = Button::with_label("← Kembali");
-        cl_back.add_css_class("pill-btn");
-        cl_back.set_cursor_from_name(Some("pointer"));
-        let cl_title = Label::new(Some("Riwayat Clipboard"));
-        cl_title.add_css_class("notif-title");
-        cl_title.set_hexpand(true);
-        cl_title.set_xalign(0.0);
-        let cl_clear_btn = Button::with_label("🗑 Bersihkan");
-        cl_clear_btn.add_css_class("pill-btn");
-        cl_clear_btn.add_css_class("danger");
-        cl_clear_btn.set_cursor_from_name(Some("pointer"));
-        cl_hdr.append(&cl_back);
-        cl_hdr.append(&cl_title);
-        cl_hdr.append(&cl_clear_btn);
-        clip_page.append(&cl_hdr);
-
-        let clip_status_lbl = Label::new(Some("Klik item untuk salin ulang (maks 15 • tersimpan di RAM)"));
-        clip_status_lbl.add_css_class("sub-label");
-        clip_status_lbl.set_xalign(0.0);
-        clip_page.append(&clip_status_lbl);
-
-        let cl_scroll = ScrolledWindow::new();
-        cl_scroll.set_vexpand(true);
-        cl_scroll.set_min_content_height(0);
-        cl_scroll.set_propagate_natural_height(false);
-        cl_scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
-        let clip_list_box = GtkBox::new(Orientation::Vertical, 4);
-        cl_scroll.set_child(Some(&clip_list_box));
-        clip_page.append(&cl_scroll);
-
         cap_stack.add_named(&ss_tab, Some("ss"));
         cap_stack.add_named(&rec_tab, Some("rec"));
         cap_stack.set_visible_child_name("ss");
@@ -1256,7 +1201,6 @@ impl ControlCenterView {
         stack.add_named(&qr_scan_page, Some("wifi_qr_scan"));
         stack.add_named(&bt_page, Some("bluetooth"));
         stack.add_named(&audio_page, Some("audio_out"));
-        stack.add_named(&clip_page, Some("clipboard"));
         stack.add_named(&disp_page, Some("display"));
         stack.add_named(&rec_page, Some("recorder"));
         stack.set_visible_child_name("main");
@@ -1884,7 +1828,7 @@ impl ControlCenterView {
             });
         }
 
-        // --- Wire Mini Quick Chips (Night Light, Caffeine, DND, Clipboard), Power Mode & Auto-DND ---
+        // --- Wire Mini Quick Chips (Night Light, Caffeine, DND), Power Mode & Auto-DND ---
         {
             let f = cb.on_toggle_night_light.clone();
             nl_chip_btn.connect_clicked(move |_| f());
@@ -1896,34 +1840,6 @@ impl ControlCenterView {
         {
             let f = cb.on_toggle_dnd.clone();
             dnd_chip_btn.connect_clicked(move |_| f());
-        }
-        {
-            let st = stack.clone();
-            let lock = cb.set_modal_lock.clone();
-            let ref_cb = cb.on_refresh_clipboard.clone();
-            let st_lbl = clip_status_lbl.clone();
-            clip_chip_btn.connect_clicked(move |_| {
-                st_lbl.set_text("Klik item untuk salin ulang (maks 15 • tersimpan di RAM)");
-                lock(true);
-                st.set_visible_child_name("clipboard");
-                ref_cb();
-            });
-        }
-        {
-            let st = stack.clone();
-            let lock = cb.set_modal_lock.clone();
-            cl_back.connect_clicked(move |_| {
-                lock(false);
-                st.set_visible_child_name("main");
-            });
-        }
-        {
-            let clr = cb.on_clear_clipboard.clone();
-            let st_lbl = clip_status_lbl.clone();
-            cl_clear_btn.connect_clicked(move |_| {
-                clr();
-                st_lbl.set_text("Riwayat clipboard dibersihkan");
-            });
         }
         for (btn, prof) in [
             (&pwr_saver_btn, "power-saver"),
@@ -2449,7 +2365,6 @@ impl ControlCenterView {
             nl_chip_btn,
             caf_chip_btn,
             dnd_chip_btn,
-            clip_chip_btn,
             pwr_saver_btn,
             pwr_bal_btn,
             pwr_perf_btn,
@@ -2468,8 +2383,6 @@ impl ControlCenterView {
             notif_hist_box,
             bt_list_box,
             audio_list_box,
-            clip_list_box,
-            clip_status_lbl,
             disp_outputs_box,
             disp_profiles_box,
             disp_arandr_btn,
@@ -2486,14 +2399,11 @@ impl ControlCenterView {
             cam_toggle_btn,
             bt_count,
             audio_count,
-            clip_count,
             main_extra_h,
             disp_has_profiles,
             recalc_size,
             updating_sliders,
             on_open_notif: cb.on_open_notif,
-            on_copy_clipboard_item: cb.on_copy_clipboard_item,
-            on_remove_clipboard_item: cb.on_remove_clipboard_item,
         }
     }
 
@@ -2740,16 +2650,6 @@ impl ControlCenterView {
             self.auto_dnd_btn.set_label("🔔 Auto-DND: Mati");
         }
 
-        // Clipboard chip badge
-        let clip_len = data.clipboard_history.len();
-        if clip_len > 0 {
-            self.clip_chip_btn.add_css_class("active-blue");
-            self.clip_chip_btn.set_label(&format!("📋 Klip ({})", clip_len));
-        } else {
-            self.clip_chip_btn.remove_css_class("active-blue");
-            self.clip_chip_btn.set_label("📋 Klip");
-        }
-
         // Power Mode segmented bar (Hemat | Seimbang | Performa)
         self.pwr_saver_btn.remove_css_class("power-saver");
         self.pwr_bal_btn.remove_css_class("power-balanced");
@@ -2758,78 +2658,6 @@ impl ControlCenterView {
             "power-saver" => self.pwr_saver_btn.add_css_class("power-saver"),
             "performance" => self.pwr_perf_btn.add_css_class("power-perf"),
             _ => self.pwr_bal_btn.add_css_class("power-balanced"),
-        }
-
-        // Mini Clipboard History subpage list
-        *self.clip_count.borrow_mut() = clip_len;
-        while let Some(c) = self.clip_list_box.first_child() {
-            self.clip_list_box.remove(&c);
-        }
-        if data.clipboard_history.is_empty() {
-            let empty = Label::new(Some("Belum ada teks disalin (Ctrl+C)"));
-            empty.add_css_class("sub-label");
-            empty.set_margin_top(10);
-            empty.set_margin_bottom(6);
-            self.clip_list_box.append(&empty);
-        } else {
-            for (idx, item) in data.clipboard_history.iter().enumerate() {
-                let row = GtkBox::new(Orientation::Horizontal, 4);
-                row.add_css_class("flat-row");
-                if idx == 0 {
-                    row.add_css_class("active-blue");
-                }
-
-                let preview = item
-                    .text
-                    .trim()
-                    .replace('\r', "")
-                    .replace('\n', " ↵ ");
-                let chars = item.text.chars().count();
-                let meta = if idx == 0 {
-                    format!("✓ Aktif • {} • {} kar", item.time_str, chars)
-                } else {
-                    format!("{} • {} kar", item.time_str, chars)
-                };
-
-                let copy_btn = Button::new();
-                copy_btn.add_css_class("clip-item-btn");
-                copy_btn.set_hexpand(true);
-                copy_btn.set_cursor_from_name(Some("pointer"));
-                let tip: String = item.text.chars().take(260).collect();
-                copy_btn.set_tooltip_text(Some(&tip));
-
-                let col = GtkBox::new(Orientation::Vertical, 1);
-                let txt_lbl = Label::new(Some(&preview));
-                txt_lbl.add_css_class("notif-title");
-                txt_lbl.set_xalign(0.0);
-                txt_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-                let meta_lbl = Label::new(Some(&meta));
-                meta_lbl.add_css_class("sub-label");
-                meta_lbl.set_xalign(0.0);
-                col.append(&txt_lbl);
-                col.append(&meta_lbl);
-                copy_btn.set_child(Some(&col));
-
-                let text_c = item.text.clone();
-                let on_copy = self.on_copy_clipboard_item.clone();
-                let st_lbl = self.clip_status_lbl.clone();
-                copy_btn.connect_clicked(move |_| {
-                    on_copy(text_c.clone());
-                    st_lbl.set_text("✓ Disalin ke clipboard — tinggal Ctrl+V!");
-                });
-
-                let del_btn = Button::with_label("✕");
-                del_btn.add_css_class("icon-btn");
-                del_btn.add_css_class("danger");
-                del_btn.set_cursor_from_name(Some("pointer"));
-                del_btn.set_tooltip_text(Some("Hapus item ini"));
-                let on_rem = self.on_remove_clipboard_item.clone();
-                del_btn.connect_clicked(move |_| on_rem(idx));
-
-                row.append(&copy_btn);
-                row.append(&del_btn);
-                self.clip_list_box.append(&row);
-            }
         }
 
         // Sliders (guarded against feedback loop)

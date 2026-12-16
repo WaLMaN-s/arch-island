@@ -1,4 +1,5 @@
 pub mod app;
+pub mod clipboard;
 pub mod compact;
 pub mod control_center;
 pub mod music;
@@ -65,6 +66,7 @@ pub enum ExpandedTab {
     Music,
     Tasks,
     Kuliah,
+    Clipboard,
     Notification,
 }
 
