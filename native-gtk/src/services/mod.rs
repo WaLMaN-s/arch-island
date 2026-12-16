@@ -8,7 +8,6 @@ pub mod mpris;
 pub mod network;
 pub mod notifications;
 pub mod qr_wifi;
-pub mod quick_extras;
 pub mod screen_recorder;
 pub mod storage;
 pub mod system_stats;

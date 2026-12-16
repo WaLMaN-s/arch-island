@@ -4,7 +4,6 @@ use crate::services::{
     network,
     notifications::NotificationPayload,
     qr_wifi::{self, QrScanResult, WebcamMsg, WifiCredentials},
-    quick_extras,
     screen_recorder::{self, RecordAudioMode},
     system_toggles,
 };
@@ -31,12 +30,6 @@ pub struct ControlCallbacks {
     pub on_display_changed: Rc<dyn Fn()>,
     pub on_recorder_changed: Rc<dyn Fn()>,
     pub on_set_window_visible: Rc<dyn Fn(bool)>,
-    pub on_toggle_night_light: Rc<dyn Fn()>,
-    pub on_toggle_caffeine: Rc<dyn Fn()>,
-    pub on_toggle_dnd: Rc<dyn Fn()>,
-    pub on_toggle_auto_dnd: Rc<dyn Fn()>,
-    pub on_set_power_profile: Rc<dyn Fn(String)>,
-    pub on_size_change: Rc<dyn Fn(i32, i32)>,
 }
 
 pub struct ControlCenterView {
@@ -47,7 +40,7 @@ pub struct ControlCenterView {
     cpu_lbl: Label,
     ram_lbl: Label,
     bat_lbl: Label,
-    // Fedora-style 2x2 Quick Toggle Tiles (Wi-Fi/QR, Bluetooth, Capture, Pesawat)
+    // Fedora-style 2x2 Quick Toggle Tiles (Wi-Fi/QR, Bluetooth, Rekam Layar, Pesawat)
     wifi_tile: GtkBox,
     wifi_btn: Button,
     wifi_arch_img: Image,
@@ -64,14 +57,6 @@ pub struct ControlCenterView {
     air_tile: GtkBox,
     air_btn: Button,
     air_sub_lbl: Label,
-    // Fedora-style 3-chip mini strip (Night Light, Caffeine, Do Not Disturb)
-    nl_chip_btn: Button,
-    caf_chip_btn: Button,
-    dnd_chip_btn: Button,
-    // 1-line Power Mode segmented selector (Hemat | Seimbang | Performa)
-    pwr_saver_btn: Button,
-    pwr_bal_btn: Button,
-    pwr_perf_btn: Button,
     // Conditional Display / Proyektor banner (ONLY shown when external monitor/projector is connected!)
     disp_tile: GtkBox,
     disp_title_lbl: Label,
@@ -88,30 +73,22 @@ pub struct ControlCenterView {
     hw_box: GtkBox,
     notif_hist_box: GtkBox,
     bt_list_box: GtkBox,
-    audio_list_box: GtkBox,
     // Display subpage widgets
     disp_outputs_box: GtkBox,
     disp_profiles_box: GtkBox,
     disp_arandr_btn: Button,
     disp_mode_btns: Vec<(String, Button)>,
     disp_status_lbl: Label,
-    // Capture (Screenshot + Screen Recorder) subpage widgets
+    // Screen Recorder subpage widgets
     rec_page_status: Label,
     rec_dir_lbl: Label,
     rec_start_box: GtkBox,
     rec_stop_btn: Button,
     rec_play_last_btn: Button,
-    auto_dnd_btn: Button,
     // QR webcam stop handle
     cam_stop: Rc<RefCell<Option<Arc<AtomicBool>>>>,
     cam_running: Rc<RefCell<bool>>,
     cam_toggle_btn: Button,
-    // Dynamic size tracking across all Control Center subpages
-    bt_count: Rc<RefCell<usize>>,
-    audio_count: Rc<RefCell<usize>>,
-    main_extra_h: Rc<RefCell<i32>>,
-    disp_has_profiles: Rc<RefCell<bool>>,
-    recalc_size: Rc<dyn Fn()>,
     updating_sliders: Rc<RefCell<bool>>,
     on_open_notif: Rc<dyn Fn(NotificationPayload)>,
 }
@@ -163,79 +140,10 @@ impl ControlCenterView {
         let updating_sliders = Rc::new(RefCell::new(false));
         let cam_stop: Rc<RefCell<Option<Arc<AtomicBool>>>> = Rc::new(RefCell::new(None));
         let cam_running: Rc<RefCell<bool>> = Rc::new(RefCell::new(false));
-        let wf_count: Rc<RefCell<usize>> = Rc::new(RefCell::new(0));
-        let wf_pw_open: Rc<RefCell<bool>> = Rc::new(RefCell::new(false));
-        let bt_count: Rc<RefCell<usize>> = Rc::new(RefCell::new(0));
-        let audio_count: Rc<RefCell<usize>> = Rc::new(RefCell::new(0));
-        let capture_mode_is_ss: Rc<RefCell<bool>> = Rc::new(RefCell::new(true));
-        let main_extra_h: Rc<RefCell<i32>> = Rc::new(RefCell::new(0));
-        let disp_has_profiles: Rc<RefCell<bool>> = Rc::new(RefCell::new(false));
-
-        let recalc_size: Rc<dyn Fn()> = {
-            let st = stack.clone();
-            let wfc = wf_count.clone();
-            let wfp = wf_pw_open.clone();
-            let btc = bt_count.clone();
-            let ac = audio_count.clone();
-            let cap_ss = capture_mode_is_ss.clone();
-            let meh = main_extra_h.clone();
-            let dhp = disp_has_profiles.clone();
-            let cb_sz = cb.on_size_change.clone();
-            Rc::new(move || {
-                let page = st
-                    .visible_child_name()
-                    .map(|g| g.to_string())
-                    .unwrap_or_else(|| "main".to_string());
-                let (w, h) = match page.as_str() {
-                    "wifi" => {
-                        let cnt = *wfc.borrow();
-                        let pw_h = if *wfp.borrow() { 36 } else { 0 };
-                        let list_h = if cnt == 0 { 44 } else { (cnt as i32) * 38 + 10 };
-                        (436, (68 + 34 + 22 + pw_h + list_h).clamp(186, 396))
-                    }
-                    "wifi_qr_share" => (424, 276),
-                    "wifi_qr_scan" => (426, 326),
-                    "bluetooth" => {
-                        let cnt = *btc.borrow();
-                        let list_h = if cnt == 0 { 44 } else { (cnt as i32) * 40 + 10 };
-                        (424, (68 + 34 + list_h).clamp(168, 380))
-                    }
-                    "audio_out" => {
-                        let cnt = *ac.borrow();
-                        let list_h = if cnt == 0 { 44 } else { (cnt as i32) * 40 + 10 };
-                        (424, (68 + 34 + list_h).clamp(168, 360))
-                    }
-                    "display" => {
-                        let extra = if *dhp.borrow() { 34 } else { 0 };
-                        (434, 294 + extra)
-                    }
-                    "recorder" => {
-                        if *cap_ss.borrow() {
-                            (432, 258)
-                        } else {
-                            (438, 376)
-                        }
-                    }
-                    _ => {
-                        // Main controls page: tight fit when idle, expands cleanly for projector/USB/notifs
-                        let base = 68 + 40 + 106 + 32 + 30 + 82 + 28;
-                        (450, (base + *meh.borrow()).clamp(392, 424))
-                    }
-                };
-                cb_sz(w, h);
-            })
-        };
-
-        {
-            let rs = recalc_size.clone();
-            stack.connect_visible_child_name_notify(move |_| rs());
-        }
 
         // === PAGE 1: MAIN SCROLLABLE CONTROL PAGE ===
         let scroll = ScrolledWindow::new();
         scroll.set_vexpand(true);
-        scroll.set_min_content_height(0);
-        scroll.set_propagate_natural_height(false);
         scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
 
         let main_col = GtkBox::new(Orientation::Vertical, 6);
@@ -352,25 +260,25 @@ impl ControlCenterView {
         let toggles_row2 = GtkBox::new(Orientation::Horizontal, 8);
         toggles_row2.set_homogeneous(true);
 
-        // Pill 3: Capture (Screenshot + Rekam Layar)
+        // Pill 3: Rekam Layar (Screen Recorder)
         let rec_tile = GtkBox::new(Orientation::Horizontal, 0);
         rec_tile.add_css_class("qs-pill");
         let rec_main_btn = Button::new();
         rec_main_btn.add_css_class("qs-main");
         rec_main_btn.set_hexpand(true);
         rec_main_btn.set_cursor_from_name(Some("pointer"));
-        rec_main_btn.set_tooltip_text(Some("Buka Capture (Screenshot & Rekam Layar, atau klik langsung untuk Stop)"));
+        rec_main_btn.set_tooltip_text(Some("Buka Rekam Layar (atau klik langsung untuk Stop)"));
         let rec_inner = GtkBox::new(Orientation::Horizontal, 8);
         rec_inner.set_valign(Align::Center);
-        let rec_icon_lbl = Label::new(Some("📷"));
+        let rec_icon_lbl = Label::new(Some("⏺"));
         rec_icon_lbl.add_css_class("qs-icon");
         let rec_txt_col = GtkBox::new(Orientation::Vertical, 0);
         rec_txt_col.set_hexpand(true);
-        let rec_title_lbl = Label::new(Some("Capture"));
+        let rec_title_lbl = Label::new(Some("Rekam Layar"));
         rec_title_lbl.add_css_class("qs-title");
         rec_title_lbl.set_xalign(0.0);
         rec_title_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-        let rec_sub_lbl = Label::new(Some("Screenshot & Rekam"));
+        let rec_sub_lbl = Label::new(Some("Siap • MP4"));
         rec_sub_lbl.add_css_class("qs-sub");
         rec_sub_lbl.set_xalign(0.0);
         rec_sub_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
@@ -416,48 +324,6 @@ impl ControlCenterView {
         toggles_row2.append(&rec_tile);
         toggles_row2.append(&air_tile);
         main_col.append(&toggles_row2);
-
-        // 2B. Sleek 3-Chip Mini Strip: Night Light | Caffeine | Do Not Disturb
-        let mini_chips_row = GtkBox::new(Orientation::Horizontal, 6);
-        mini_chips_row.set_homogeneous(true);
-        let nl_chip_btn = Button::with_label("🌙 Night Light");
-        nl_chip_btn.add_css_class("mini-toggle-chip");
-        nl_chip_btn.set_cursor_from_name(Some("pointer"));
-        nl_chip_btn.set_tooltip_text(Some("Filter layar hangat agar mata tidak lelah di malam hari"));
-        let caf_chip_btn = Button::with_label("☕ Caffeine");
-        caf_chip_btn.add_css_class("mini-toggle-chip");
-        caf_chip_btn.set_cursor_from_name(Some("pointer"));
-        caf_chip_btn.set_tooltip_text(Some("Tahan layar agar tidak sleep/mati otomatis saat baca atau presentasi"));
-        let dnd_chip_btn = Button::with_label("🔕 DND");
-        dnd_chip_btn.add_css_class("mini-toggle-chip");
-        dnd_chip_btn.set_cursor_from_name(Some("pointer"));
-        dnd_chip_btn.set_tooltip_text(Some("Senyapkan popup notifikasi (riwayat tetap tersimpan)"));
-        mini_chips_row.append(&nl_chip_btn);
-        mini_chips_row.append(&caf_chip_btn);
-        mini_chips_row.append(&dnd_chip_btn);
-        main_col.append(&mini_chips_row);
-
-        // 2C. Ultra-slim 1-click Power Mode bar (Hemat | Seimbang | Performa)
-        let pwr_bar = GtkBox::new(Orientation::Horizontal, 3);
-        pwr_bar.add_css_class("seg-bar");
-        pwr_bar.set_homogeneous(true);
-        let pwr_saver_btn = Button::with_label("🌿 Hemat");
-        pwr_saver_btn.add_css_class("day-btn");
-        pwr_saver_btn.set_cursor_from_name(Some("pointer"));
-        pwr_saver_btn.set_tooltip_text(Some("Power Saver — hemat baterai maksimal saat kuliah tanpa charger"));
-        let pwr_bal_btn = Button::with_label("⚖ Seimbang");
-        pwr_bal_btn.add_css_class("day-btn");
-        pwr_bal_btn.add_css_class("power-balanced");
-        pwr_bal_btn.set_cursor_from_name(Some("pointer"));
-        pwr_bal_btn.set_tooltip_text(Some("Balanced — seimbang antara performa dan daya baterai"));
-        let pwr_perf_btn = Button::with_label("🚀 Performa");
-        pwr_perf_btn.add_css_class("day-btn");
-        pwr_perf_btn.set_cursor_from_name(Some("pointer"));
-        pwr_perf_btn.set_tooltip_text(Some("Performance — kecepatan CPU maksimal untuk compile & beban berat"));
-        pwr_bar.append(&pwr_saver_btn);
-        pwr_bar.append(&pwr_bal_btn);
-        pwr_bar.append(&pwr_perf_btn);
-        main_col.append(&pwr_bar);
 
         // Conditional Unified Banner: Display / Proyektor (ONLY visible when external monitor/projector is connected!)
         let disp_tile = GtkBox::new(Orientation::Horizontal, 0);
@@ -512,14 +378,9 @@ impl ControlCenterView {
         vol_val.add_css_class("sub-label");
         vol_val.set_width_chars(4);
         vol_val.set_xalign(1.0);
-        let vol_out_btn = Button::with_label("▾");
-        vol_out_btn.add_css_class("slider-icon-btn");
-        vol_out_btn.set_cursor_from_name(Some("pointer"));
-        vol_out_btn.set_tooltip_text(Some("Pilih Perangkat Output Audio (Speaker / Headset / HDMI)"));
         vol_row.append(&vol_mute_btn);
         vol_row.append(&vol_scale);
         vol_row.append(&vol_val);
-        vol_row.append(&vol_out_btn);
 
         let mic_row = GtkBox::new(Orientation::Horizontal, 6);
         mic_row.add_css_class("slider-row");
@@ -643,8 +504,6 @@ impl ControlCenterView {
 
         let wf_scroll = ScrolledWindow::new();
         wf_scroll.set_vexpand(true);
-        wf_scroll.set_min_content_height(0);
-        wf_scroll.set_propagate_natural_height(false);
         wf_scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
         let wf_list = GtkBox::new(Orientation::Vertical, 4);
         wf_scroll.set_child(Some(&wf_list));
@@ -862,8 +721,6 @@ impl ControlCenterView {
 
         let bt_scroll = ScrolledWindow::new();
         bt_scroll.set_vexpand(true);
-        bt_scroll.set_min_content_height(0);
-        bt_scroll.set_propagate_natural_height(false);
         bt_scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
         let bt_list_box = GtkBox::new(Orientation::Vertical, 5);
         bt_scroll.set_child(Some(&bt_list_box));
@@ -950,115 +807,23 @@ impl ControlCenterView {
             ("external".to_string(), btn_dm_proj.clone()),
         ];
 
-        // === PAGE 5A: AUDIO OUTPUT SWITCHER ===
-        let audio_page = GtkBox::new(Orientation::Vertical, 6);
-        let ao_hdr = GtkBox::new(Orientation::Horizontal, 6);
-        let ao_back = Button::with_label("← Kembali");
-        ao_back.add_css_class("pill-btn");
-        ao_back.set_cursor_from_name(Some("pointer"));
-        let ao_title = Label::new(Some("Output Audio"));
-        ao_title.add_css_class("notif-title");
-        ao_title.set_hexpand(true);
-        ao_title.set_xalign(0.0);
-        let ao_refresh_btn = Button::with_label("↻");
-        ao_refresh_btn.add_css_class("icon-btn");
-        ao_refresh_btn.set_cursor_from_name(Some("pointer"));
-        ao_hdr.append(&ao_back);
-        ao_hdr.append(&ao_title);
-        ao_hdr.append(&ao_refresh_btn);
-        audio_page.append(&ao_hdr);
-
-        let ao_scroll = ScrolledWindow::new();
-        ao_scroll.set_vexpand(true);
-        ao_scroll.set_min_content_height(0);
-        ao_scroll.set_propagate_natural_height(false);
-        ao_scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
-        let audio_list_box = GtkBox::new(Orientation::Vertical, 5);
-        ao_scroll.set_child(Some(&audio_list_box));
-        audio_page.append(&ao_scroll);
-
-        // === PAGE 5B: UNIFIED CAPTURE (SCREENSHOT + REKAM LAYAR) ===
-        let rec_page = GtkBox::new(Orientation::Vertical, 7);
+        // === PAGE 5: SCREEN RECORDER (REKAM LAYAR) ===
+        let rec_page = GtkBox::new(Orientation::Vertical, 8);
         let rp_hdr = GtkBox::new(Orientation::Horizontal, 6);
         let rp_back = Button::with_label("← Kembali");
         rp_back.add_css_class("pill-btn");
         rp_back.set_cursor_from_name(Some("pointer"));
-
-        let cap_tabs = GtkBox::new(Orientation::Horizontal, 3);
-        cap_tabs.add_css_class("seg-bar");
-        cap_tabs.set_hexpand(true);
-        cap_tabs.set_homogeneous(true);
-        let cap_tab_ss_btn = Button::with_label("📷 Screenshot");
-        cap_tab_ss_btn.add_css_class("day-btn");
-        cap_tab_ss_btn.add_css_class("active");
-        cap_tab_ss_btn.set_cursor_from_name(Some("pointer"));
-        let cap_tab_rec_btn = Button::with_label("⏺ Rekam");
-        cap_tab_rec_btn.add_css_class("day-btn");
-        cap_tab_rec_btn.set_cursor_from_name(Some("pointer"));
-        cap_tabs.append(&cap_tab_ss_btn);
-        cap_tabs.append(&cap_tab_rec_btn);
-
-        let rp_folder_btn = Button::with_label("📂");
-        rp_folder_btn.add_css_class("icon-btn");
+        let rp_title = Label::new(Some("Rekam Layar"));
+        rp_title.add_css_class("notif-title");
+        rp_title.set_hexpand(true);
+        rp_title.set_xalign(0.0);
+        let rp_folder_btn = Button::with_label("📂 Folder");
+        rp_folder_btn.add_css_class("pill-btn");
         rp_folder_btn.set_cursor_from_name(Some("pointer"));
-        rp_folder_btn.set_tooltip_text(Some("Buka Folder Hasil Capture"));
         rp_hdr.append(&rp_back);
-        rp_hdr.append(&cap_tabs);
+        rp_hdr.append(&rp_title);
         rp_hdr.append(&rp_folder_btn);
         rec_page.append(&rp_hdr);
-
-        let cap_stack = Stack::new();
-        cap_stack.set_hhomogeneous(false);
-        cap_stack.set_vhomogeneous(false);
-        cap_stack.set_vexpand(true);
-        rec_page.append(&cap_stack);
-
-        // --- TAB 1: QUICK SCREENSHOT ---
-        let ss_tab = GtkBox::new(Orientation::Vertical, 7);
-        let ss_status_lbl = Label::new(Some("Otomatis disalin ke clipboard (Ctrl+V) & disimpan PNG"));
-        ss_status_lbl.add_css_class("sub-label");
-        ss_status_lbl.set_xalign(0.0);
-        ss_status_lbl.set_wrap(true);
-        ss_tab.append(&ss_status_lbl);
-
-        let ss_delay_secs: Rc<RefCell<u64>> = Rc::new(RefCell::new(0));
-        let ss_delay_row = GtkBox::new(Orientation::Horizontal, 6);
-        let ss_delay_lbl = Label::new(Some("JEDA TIMER:"));
-        ss_delay_lbl.add_css_class("section-title");
-        ss_delay_lbl.set_hexpand(true);
-        ss_delay_lbl.set_xalign(0.0);
-        let btn_ss_d0 = Button::with_label("⚡ Langsung");
-        btn_ss_d0.add_css_class("day-btn");
-        btn_ss_d0.add_css_class("active");
-        btn_ss_d0.set_cursor_from_name(Some("pointer"));
-        let btn_ss_d3 = Button::with_label("⏱ 3 Detik");
-        btn_ss_d3.add_css_class("day-btn");
-        btn_ss_d3.set_cursor_from_name(Some("pointer"));
-        ss_delay_row.append(&ss_delay_lbl);
-        ss_delay_row.append(&btn_ss_d0);
-        ss_delay_row.append(&btn_ss_d3);
-        ss_tab.append(&ss_delay_row);
-
-        let ss_btns_row = GtkBox::new(Orientation::Horizontal, 8);
-        ss_btns_row.set_homogeneous(true);
-        let btn_ss_area = Button::with_label("✂ Screenshot Area");
-        btn_ss_area.add_css_class("display-mode-btn");
-        btn_ss_area.add_css_class("active");
-        btn_ss_area.set_cursor_from_name(Some("pointer"));
-        let btn_ss_full = Button::with_label("🖥 Layar Penuh");
-        btn_ss_full.add_css_class("display-mode-btn");
-        btn_ss_full.set_cursor_from_name(Some("pointer"));
-        ss_btns_row.append(&btn_ss_area);
-        ss_btns_row.append(&btn_ss_full);
-        ss_tab.append(&ss_btns_row);
-
-        let ss_open_dir_btn = Button::with_label("📂 Buka ~/Pictures/Screenshots");
-        ss_open_dir_btn.add_css_class("pill-btn");
-        ss_open_dir_btn.set_cursor_from_name(Some("pointer"));
-        ss_tab.append(&ss_open_dir_btn);
-
-        // --- TAB 2: REKAM LAYAR ---
-        let rec_tab = GtkBox::new(Orientation::Vertical, 7);
 
         let init_rec_dir = screen_recorder::short_display_path(
             &screen_recorder::recordings_dir().to_string_lossy(),
@@ -1067,7 +832,7 @@ impl ControlCenterView {
         rec_page_status.add_css_class("sub-label");
         rec_page_status.set_xalign(0.0);
         rec_page_status.set_wrap(true);
-        rec_tab.append(&rec_page_status);
+        rec_page.append(&rec_page_status);
 
         // Save location picker row (choose folder directly before recording!)
         let rec_dir_row = GtkBox::new(Orientation::Horizontal, 6);
@@ -1091,7 +856,7 @@ impl ControlCenterView {
         btn_pick_dir.set_tooltip_text(Some("Pilih folder tujuan penyimpanan video sebelum merekam"));
         rec_dir_row.append(&rec_dir_col);
         rec_dir_row.append(&btn_pick_dir);
-        rec_tab.append(&rec_dir_row);
+        rec_page.append(&rec_dir_row);
 
         // Audio source selector pills
         let rec_audio_mode: Rc<RefCell<RecordAudioMode>> =
@@ -1101,7 +866,7 @@ impl ControlCenterView {
         let aud_lbl = Label::new(Some("SUMBER AUDIO"));
         aud_lbl.add_css_class("section-title");
         aud_lbl.set_xalign(0.0);
-        rec_tab.append(&aud_lbl);
+        rec_page.append(&aud_lbl);
 
         let aud_row = GtkBox::new(Orientation::Horizontal, 3);
         aud_row.add_css_class("seg-bar");
@@ -1124,35 +889,25 @@ impl ControlCenterView {
             b.set_cursor_from_name(Some("pointer"));
             aud_row.append(b);
         }
-        rec_tab.append(&aud_row);
+        rec_page.append(&aud_row);
 
-        // FPS + Auto-DND compact row
-        let fps_row = GtkBox::new(Orientation::Horizontal, 5);
-        let fps_lbl = Label::new(Some("FPS:"));
+        // FPS selector row
+        let fps_row = GtkBox::new(Orientation::Horizontal, 6);
+        let fps_lbl = Label::new(Some("FRAME RATE:"));
         fps_lbl.add_css_class("section-title");
+        fps_lbl.set_hexpand(true);
         fps_lbl.set_xalign(0.0);
-        let btn_fps_30 = Button::with_label("30");
+        let btn_fps_30 = Button::with_label("30 FPS");
         btn_fps_30.add_css_class("day-btn");
         btn_fps_30.add_css_class("active");
         btn_fps_30.set_cursor_from_name(Some("pointer"));
-        let btn_fps_60 = Button::with_label("60");
+        let btn_fps_60 = Button::with_label("60 FPS");
         btn_fps_60.add_css_class("day-btn");
         btn_fps_60.set_cursor_from_name(Some("pointer"));
-        let fps_sp = GtkBox::new(Orientation::Horizontal, 0);
-        fps_sp.set_hexpand(true);
-        let auto_dnd_btn = Button::with_label("🔕 Auto-DND: Aktif");
-        auto_dnd_btn.add_css_class("day-btn");
-        auto_dnd_btn.add_css_class("active");
-        auto_dnd_btn.set_cursor_from_name(Some("pointer"));
-        auto_dnd_btn.set_tooltip_text(Some(
-            "Otomatis aktifkan Do Not Disturb saat merekam layar atau presentasi proyektor",
-        ));
         fps_row.append(&fps_lbl);
         fps_row.append(&btn_fps_30);
         fps_row.append(&btn_fps_60);
-        fps_row.append(&fps_sp);
-        fps_row.append(&auto_dnd_btn);
-        rec_tab.append(&fps_row);
+        rec_page.append(&fps_row);
 
         // Start Recording buttons (Full screen vs Area selection)
         let rec_start_box = GtkBox::new(Orientation::Horizontal, 8);
@@ -1166,14 +921,14 @@ impl ControlCenterView {
         btn_rec_area.set_cursor_from_name(Some("pointer"));
         rec_start_box.append(&btn_rec_full);
         rec_start_box.append(&btn_rec_area);
-        rec_tab.append(&rec_start_box);
+        rec_page.append(&rec_start_box);
 
         // Stop Recording button (shown when recording is active!)
         let rec_stop_btn = Button::with_label("⏹ Stop & Simpan Rekaman (00:00)");
         rec_stop_btn.add_css_class("rec-stop-btn");
         rec_stop_btn.set_cursor_from_name(Some("pointer"));
         rec_stop_btn.set_visible(false);
-        rec_tab.append(&rec_stop_btn);
+        rec_page.append(&rec_stop_btn);
 
         // Bottom row: Play last video + Open recordings folder
         let rp_footer = GtkBox::new(Orientation::Horizontal, 6);
@@ -1189,18 +944,13 @@ impl ControlCenterView {
         rp_open_dir_btn.set_cursor_from_name(Some("pointer"));
         rp_footer.append(&rec_play_last_btn);
         rp_footer.append(&rp_open_dir_btn);
-        rec_tab.append(&rp_footer);
-
-        cap_stack.add_named(&ss_tab, Some("ss"));
-        cap_stack.add_named(&rec_tab, Some("rec"));
-        cap_stack.set_visible_child_name("ss");
+        rec_page.append(&rp_footer);
 
         stack.add_named(&scroll, Some("main"));
         stack.add_named(&wifi_page, Some("wifi"));
         stack.add_named(&qr_share_page, Some("wifi_qr_share"));
         stack.add_named(&qr_scan_page, Some("wifi_qr_scan"));
         stack.add_named(&bt_page, Some("bluetooth"));
-        stack.add_named(&audio_page, Some("audio_out"));
         stack.add_named(&disp_page, Some("display"));
         stack.add_named(&rec_page, Some("recorder"));
         stack.set_visible_child_name("main");
@@ -1552,13 +1302,8 @@ impl ControlCenterView {
             let pw_row = wf_pw_row.clone();
             let sel = selected_ssid.clone();
             let req_ref = cb.on_request_refresh.clone();
-            let wfc = wf_count.clone();
-            let wfp = wf_pw_open.clone();
-            let rs = recalc_size.clone();
             Rc::new(move || {
                 status.set_text("Memindai Wi-Fi...");
-                *wfc.borrow_mut() = 0;
-                rs();
                 while let Some(c) = list.first_child() {
                     list.remove(&c);
                 }
@@ -1571,12 +1316,8 @@ impl ControlCenterView {
                 let pw_c = pw_row.clone();
                 let sel_c = sel.clone();
                 let ref_c = req_ref.clone();
-                let wfc2 = wfc.clone();
-                let wfp2 = wfp.clone();
-                let rs2 = rs.clone();
                 glib::timeout_add_local(std::time::Duration::from_millis(80), move || {
                     if let Ok(nets) = rx.try_recv() {
-                        *wfc2.borrow_mut() = nets.len();
                         status_c.set_text(&format!("Ditemukan {} jaringan", nets.len()));
                         for net in nets {
                             let row = GtkBox::new(Orientation::Horizontal, 6);
@@ -1623,20 +1364,15 @@ impl ControlCenterView {
                                 let sel2 = sel_c.clone();
                                 let pw2 = pw_c.clone();
                                 let st2 = status_c.clone();
-                                let wfp3 = wfp2.clone();
-                                let rs3 = rs2.clone();
                                 pick.connect_clicked(move |_| {
                                     *sel2.borrow_mut() = Some(ssid_v.clone());
                                     st2.set_text(&format!("Terpilih: {}", ssid_v));
                                     pw2.set_visible(true);
-                                    *wfp3.borrow_mut() = true;
-                                    rs3();
                                 });
                                 row.append(&pick);
                             }
                             list_c.append(&row);
                         }
-                        rs2();
                         return glib::ControlFlow::Break;
                     }
                     glib::ControlFlow::Continue
@@ -1662,12 +1398,10 @@ impl ControlCenterView {
             let st = stack.clone();
             let lock = cb.set_modal_lock.clone();
             let pw = wf_pw_row.clone();
-            let wfp = wf_pw_open.clone();
             let stop_cam = stop_webcam.clone();
             wf_back.connect_clicked(move |_| {
                 stop_cam();
                 pw.set_visible(false);
-                *wfp.borrow_mut() = false;
                 lock(false);
                 st.set_visible_child_name("main");
             });
@@ -1828,160 +1562,7 @@ impl ControlCenterView {
             });
         }
 
-        // --- Wire Mini Quick Chips (Night Light, Caffeine, DND), Power Mode & Auto-DND ---
-        {
-            let f = cb.on_toggle_night_light.clone();
-            nl_chip_btn.connect_clicked(move |_| f());
-        }
-        {
-            let f = cb.on_toggle_caffeine.clone();
-            caf_chip_btn.connect_clicked(move |_| f());
-        }
-        {
-            let f = cb.on_toggle_dnd.clone();
-            dnd_chip_btn.connect_clicked(move |_| f());
-        }
-        for (btn, prof) in [
-            (&pwr_saver_btn, "power-saver"),
-            (&pwr_bal_btn, "balanced"),
-            (&pwr_perf_btn, "performance"),
-        ] {
-            let f = cb.on_set_power_profile.clone();
-            let p = prof.to_string();
-            btn.connect_clicked(move |_| f(p.clone()));
-        }
-        {
-            let f = cb.on_toggle_auto_dnd.clone();
-            auto_dnd_btn.connect_clicked(move |_| f());
-        }
-
-        // --- Wire Audio Output Switcher subpage ---
-        {
-            let st = stack.clone();
-            let lock = cb.set_modal_lock.clone();
-            let req = cb.on_request_refresh.clone();
-            vol_out_btn.connect_clicked(move |_| {
-                lock(true);
-                st.set_visible_child_name("audio_out");
-                req();
-            });
-        }
-        {
-            let st = stack.clone();
-            let lock = cb.set_modal_lock.clone();
-            ao_back.connect_clicked(move |_| {
-                lock(false);
-                st.set_visible_child_name("main");
-            });
-        }
-        {
-            let req = cb.on_request_refresh.clone();
-            ao_refresh_btn.connect_clicked(move |_| req());
-        }
-
-        // --- Wire Unified Capture (Screenshot + Rekam Layar) subpage & quick stop ---
-        let switch_capture_tab: Rc<dyn Fn(bool)> = {
-            let cs = cap_stack.clone();
-            let b_ss = cap_tab_ss_btn.clone();
-            let b_rec = cap_tab_rec_btn.clone();
-            let is_ss = capture_mode_is_ss.clone();
-            let rs = recalc_size.clone();
-            Rc::new(move |to_ss| {
-                *is_ss.borrow_mut() = to_ss;
-                if to_ss {
-                    cs.set_visible_child_name("ss");
-                    b_ss.add_css_class("active");
-                    b_rec.remove_css_class("active");
-                } else {
-                    cs.set_visible_child_name("rec");
-                    b_rec.add_css_class("active");
-                    b_ss.remove_css_class("active");
-                }
-                rs();
-            })
-        };
-        {
-            let sw = switch_capture_tab.clone();
-            cap_tab_ss_btn.connect_clicked(move |_| sw(true));
-        }
-        {
-            let sw = switch_capture_tab.clone();
-            cap_tab_rec_btn.connect_clicked(move |_| sw(false));
-        }
-
-        // Screenshot delay pills
-        {
-            let dl = ss_delay_secs.clone();
-            let b0 = btn_ss_d0.clone();
-            let b3 = btn_ss_d3.clone();
-            btn_ss_d0.connect_clicked(move |_| {
-                *dl.borrow_mut() = 0;
-                b0.add_css_class("active");
-                b3.remove_css_class("active");
-            });
-        }
-        {
-            let dl = ss_delay_secs.clone();
-            let b0 = btn_ss_d0.clone();
-            let b3 = btn_ss_d3.clone();
-            btn_ss_d3.connect_clicked(move |_| {
-                *dl.borrow_mut() = 3;
-                b3.add_css_class("active");
-                b0.remove_css_class("active");
-            });
-        }
-
-        // Screenshot Area & Fullscreen triggers
-        for (btn, is_area) in [(&btn_ss_area, true), (&btn_ss_full, false)] {
-            let dl = ss_delay_secs.clone();
-            let st_lbl = ss_status_lbl.clone();
-            let set_vis = cb.on_set_window_visible.clone();
-            btn.connect_clicked(move |_| {
-                let delay = *dl.borrow();
-                if is_area {
-                    st_lbl.set_text("Drag area layar untuk screenshot (Esc untuk batal)...");
-                } else if delay > 0 {
-                    st_lbl.set_text(&format!("Mengambil screenshot dalam {} detik...", delay));
-                } else {
-                    st_lbl.set_text("Mengambil screenshot layar penuh...");
-                }
-                set_vis(false);
-
-                let (tx, rx) = std::sync::mpsc::channel();
-                std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_millis(160));
-                    let _ = tx.send(quick_extras::take_screenshot(is_area, delay));
-                });
-
-                let vis2 = set_vis.clone();
-                let st2 = st_lbl.clone();
-                glib::timeout_add_local(std::time::Duration::from_millis(80), move || {
-                    if let Ok(res) = rx.try_recv() {
-                        vis2(true);
-                        match res {
-                            Ok(path) => {
-                                let name = std::path::Path::new(&path)
-                                    .file_name()
-                                    .map(|n| n.to_string_lossy().to_string())
-                                    .unwrap_or(path);
-                                st2.set_text(&format!("✓ Disalin (Ctrl+V) & disimpan: {}", name));
-                            }
-                            Err(e) => st2.set_text(&format!("⚠ {}", e)),
-                        }
-                        return glib::ControlFlow::Break;
-                    }
-                    glib::ControlFlow::Continue
-                });
-            });
-        }
-        {
-            let col = cb.on_collapse.clone();
-            ss_open_dir_btn.connect_clicked(move |_| {
-                col();
-                quick_extras::open_screenshots_folder();
-            });
-        }
-
+        // --- Wire Screen Recorder (Rekam Layar) subpage & quick stop ---
         let do_stop_recording: Rc<dyn Fn()> = {
             let st_lbl = rec_page_status.clone();
             let on_rec = cb.on_recorder_changed.clone();
@@ -2029,12 +1610,8 @@ impl ControlCenterView {
         {
             let st = stack.clone();
             let lock = cb.set_modal_lock.clone();
-            let sw = switch_capture_tab.clone();
             rec_arrow.connect_clicked(move |_| {
                 lock(true);
-                if screen_recorder::get_status().is_recording {
-                    sw(false);
-                }
                 st.set_visible_child_name("recorder");
             });
         }
@@ -2212,21 +1789,9 @@ impl ControlCenterView {
             let stop_rec = do_stop_recording.clone();
             rec_stop_btn.connect_clicked(move |_| stop_rec());
         }
-        {
+        for b in [&rp_folder_btn, &rp_open_dir_btn] {
             let col = cb.on_collapse.clone();
-            let is_ss = capture_mode_is_ss.clone();
-            rp_folder_btn.connect_clicked(move |_| {
-                col();
-                if *is_ss.borrow() {
-                    quick_extras::open_screenshots_folder();
-                } else {
-                    screen_recorder::open_recordings_folder();
-                }
-            });
-        }
-        {
-            let col = cb.on_collapse.clone();
-            rp_open_dir_btn.connect_clicked(move |_| {
+            b.connect_clicked(move |_| {
                 col();
                 screen_recorder::open_recordings_folder();
             });
@@ -2362,12 +1927,6 @@ impl ControlCenterView {
             air_tile,
             air_btn,
             air_sub_lbl,
-            nl_chip_btn,
-            caf_chip_btn,
-            dnd_chip_btn,
-            pwr_saver_btn,
-            pwr_bal_btn,
-            pwr_perf_btn,
             disp_tile,
             disp_title_lbl,
             disp_sub_lbl,
@@ -2382,7 +1941,6 @@ impl ControlCenterView {
             hw_box,
             notif_hist_box,
             bt_list_box,
-            audio_list_box,
             disp_outputs_box,
             disp_profiles_box,
             disp_arandr_btn,
@@ -2393,15 +1951,9 @@ impl ControlCenterView {
             rec_start_box,
             rec_stop_btn,
             rec_play_last_btn,
-            auto_dnd_btn,
             cam_stop,
             cam_running,
             cam_toggle_btn,
-            bt_count,
-            audio_count,
-            main_extra_h,
-            disp_has_profiles,
-            recalc_size,
             updating_sliders,
             on_open_notif: cb.on_open_notif,
         }
@@ -2502,9 +2054,9 @@ impl ControlCenterView {
                 .set_text(&format!("🔴 Merekam aktif • Durasi {}", dur));
         } else {
             self.rec_tile.remove_css_class("active-red");
-            self.rec_icon_lbl.set_text("📷");
-            self.rec_title_lbl.set_text("Capture");
-            self.rec_sub_lbl.set_text("Screenshot & Rekam");
+            self.rec_icon_lbl.set_text("⏺");
+            self.rec_title_lbl.set_text("Rekam Layar");
+            self.rec_sub_lbl.set_text("Siap • MP4");
             self.rec_start_box.set_visible(true);
             self.rec_stop_btn.set_visible(false);
         }
@@ -2619,47 +2171,6 @@ impl ControlCenterView {
             self.air_sub_lbl.set_text("Mati");
         }
 
-        // Mini Quick Chips: Night Light | Caffeine | DND + Auto-DND
-        if data.night_light {
-            self.nl_chip_btn.add_css_class("active-amber");
-        } else {
-            self.nl_chip_btn.remove_css_class("active-amber");
-        }
-        if data.caffeine {
-            self.caf_chip_btn.add_css_class("active-amber");
-        } else {
-            self.caf_chip_btn.remove_css_class("active-amber");
-        }
-        let dnd_active = data.is_dnd_active();
-        if dnd_active {
-            self.dnd_chip_btn.add_css_class("active-purple");
-            if data.dnd_manual {
-                self.dnd_chip_btn.set_label("🔕 DND Aktif");
-            } else {
-                self.dnd_chip_btn.set_label("🔕 Auto-DND");
-            }
-        } else {
-            self.dnd_chip_btn.remove_css_class("active-purple");
-            self.dnd_chip_btn.set_label("🔕 DND");
-        }
-        if data.auto_dnd {
-            self.auto_dnd_btn.add_css_class("active");
-            self.auto_dnd_btn.set_label("🔕 Auto-DND: Aktif");
-        } else {
-            self.auto_dnd_btn.remove_css_class("active");
-            self.auto_dnd_btn.set_label("🔔 Auto-DND: Mati");
-        }
-
-        // Power Mode segmented bar (Hemat | Seimbang | Performa)
-        self.pwr_saver_btn.remove_css_class("power-saver");
-        self.pwr_bal_btn.remove_css_class("power-balanced");
-        self.pwr_perf_btn.remove_css_class("power-perf");
-        match data.power_profile.as_str() {
-            "power-saver" => self.pwr_saver_btn.add_css_class("power-saver"),
-            "performance" => self.pwr_perf_btn.add_css_class("power-perf"),
-            _ => self.pwr_bal_btn.add_css_class("power-balanced"),
-        }
-
         // Sliders (guarded against feedback loop)
         *self.updating_sliders.borrow_mut() = true;
         self.vol_mute_btn
@@ -2731,79 +2242,14 @@ impl ControlCenterView {
             self.hw_box.append(&row);
         }
 
-        // Audio Output Sinks subpage list
-        *self.audio_count.borrow_mut() = data.audio_sinks.len();
-        while let Some(c) = self.audio_list_box.first_child() {
-            self.audio_list_box.remove(&c);
-        }
-        if data.audio_sinks.is_empty() {
-            let empty = Label::new(Some("Tidak ada perangkat output audio terdeteksi"));
-            empty.add_css_class("sub-label");
-            empty.set_margin_top(10);
-            empty.set_margin_bottom(6);
-            self.audio_list_box.append(&empty);
-        } else {
-            for sink in &data.audio_sinks {
-                let row = GtkBox::new(Orientation::Horizontal, 6);
-                row.add_css_class("flat-row");
-                if sink.is_default {
-                    row.add_css_class("active-blue");
-                }
-                let lower = sink.description.to_lowercase();
-                let ico = if lower.contains("bluetooth") || lower.contains("head") {
-                    "🎧"
-                } else if lower.contains("hdmi") || lower.contains("display") {
-                    "🖥"
-                } else {
-                    "🔊"
-                };
-                let lbl = Label::new(Some(&format!(
-                    "{} {}",
-                    if sink.is_default { "✓" } else { ico },
-                    sink.description
-                )));
-                lbl.set_hexpand(true);
-                lbl.set_xalign(0.0);
-                lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-
-                let btn = Button::with_label(if sink.is_default { "Aktif" } else { "Pilih" });
-                btn.add_css_class("pill-btn");
-                if sink.is_default {
-                    btn.add_css_class("active");
-                } else {
-                    btn.add_css_class("primary");
-                }
-                btn.set_cursor_from_name(Some("pointer"));
-                let sink_name = sink.name.clone();
-                let req = on_request_refresh.clone();
-                btn.connect_clicked(move |_| {
-                    let s = sink_name.clone();
-                    std::thread::spawn(move || {
-                        let _ = audio::set_default_sink(&s);
-                    });
-                    let r2 = req.clone();
-                    glib::timeout_add_local_once(std::time::Duration::from_millis(160), move || {
-                        r2()
-                    });
-                });
-
-                row.append(&lbl);
-                row.append(&btn);
-                self.audio_list_box.append(&row);
-            }
-        }
-
         // Bluetooth devices subpage list
-        *self.bt_count.borrow_mut() = data.bluetooth.devices.len();
-        *self.disp_has_profiles.borrow_mut() = !data.display.autorandr_profiles.is_empty();
         while let Some(c) = self.bt_list_box.first_child() {
             self.bt_list_box.remove(&c);
         }
         if data.bluetooth.devices.is_empty() {
             let empty = Label::new(Some("Tidak ada perangkat Bluetooth tersimpan"));
             empty.add_css_class("sub-label");
-            empty.set_margin_top(10);
-            empty.set_margin_bottom(6);
+            empty.set_margin_top(16);
             self.bt_list_box.append(&empty);
         } else {
             for dev in &data.bluetooth.devices {
@@ -2886,19 +2332,5 @@ impl ControlCenterView {
                 self.notif_hist_box.append(&row);
             }
         }
-
-        // Update dynamic main page height based on projector banner, USB/printers, and notifications
-        let mut extra_h: i32 = 0;
-        if data.display.external_name.is_some() {
-            extra_h += 50;
-        }
-        extra_h += ((data.usb_drives.len() + data.printers.len()) as i32) * 38;
-        if data.notifications.is_empty() {
-            extra_h += 24;
-        } else {
-            extra_h += (data.notifications.len().min(3) as i32) * 40;
-        }
-        *self.main_extra_h.borrow_mut() = extra_h;
-        (self.recalc_size)();
     }
 }

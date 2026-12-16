@@ -1,5 +1,4 @@
 pub mod app;
-pub mod clipboard;
 pub mod compact;
 pub mod control_center;
 pub mod music;
@@ -7,7 +6,7 @@ pub mod schedule;
 pub mod tasks;
 
 use crate::services::{
-    audio::{AudioSink, VolumeState},
+    audio::VolumeState,
     battery::BatteryState,
     brightness::BrightnessState,
     display::DisplayState,
@@ -66,14 +65,7 @@ pub enum ExpandedTab {
     Music,
     Tasks,
     Kuliah,
-    Clipboard,
     Notification,
-}
-
-#[derive(Debug, Clone)]
-pub struct ClipboardItem {
-    pub text: String,
-    pub time_str: String,
 }
 
 #[derive(Debug, Clone)]
@@ -84,7 +76,6 @@ pub struct AppData {
     pub has_modal_open: bool,
     pub is_lyrics_open: bool,
     pub screen_width: i32,
-    pub controls_target_size: (i32, i32),
     pub tasks_target_h: i32,
     pub kuliah_target_h: i32,
 
@@ -92,7 +83,6 @@ pub struct AppData {
     pub battery: Option<BatteryState>,
     pub network: NetworkState,
     pub volume: VolumeState,
-    pub audio_sinks: Vec<AudioSink>,
     pub mic: VolumeState,
     pub brightness: BrightnessState,
     pub system: SystemState,
@@ -100,12 +90,6 @@ pub struct AppData {
     pub display: DisplayState,
     pub recorder: RecorderStatus,
     pub airplane_mode: bool,
-    pub dnd_manual: bool,
-    pub auto_dnd: bool,
-    pub night_light: bool,
-    pub caffeine: bool,
-    pub power_profile: String,
-    pub clipboard_history: Vec<ClipboardItem>,
     pub usb_drives: Vec<UsbDriveInfo>,
     pub printers: Vec<PrinterInfo>,
 
@@ -125,7 +109,6 @@ impl Default for AppData {
             has_modal_open: false,
             is_lyrics_open: false,
             screen_width: 1920,
-            controls_target_size: (450, 356),
             tasks_target_h: 220,
             kuliah_target_h: 240,
             media: None,
@@ -139,7 +122,6 @@ impl Default for AppData {
                 wifi_enabled: true,
             },
             volume: VolumeState { volume: 50, muted: false },
-            audio_sinks: Vec::new(),
             mic: VolumeState { volume: 50, muted: false },
             brightness: BrightnessState { brightness: 50 },
             system: SystemState {
@@ -159,12 +141,6 @@ impl Default for AppData {
             display: DisplayState::default(),
             recorder: RecorderStatus::default(),
             airplane_mode: false,
-            dnd_manual: false,
-            auto_dnd: true,
-            night_light: false,
-            caffeine: false,
-            power_profile: "balanced".to_string(),
-            clipboard_history: Vec::new(),
             usb_drives: Vec::new(),
             printers: Vec::new(),
             active_notification: None,
@@ -173,14 +149,5 @@ impl Default for AppData {
             active_hardware: None,
             hud_label: None,
         }
-    }
-}
-
-impl AppData {
-    /// True when manual DND is enabled OR Auto-DND is active during recording/projector presentation
-    pub fn is_dnd_active(&self) -> bool {
-        self.dnd_manual
-            || (self.auto_dnd
-                && (self.recorder.is_recording || self.display.external_name.is_some()))
     }
 }
