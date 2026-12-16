@@ -16,7 +16,7 @@ pub struct TasksView {
 }
 
 impl TasksView {
-    pub fn new(set_modal_lock: Rc<dyn Fn(bool)>) -> Self {
+    pub fn new(set_modal_lock: Rc<dyn Fn(bool)>, on_height_change: Rc<dyn Fn(i32)>) -> Self {
         let root = GtkBox::new(Orientation::Vertical, 8);
         root.set_vexpand(true);
 
@@ -80,6 +80,8 @@ impl TasksView {
         // Scrollable list
         let scroll = ScrolledWindow::new();
         scroll.set_vexpand(true);
+        scroll.set_min_content_height(0);
+        scroll.set_propagate_natural_height(false);
         scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
 
         let list_box = GtkBox::new(Orientation::Vertical, 6);
@@ -99,6 +101,7 @@ impl TasksView {
             let b_don = btn_done.clone();
             let b_clr = clear_btn.clone();
             let self_ref = render_fn.clone();
+            let on_h = on_height_change.clone();
 
             let f: Rc<dyn Fn()> = Rc::new(move || {
                 while let Some(child) = list_r.first_child() {
@@ -138,6 +141,22 @@ impl TasksView {
                     })
                     .collect();
 
+                // Compute tight auto-fit height (no wasted empty space at bottom!)
+                let mut target_h: i32 = 68 + 38 + 34; // card chrome + input row + filter row
+                if active_count > 0 {
+                    target_h += 42; // reminder banner
+                }
+                if filtered.is_empty() {
+                    target_h += 44;
+                } else {
+                    for it in &filtered {
+                        let extra_wrap = if it.text.chars().count() > 36 { 16 } else { 0 };
+                        target_h += if it.completed { 38 } else { 52 } + extra_wrap + 6;
+                    }
+                    target_h += 6;
+                }
+                on_h(target_h.clamp(182, 396));
+
                 if filtered.is_empty() {
                     let empty = Label::new(Some(match cur_filter {
                         FilterMode::Done => "Belum ada tugas yang selesai",
@@ -145,7 +164,8 @@ impl TasksView {
                         FilterMode::All => "Belum ada tugas. Tulis sesuatu di atas!",
                     }));
                     empty.add_css_class("sub-label");
-                    empty.set_margin_top(24);
+                    empty.set_margin_top(10);
+                    empty.set_margin_bottom(6);
                     list_r.append(&empty);
                     return;
                 }
