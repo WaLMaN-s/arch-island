@@ -68,3 +68,15 @@ void arch_island_set_skip_taskbar(uint32_t target_pid) {
     xcb_ewmh_connection_wipe(&ewmh);
     xcb_disconnect(conn);
 }
+
+void arch_island_reset_screensaver(void) {
+    const char *dpy = getenv("DISPLAY");
+    if (!dpy || dpy[0] == '\0') {
+        dpy = ":0";
+    }
+    xcb_connection_t *conn = xcb_connect(dpy, NULL);
+    if (!conn || xcb_connection_has_error(conn)) return;
+    xcb_force_screen_saver(conn, XCB_SCREEN_SAVER_RESET);
+    xcb_flush(conn);
+    xcb_disconnect(conn);
+}

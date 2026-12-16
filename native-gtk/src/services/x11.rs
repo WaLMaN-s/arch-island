@@ -1,5 +1,13 @@
 unsafe extern "C" {
     fn arch_island_set_skip_taskbar(target_pid: u32);
+    fn arch_island_reset_screensaver();
+}
+
+/// Resets X11 screensaver / DPMS idle timer (used by Caffeine mode without needing xset)
+pub fn reset_screensaver() {
+    unsafe {
+        arch_island_reset_screensaver();
+    }
 }
 
 /// Applies _NET_WM_STATE_SKIP_TASKBAR and _NET_WM_STATE_SKIP_PAGER

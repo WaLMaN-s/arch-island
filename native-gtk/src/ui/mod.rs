@@ -6,7 +6,7 @@ pub mod schedule;
 pub mod tasks;
 
 use crate::services::{
-    audio::VolumeState,
+    audio::{AudioSink, VolumeState},
     battery::BatteryState,
     brightness::BrightnessState,
     display::DisplayState,
@@ -84,6 +84,7 @@ pub struct AppData {
     pub battery: Option<BatteryState>,
     pub network: NetworkState,
     pub volume: VolumeState,
+    pub audio_sinks: Vec<AudioSink>,
     pub mic: VolumeState,
     pub brightness: BrightnessState,
     pub system: SystemState,
@@ -91,6 +92,10 @@ pub struct AppData {
     pub display: DisplayState,
     pub recorder: RecorderStatus,
     pub airplane_mode: bool,
+    pub dnd_manual: bool,
+    pub auto_dnd: bool,
+    pub night_light: bool,
+    pub caffeine: bool,
     pub usb_drives: Vec<UsbDriveInfo>,
     pub printers: Vec<PrinterInfo>,
 
@@ -124,6 +129,7 @@ impl Default for AppData {
                 wifi_enabled: true,
             },
             volume: VolumeState { volume: 50, muted: false },
+            audio_sinks: Vec::new(),
             mic: VolumeState { volume: 50, muted: false },
             brightness: BrightnessState { brightness: 50 },
             system: SystemState {
@@ -143,6 +149,10 @@ impl Default for AppData {
             display: DisplayState::default(),
             recorder: RecorderStatus::default(),
             airplane_mode: false,
+            dnd_manual: false,
+            auto_dnd: true,
+            night_light: false,
+            caffeine: false,
             usb_drives: Vec::new(),
             printers: Vec::new(),
             active_notification: None,
@@ -151,5 +161,14 @@ impl Default for AppData {
             active_hardware: None,
             hud_label: None,
         }
+    }
+}
+
+impl AppData {
+    /// True when manual DND is enabled OR Auto-DND is active during recording/projector presentation
+    pub fn is_dnd_active(&self) -> bool {
+        self.dnd_manual
+            || (self.auto_dnd
+                && (self.recorder.is_recording || self.display.external_name.is_some()))
     }
 }

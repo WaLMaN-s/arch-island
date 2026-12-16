@@ -1,7 +1,7 @@
 use crate::services::{
     audio, battery, brightness, display, hardware, mpris, network,
     notifications::{self, NotificationPayload},
-    screen_recorder, storage, system_stats, system_toggles, window_ops, x11, AppEvent,
+    quick_extras, screen_recorder, storage, system_stats, system_toggles, window_ops, x11, AppEvent,
 };
 use crate::ui::{
     compact::{CompactCallbacks, CompactWidgets},
@@ -33,6 +33,7 @@ enum RefreshResult {
     },
     Heavy {
         volume: audio::VolumeState,
+        audio_sinks: Vec<audio::AudioSink>,
         mic: audio::VolumeState,
         brightness: brightness::BrightnessState,
         system: system_stats::SystemState,
@@ -208,6 +209,7 @@ pub fn build_ui(app: &Application) {
             let tx_c = tx.clone();
             std::thread::spawn(move || {
                 let volume = audio::get_volume_state();
+                let audio_sinks = audio::get_audio_sinks();
                 let mic = audio::get_mic_state();
                 let bright = brightness::get_brightness_state();
                 let sys = system_stats::get_system_state();
@@ -219,6 +221,7 @@ pub fn build_ui(app: &Application) {
                 let printers = system_toggles::get_printers();
                 let _ = tx_c.send(RefreshResult::Heavy {
                     volume,
+                    audio_sinks,
                     mic,
                     brightness: bright,
                     system: sys,
@@ -717,6 +720,7 @@ pub fn build_ui(app: &Application) {
         let tr_h = trigger_heavy_refresh.clone();
         let sync = call_sync.clone();
         Rc::new(move || {
+            quick_extras::reapply_night_light_if_needed();
             let sw = window_ops::get_primary_screen_width();
             {
                 let mut d = st.borrow_mut();
@@ -770,6 +774,54 @@ pub fn build_ui(app: &Application) {
         on_display_changed: on_display_changed.clone(),
         on_recorder_changed,
         on_set_window_visible,
+        on_toggle_night_light: {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            Rc::new(move || {
+                let next = {
+                    let mut d = st.borrow_mut();
+                    d.night_light = !d.night_light;
+                    d.night_light
+                };
+                quick_extras::set_night_light(next);
+                sync();
+            })
+        },
+        on_toggle_caffeine: {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            Rc::new(move || {
+                let next = {
+                    let mut d = st.borrow_mut();
+                    d.caffeine = !d.caffeine;
+                    d.caffeine
+                };
+                quick_extras::set_caffeine(next);
+                sync();
+            })
+        },
+        on_toggle_dnd: {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            Rc::new(move || {
+                {
+                    let mut d = st.borrow_mut();
+                    d.dnd_manual = !d.dnd_manual;
+                }
+                sync();
+            })
+        },
+        on_toggle_auto_dnd: {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            Rc::new(move || {
+                {
+                    let mut d = st.borrow_mut();
+                    d.auto_dnd = !d.auto_dnd;
+                }
+                sync();
+            })
+        },
         on_size_change: {
             let st = state.clone();
             let sync = call_sync.clone();
@@ -1505,6 +1557,7 @@ pub fn build_ui(app: &Application) {
                     }
                     RefreshResult::Heavy {
                         volume,
+                        audio_sinks,
                         mic,
                         brightness,
                         system,
@@ -1518,6 +1571,7 @@ pub fn build_ui(app: &Application) {
                         *hbusy.borrow_mut() = false;
                         let mut d = st.borrow_mut();
                         d.volume = volume;
+                        d.audio_sinks = audio_sinks;
                         d.mic = mic;
                         d.brightness = brightness;
                         d.system = system;
@@ -1535,19 +1589,26 @@ pub fn build_ui(app: &Application) {
             while let Ok(evt) = evt_rx.try_recv() {
                 match evt {
                     AppEvent::Notification(payload) => {
-                        {
+                        let suppressed = {
                             let mut d = st.borrow_mut();
                             d.notifications.retain(|n| n.id != payload.id);
                             d.notifications.insert(0, payload.clone());
                             d.notifications.truncate(20);
-                            d.active_hardware = None;
-                            d.active_notification = Some(payload);
-                            if d.mode == IslandMode::Tucked {
-                                d.mode = IslandMode::Compact;
+                            if d.is_dnd_active() {
+                                true
+                            } else {
+                                d.active_hardware = None;
+                                d.active_notification = Some(payload);
+                                if d.mode == IslandMode::Tucked {
+                                    d.mode = IslandMode::Compact;
+                                }
+                                false
                             }
+                        };
+                        if !suppressed {
+                            *nticks.borrow_mut() = 60;
+                            cw.notif_progress.set_fraction(1.0);
                         }
-                        *nticks.borrow_mut() = 60;
-                        cw.notif_progress.set_fraction(1.0);
                         need_sync = true;
                     }
                     AppEvent::Hardware(hw) => {
