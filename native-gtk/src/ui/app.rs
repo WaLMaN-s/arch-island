@@ -1306,14 +1306,16 @@ pub fn build_ui(app: &Application) {
                 gtk4::gdk::Key::Down => {
                     reset();
                     let len = items.len();
-                    *pfi.borrow_mut() = (*pfi.borrow() + 1) % len;
+                    let next = (*pfi.borrow() + 1) % len;
+                    *pfi.borrow_mut() = next;
                     sync_pf();
                     glib::Propagation::Stop
                 }
                 gtk4::gdk::Key::Up => {
                     reset();
                     let len = items.len();
-                    *pfi.borrow_mut() = (*pfi.borrow() + len - 1) % len;
+                    let next = (*pfi.borrow() + len - 1) % len;
+                    *pfi.borrow_mut() = next;
                     sync_pf();
                     glib::Propagation::Stop
                 }
