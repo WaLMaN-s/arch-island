@@ -23,11 +23,11 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Install GTK4 and X11 build dependencies
+      - name: Install GTK4 and X11/XCB build dependencies
         if: steps.has_gtk.outputs.exists == 'true'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-4-dev libx11-dev pkg-config build-essential
+          sudo apt-get install -y libgtk-4-dev libx11-dev libxcb1-dev libxcb-ewmh-dev libxcb-icccm4-dev pkg-config build-essential
 
       - name: Setup Rust toolchain
         if: steps.has_gtk.outputs.exists == 'true'
