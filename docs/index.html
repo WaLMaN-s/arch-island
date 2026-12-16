@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Arch-dinamic v2 — Native Rust + GTK4 Dynamic Island untuk Arch Linux & i3wm</title>
-  <meta name="description" content="Arch-dinamic mengubah tepi atas layar Arch Linux & i3wm menjadi Dynamic Island native Rust + GTK4 ultra-ringan (~22–40 MB RAM) dengan Control Center gaya Fedora, Share/Scan QR Wi-Fi, Rekam Layar MP4, Display Proyektor otomatis, Musik + Synced Lyrics, Tasks, dan Jadwal Kuliah." />
+  <meta name="description" content="Arch-dinamic mengubah tepi atas layar Arch Linux & i3wm menjadi Dynamic Island native Rust + GTK4 ultra-ringan (~22–40 MB RAM) dengan Control Center gaya Fedora, Audio Output Switcher, Night Light, Caffeine, Auto-DND, Power Mode, Capture (Screenshot + Rekam Layar MP4), Share/Scan QR Wi-Fi, Musik + Synced Lyrics, Tasks, Jadwal Kuliah, dan Tab Clip." />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -141,6 +141,19 @@
       border-radius: 99px;
     }
     .notch-mini-rec.on { display: inline-flex; }
+    .notch-mini-badge {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 99px;
+    }
+    .notch-mini-badge.on { display: inline-flex; }
+    .notch-mini-badge.purple { background: rgba(168, 85, 247, 0.26); color: #e9d5ff; }
+    .notch-mini-badge.amber { background: rgba(245, 158, 11, 0.24); color: #fcd34d; }
+    .notch-mini-badge.green { background: rgba(16, 185, 129, 0.24); color: #6ee7b7; }
 
     /* Hero */
     .hero { text-align: center; padding: 78px 0 26px; }
@@ -307,12 +320,13 @@
 
     /* Simulated i3 Desktop Stage */
     .desktop-stage {
-      min-height: 492px;
+      min-height: 520px;
       padding: 0 16px 34px;
       display: flex;
       flex-direction: column;
       align-items: center;
       position: relative;
+      transition: filter 0.35s ease;
       background-image:
         radial-gradient(circle at 20% 80%, rgba(23, 147, 209, 0.14), transparent 44%),
         radial-gradient(circle at 82% 72%, rgba(187, 154, 247, 0.12), transparent 46%),
@@ -320,6 +334,19 @@
         linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
       background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
     }
+    .desktop-stage.night-light-on {
+      filter: sepia(0.24) saturate(1.12) hue-rotate(-8deg);
+    }
+    .shutter-flash {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.72);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.22s ease;
+      z-index: 45;
+    }
+    .shutter-flash.flash { opacity: 1; }
 
     /* Toast feedback at bottom of simulated desktop */
     .desktop-toast {
@@ -400,6 +427,19 @@
       border-radius: 99px;
     }
     .sc-rec-pill.on { display: inline-flex; }
+    .sc-mini-pill {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 99px;
+    }
+    .sc-mini-pill.on { display: inline-flex; }
+    .sc-mini-pill.purple { background: rgba(168, 85, 247, 0.26); color: #e9d5ff; }
+    .sc-mini-pill.amber { background: rgba(245, 158, 11, 0.24); color: #fcd34d; }
+    .sc-mini-pill.green { background: rgba(16, 185, 129, 0.24); color: #6ee7b7; }
     .sc-bat { font-size: 11.5px; font-weight: 700; color: #34d399; font-family: var(--mono); }
 
     /* Compact Notification Popup */
@@ -457,10 +497,11 @@
       visibility: hidden;
     }
     .interactive-card.size-controls { width: 454px; }
-    .interactive-card.size-music { width: 408px; }
+    .interactive-card.size-music { width: 432px; }
     .interactive-card.size-lyrics { width: 484px; }
     .interactive-card.size-tasks { width: 432px; }
     .interactive-card.size-kuliah { width: 468px; }
+    .interactive-card.size-clip { width: 440px; }
 
     .card-topbar {
       display: flex;
@@ -483,9 +524,9 @@
       border: none;
       border-radius: 99px;
       color: #7c87a6;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
-      padding: 4px 11px;
+      padding: 4px 8.5px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
@@ -540,6 +581,9 @@
     .pow-item:hover { background: rgba(255, 255, 255, 0.13); color: #fff; }
     .pow-item.danger { color: #fca5a5; background: rgba(239, 68, 68, 0.15); }
     .pow-item.confirm { background: rgba(239, 68, 68, 0.34); color: #fff; font-weight: 800; }
+    .pow-item.pow-focused { outline: 1.5px solid rgba(56, 189, 248, 0.72); background: rgba(56, 189, 248, 0.22); color: #fff; }
+    .pow-item.danger.pow-focused { outline: 1.5px solid rgba(248, 113, 113, 0.75); background: rgba(239, 68, 68, 0.32); }
+    .hdr-circle.active { background: rgba(239, 68, 68, 0.28); color: #fca5a5; }
 
     .pane-view { display: none; }
     .pane-view.active { display: flex; flex-direction: column; gap: 9px; animation: fadeIn 0.18s ease-out; }
@@ -601,6 +645,47 @@
       transition: all 0.14s;
     }
     .qs-chev:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+
+    /* 3-Chip Mini Strip & 1-Line Power Mode Bar */
+    .mini-chips-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .mini-chip-btn {
+      background: rgba(255, 255, 255, 0.055);
+      border: none;
+      border-radius: 99px;
+      padding: 5px 8px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: rgba(203, 213, 225, 0.82);
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+    .mini-chip-btn:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+    .mini-chip-btn.active-amber { background: rgba(245, 158, 11, 0.25); color: #fcd34d; }
+    .mini-chip-btn.active-purple { background: rgba(168, 85, 247, 0.27); color: #e9d5ff; }
+
+    .pwr-bar {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
+      background: rgba(255, 255, 255, 0.045); padding: 3px; border-radius: 10px;
+    }
+    .pwr-btn {
+      background: transparent; border: none; border-radius: 7px;
+      padding: 4px 6px; font-size: 10.5px; font-weight: 700;
+      color: rgba(255, 255, 255, 0.56); cursor: pointer; transition: all 0.15s ease;
+    }
+    .pwr-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+    .pwr-btn.power-saver { background: rgba(16, 185, 129, 0.26); color: #6ee7b7; }
+    .pwr-btn.power-balanced { background: rgba(23, 147, 209, 0.28); color: #7dd3fc; }
+    .pwr-btn.power-perf { background: rgba(245, 158, 11, 0.28); color: #fcd34d; }
+
+    /* Clipboard Tab */
+    .clip-list { display: flex; flex-direction: column; gap: 4px; max-height: 215px; overflow-y: auto; }
+    .clip-btn {
+      flex: 1; min-width: 0; background: transparent; border: none;
+      text-align: left; cursor: pointer; padding: 2px 4px; border-radius: 7px;
+      transition: background 0.14s;
+    }
+    .clip-btn:hover { background: rgba(255, 255, 255, 0.06); }
 
     /* Conditional Display Banner */
     .disp-banner { display: none; }
@@ -1074,6 +1159,9 @@
       </svg>
       <span class="notch-mini-clock" id="hdr-clock">--:--</span>
       <span class="notch-mini-rec" id="hdr-rec">⏺ 00:00</span>
+      <span class="notch-mini-badge purple" id="hdr-dnd">🔕</span>
+      <span class="notch-mini-badge amber" id="hdr-caf">☕</span>
+      <span class="notch-mini-badge green" id="hdr-pwr">🌿</span>
       <span class="notch-mini-pill">⚡ 96%</span>
     </a>
 
@@ -1098,7 +1186,7 @@
       <h1>The top of your screen, <span class="gradient-text">alive & native.</span></h1>
 
       <p class="lede">
-        <b>Arch-dinamic</b> kini hadir dalam arsitektur <b>Native Rust + GTK4 + Cairo</b> super ringan untuk Arch Linux &amp; i3wm. Lengkap dengan Quick Settings menyatu gaya Fedora, <b>Share &amp; Scan QR Wi-Fi</b>, <b>Rekam Layar MP4</b>, <b>Display Proyektor otomatis</b>, Musik &amp; Lirik sinkron, Tasks, hingga Jadwal Kuliah.
+        <b>Arch-dinamic</b> kini hadir dalam arsitektur <b>Native Rust + GTK4 + Cairo</b> super ringan untuk Arch Linux &amp; i3wm. Lengkap dengan Quick Settings gaya Fedora, <b>Audio Switcher</b>, <b>Night Light, Caffeine &amp; Auto-DND</b>, <b>Power Mode</b>, <b>Capture (Screenshot + Rekam MP4)</b>, <b>Share/Scan QR Wi-Fi</b>, <b>Musik + Synced Lyrics</b>, <b>Tasks</b>, <b>Kuliah</b>, hingga tab <b>📋 Clip</b>.
       </p>
 
       <div class="cta">
@@ -1125,7 +1213,7 @@
               <span class="f-dot y"></span>
               <span class="f-dot g"></span>
             </div>
-            <span class="frame-hint">arch-island native simulator • Coba klik semua menu, slider, QR, Rekam Layar &amp; cover album!</span>
+            <span class="frame-hint">arch-island native simulator • Coba panah ←/→, tombol P, Night Light, Power Mode, Audio ▾, Capture, &amp; tab Clip!</span>
           </div>
           <div class="sim-triggers">
             <button class="sim-trig-btn" onclick="triggerWaNotif()">💬 Simulasi Notif WA</button>
@@ -1135,6 +1223,7 @@
         </div>
 
         <div class="desktop-stage" id="desktop-stage">
+          <div class="shutter-flash" id="shutter-flash"></div>
           <!-- Compact Top Notch -->
           <div class="sim-compact" id="sim-compact" onclick="onCompactClick(event)">
             <div class="sc-left" id="sc-left-slot">
@@ -1149,6 +1238,9 @@
             </div>
             <div class="sc-right">
               <span class="sc-rec-pill" id="sc-rec-pill">⏺ 00:00</span>
+              <span class="sc-mini-pill purple" id="sc-dnd-pill">🔕</span>
+              <span class="sc-mini-pill amber" id="sc-caf-pill">☕</span>
+              <span class="sc-mini-pill green" id="sc-pwr-pill">🌿</span>
               <span class="sc-bat">⚡ 96%</span>
             </div>
           </div>
@@ -1179,9 +1271,10 @@
                   <button class="t-btn" data-tab="music" onclick="setTab('music')">♫ Music</button>
                   <button class="t-btn" data-tab="tasks" onclick="setTab('tasks')">☑ Tasks</button>
                   <button class="t-btn" data-tab="kuliah" onclick="setTab('kuliah')">🎓 Kuliah</button>
+                  <button class="t-btn" data-tab="clip" onclick="setTab('clip')">📋 Clip</button>
                 </div>
                 <div class="hdr-actions">
-                  <button class="hdr-circle" id="btn-power" onclick="togglePowerPop(event)" title="Menu Daya">⏻</button>
+                  <button class="hdr-circle" id="btn-power" onclick="togglePowerPop(event)" title="Menu Daya (Panah → dari Clip / ← dari Controls / tombol P)">⏻</button>
                   <button class="hdr-circle danger" onclick="collapseIsland()" title="Tutup ke Compact Notch">✕</button>
                   <div class="power-pop" id="power-pop">
                     <button class="pow-item" data-key="lock" onclick="clickPower(this, '🔒 Lock Screen', 'Yakin Lock?')">🔒 Lock Screen</button>
@@ -1234,16 +1327,16 @@
                       <button class="qs-chev" onclick="openCtrlSub('bt')" title="Perangkat Bluetooth">›</button>
                     </div>
 
-                    <!-- Rekam Layar Pill -->
+                    <!-- Capture Pill (Screenshot + Rekam Layar) -->
                     <div class="qs-pill" id="pill-rec">
                       <button class="qs-main" onclick="onRecMainClick()">
-                        <span class="qs-icon" id="rec-ico">⏺</span>
+                        <span class="qs-icon" id="rec-ico">📷</span>
                         <div class="qs-txt">
-                          <div class="qs-title" id="rec-title">Rekam Layar</div>
-                          <div class="qs-sub" id="rec-sub">Siap • MP4</div>
+                          <div class="qs-title" id="rec-title">Capture</div>
+                          <div class="qs-sub" id="rec-sub">Screenshot &amp; Rekam</div>
                         </div>
                       </button>
-                      <button class="qs-chev" onclick="openCtrlSub('recorder')" title="Atur Folder, Audio &amp; Rekam Layar">›</button>
+                      <button class="qs-chev" onclick="openCtrlSub('recorder')" title="Buka Capture (Screenshot &amp; Rekam Layar)">›</button>
                     </div>
 
                     <!-- Mode Pesawat Pill -->
@@ -1256,6 +1349,20 @@
                         </div>
                       </button>
                     </div>
+                  </div>
+
+                  <!-- 3-Chip Mini Strip: Night Light | Caffeine | DND -->
+                  <div class="mini-chips-row">
+                    <button class="mini-chip-btn" id="chip-night" onclick="toggleNightLight()" title="Filter layar hangat agar mata tidak lelah di malam hari">🌙 Night Light</button>
+                    <button class="mini-chip-btn" id="chip-caf" onclick="toggleCaffeine()" title="Tahan layar agar tidak sleep/mati otomatis">☕ Caffeine</button>
+                    <button class="mini-chip-btn" id="chip-dnd" onclick="toggleDnd()" title="Senyapkan popup notifikasi (riwayat tetap tersimpan)">🔕 DND</button>
+                  </div>
+
+                  <!-- 1-Line Power Mode Segmented Bar (powerprofilesctl) -->
+                  <div class="pwr-bar">
+                    <button class="pwr-btn" id="pwr-saver" onclick="setPowerProfile('power-saver')">🌿 Hemat</button>
+                    <button class="pwr-btn power-balanced" id="pwr-balanced" onclick="setPowerProfile('balanced')">⚖ Seimbang</button>
+                    <button class="pwr-btn" id="pwr-perf" onclick="setPowerProfile('performance')">🚀 Performa</button>
                   </div>
 
                   <!-- Conditional Display / Proyektor Banner (ONLY visible when projector plugged in!) -->
@@ -1276,6 +1383,7 @@
                       <button class="sl-ico" id="btn-vol-mute" onclick="toggleVolMute()" title="Mute/Unmute">🔊</button>
                       <input type="range" min="0" max="100" value="76" class="sl-range" id="sl-vol" oninput="updateSliders()" />
                       <span class="sl-val" id="val-vol">76%</span>
+                      <button class="sl-ico" onclick="openCtrlSub('audio')" title="Pilih Perangkat Output Audio (Speaker / Headset / HDMI)">▾</button>
                     </div>
                     <div class="sl-row">
                       <button class="sl-ico" id="btn-mic-mute" onclick="toggleMicMute()" title="Mute/Unmute Mic">🎤</button>
@@ -1362,39 +1470,72 @@
                   <div class="flat-list" style="max-height:210px;" id="bt-list"></div>
                 </div>
 
-                <!-- Subpage: REKAM LAYAR (with Folder Picker!) -->
+                <!-- Subpage: AUDIO OUTPUT SWITCHER -->
+                <div id="cs-audio" class="subpage">
+                  <div class="sub-hdr">
+                    <button class="pill-sm" onclick="openCtrlSub('main')">← Kembali</button>
+                    <span class="sub-title">Output Audio</span>
+                  </div>
+                  <div class="flat-list" style="max-height:210px;" id="audio-list"></div>
+                </div>
+
+                <!-- Subpage: UNIFIED CAPTURE (SCREENSHOT + REKAM LAYAR) -->
                 <div id="cs-recorder" class="subpage">
                   <div class="sub-hdr">
                     <button class="pill-sm" onclick="openCtrlSub('main')">← Kembali</button>
-                    <span class="sub-title">Rekam Layar (MP4)</span>
-                    <button class="pill-sm" onclick="showToast('📂 Membuka folder ' + simState.recFolder)">📂 Folder</button>
-                  </div>
-                  <div class="flat-row" style="background:rgba(255,255,255,0.035);">
-                    <div>
-                      <div class="sec-cap">Folder Simpan</div>
-                      <div class="flat-title" id="rec-folder-lbl" style="font-family:var(--mono);font-size:11px;">~/Videos/Recordings</div>
+                    <div class="seg-bar" style="flex:1;grid-template-columns:1fr 1fr;">
+                      <button class="seg-btn active" id="cap-tab-ss" onclick="setCaptureTab('ss')">📷 Screenshot</button>
+                      <button class="seg-btn" id="cap-tab-rec" onclick="setCaptureTab('rec')">⏺ Rekam</button>
                     </div>
-                    <button class="pill-sm active" onclick="cycleRecFolder()">📁 Pilih Folder</button>
+                    <button class="pill-sm" onclick="openCaptureFolder()" title="Buka Folder Hasil">📂</button>
                   </div>
-                  <div class="sec-cap">Sumber Audio</div>
-                  <div class="seg-bar" id="rec-aud-bar">
-                    <button class="seg-btn" onclick="setRecAudio(this, 'Tanpa')">🔇 Tanpa</button>
-                    <button class="seg-btn active" onclick="setRecAudio(this, 'Sistem')">🔊 Sistem</button>
-                    <button class="seg-btn" onclick="setRecAudio(this, 'Mic')">🎤 Mic</button>
-                    <button class="seg-btn" onclick="setRecAudio(this, 'Semua')">🔊+🎤 Semua</button>
-                  </div>
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                    <span class="sec-cap">Frame Rate:</span>
-                    <div style="display:flex;gap:4px;">
-                      <button class="pill-sm active" id="fps-30" onclick="setRecFps(30)">30 FPS</button>
-                      <button class="pill-sm" id="fps-60" onclick="setRecFps(60)">60 FPS</button>
+
+                  <!-- Capture Tab 1: Quick Screenshot -->
+                  <div id="cap-pane-ss" style="display:flex;flex-direction:column;gap:8px;">
+                    <div class="flat-sub" id="ss-status">Otomatis disalin ke clipboard (Ctrl+V) &amp; disimpan PNG</div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                      <span class="sec-cap">Jeda Timer:</span>
+                      <div style="display:flex;gap:4px;">
+                        <button class="pill-sm active" id="ss-d0" onclick="setSsDelay(0)">⚡ Langsung</button>
+                        <button class="pill-sm" id="ss-d3" onclick="setSsDelay(3)">⏱ 3 Detik</button>
+                      </div>
                     </div>
+                    <div class="mode-grid">
+                      <button class="mode-btn active" onclick="takeSimScreenshot(true)">✂ Screenshot Area</button>
+                      <button class="mode-btn" onclick="takeSimScreenshot(false)">🖥 Layar Penuh</button>
+                    </div>
+                    <button class="pill-sm" onclick="showToast('📂 Membuka ~/Pictures/Screenshots')">📂 Buka ~/Pictures/Screenshots</button>
                   </div>
-                  <div class="mode-grid" id="rec-start-row">
-                    <button class="mode-btn active" onclick="startSimRecording('Layar Penuh')">🖥 Rekam Layar Penuh</button>
-                    <button class="mode-btn" onclick="startSimRecording('Area Pilihan')">✂ Rekam Area Pilihan</button>
+
+                  <!-- Capture Tab 2: Screen Recorder -->
+                  <div id="cap-pane-rec" style="display:none;flex-direction:column;gap:8px;">
+                    <div class="flat-row" style="background:rgba(255,255,255,0.035);">
+                      <div>
+                        <div class="sec-cap">Folder Simpan</div>
+                        <div class="flat-title" id="rec-folder-lbl" style="font-family:var(--mono);font-size:11px;">~/Videos/Recordings</div>
+                      </div>
+                      <button class="pill-sm active" onclick="cycleRecFolder()">📁 Pilih Folder</button>
+                    </div>
+                    <div class="sec-cap">Sumber Audio</div>
+                    <div class="seg-bar" id="rec-aud-bar">
+                      <button class="seg-btn" onclick="setRecAudio(this, 'Tanpa')">🔇 Tanpa</button>
+                      <button class="seg-btn active" onclick="setRecAudio(this, 'Sistem')">🔊 Sistem</button>
+                      <button class="seg-btn" onclick="setRecAudio(this, 'Mic')">🎤 Mic</button>
+                      <button class="seg-btn" onclick="setRecAudio(this, 'Semua')">🔊+🎤 Semua</button>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:5px;">
+                      <span class="sec-cap">FPS:</span>
+                      <button class="pill-sm active" id="fps-30" onclick="setRecFps(30)">30</button>
+                      <button class="pill-sm" id="fps-60" onclick="setRecFps(60)">60</button>
+                      <span style="flex:1;"></span>
+                      <button class="pill-sm active" id="btn-auto-dnd" onclick="toggleAutoDnd()">🔕 Auto-DND: Aktif</button>
+                    </div>
+                    <div class="mode-grid" id="rec-start-row">
+                      <button class="mode-btn active" onclick="startSimRecording('Layar Penuh')">🖥 Rekam Layar Penuh</button>
+                      <button class="mode-btn" onclick="startSimRecording('Area Pilihan')">✂ Rekam Area Pilihan</button>
+                    </div>
+                    <button class="rec-stop-big" id="rec-stop-big" style="display:none;" onclick="stopSimRecording()">⏹ Stop &amp; Simpan Rekaman (00:00)</button>
                   </div>
-                  <button class="rec-stop-big" id="rec-stop-big" style="display:none;" onclick="stopSimRecording()">⏹ Stop &amp; Simpan Rekaman (00:00)</button>
                 </div>
 
                 <!-- Subpage: DISPLAY / PROYEKTOR -->
@@ -1515,6 +1656,18 @@
                 </div>
                 <div class="k-list" id="kuliah-list"></div>
               </div>
+
+              <!-- ==================== TAB 5: CLIP (MINI CLIPBOARD HISTORY) ==================== -->
+              <div id="pv-clip" class="pane-view">
+                <div class="sub-hdr">
+                  <span class="sec-cap">📋 Riwayat Clipboard</span>
+                  <span class="s-chip cpu" id="clip-count">4/15</span>
+                  <span style="flex:1;"></span>
+                  <button class="pill-sm danger" onclick="clearSimClip()">🗑 Bersihkan</button>
+                </div>
+                <div class="flat-sub" id="clip-status">Klik item untuk salin ulang (Ctrl+V) • tersimpan di RAM</div>
+                <div class="clip-list" id="clip-list"></div>
+              </div>
             </div>
           </div>
 
@@ -1531,8 +1684,20 @@
       <div class="features-grid">
         <div class="f-card">
           <div class="f-icon">🎛️</div>
-          <h3>Control Center Gaya Fedora</h3>
-          <p>Pil Quick Settings menyatu tanpa kotak bersarang untuk <b>Arch Network / Wi-Fi</b> (logo resmi Arch saat terhubung), Bluetooth, Pesawat, plus slider Volume, Mic, dan Brightness bebas scroll tak sengaja.</p>
+          <h3>Control Center Gaya Fedora + Audio &amp; Power Mode</h3>
+          <p>Pil Quick Settings menyatu tanpa kotak bersarang untuk <b>Arch Network / Wi-Fi</b> (logo resmi Arch), Bluetooth hemat daya (mati default), <b>Audio Output Switcher (`▾`)</b> 1-klik pindah Speaker/Headset/HDMI via <code>pactl</code>, dan baris <b>Power Mode</b> (<code>Hemat | Seimbang | Performa</code> via <code>powerprofilesctl</code>).</p>
+        </div>
+
+        <div class="f-card">
+          <div class="f-icon">🌙</div>
+          <h3>Night Light, Caffeine &amp; Auto-DND</h3>
+          <p>Strip 3 chip cepat: <b>Night Light</b> filter layar hangat (<code>xrandr --gamma</code>), <b>Caffeine</b> tahan sleep/screensaver (<code>systemd-inhibit</code> + XCB), dan <b>Do Not Disturb</b> yang otomatis aktif saat merekam layar atau presentasi proyektor (dengan badge <code>🔕</code>/<code>☕</code>/<code>🌿</code> di notch).</p>
+        </div>
+
+        <div class="f-card">
+          <div class="f-icon">📷</div>
+          <h3>Capture Terpadu: Screenshot &amp; Rekam Layar</h3>
+          <p>Satu menu 2-tab untuk <b>Screenshot Cepat</b> (Area <code>maim -s</code> &amp; Layar Penuh, timer 3 detik, otomatis masuk clipboard <code>Ctrl+V</code> + simpan PNG) dan <b>Rekam Layar H.264 MP4</b> (pilih folder simpan, audio Sistem/Mic/Semua, 30/60 FPS, timer merah live).</p>
         </div>
 
         <div class="f-card">
@@ -1542,39 +1707,33 @@
         </div>
 
         <div class="f-card">
-          <div class="f-icon">⏺️</div>
-          <h3>Rekam Layar Built-in (MP4)</h3>
-          <p>Rekam layar penuh atau pilih area (<code>slop</code>) dalam H.264 MP4, pilih audio Sistem/Mic/Semua, 30/60 FPS, <b>pilih folder simpan sebelum rekam</b>, lengkap dengan timer merah live di notch atas.</p>
+          <div class="f-icon">📋</div>
+          <h3>Tab Clip — Riwayat Clipboard Mini</h3>
+          <p>Tab mandiri tepat di samping Kuliah dengan listener clipboard native GTK4 (<b>0% CPU saat idle</b>). Menyimpan <b>15 teks terakhir di RAM</b> (privasi aman, bersih otomatis saat reboot) — klik item mana pun untuk langsung <code>Ctrl+V</code>.</p>
         </div>
 
         <div class="f-card">
           <div class="f-icon">📽️</div>
           <h3>Display &amp; Proyektor Otomatis</h3>
-          <p>Hanya muncul saat monitor atau proyektor eksternal dicolokkan. Satu klik untuk <b>Mirror, Extend Kanan/Kiri, Laptop Saja, atau Proyektor Saja</b> (<code>xrandr</code>/<code>autorandr</code>) plus auto-recenter Island.</p>
+          <p>Hanya muncul saat monitor atau proyektor eksternal dicolokkan. Satu klik untuk <b>Mirror, Extend Kanan/Kiri, Laptop Saja, atau Proyektor Saja</b> (<code>xrandr</code>/<code>autorandr</code>) plus auto-recenter Island &amp; Auto-DND.</p>
         </div>
 
         <div class="f-card">
           <div class="f-icon">🎵</div>
           <h3>MPRIS &amp; Synced Lyrics di Album Art</h3>
-          <p>Cover album <code>104×104</code> center-crop yang interaktif: hover memunculkan overlay <b>🎤 Lirik</b>, klik langsung meluas menampilkan lirik sinkron (<code>lrclib.net</code>) auto-scroll yang tiap barisnya bisa diklik untuk seek.</p>
-        </div>
-
-        <div class="f-card">
-          <div class="f-icon">💬</div>
-          <h3>Notifikasi Pintar &amp; Click-to-Tab</h3>
-          <p>Menangkap notifikasi D-Bus (<code>dunst</code> paused) dengan progress countdown. Klik notifikasi WhatsApp Web atau browser untuk langsung melompat ke tab &amp; window aslinya.</p>
+          <p>Cover album <code>104×104</code> center-crop interaktif: hover memunculkan overlay <b>🎤 Lirik</b>, klik langsung meluas menampilkan lirik sinkron (<code>lrclib.net</code>) auto-scroll yang tiap barisnya bisa diklik untuk seek.</p>
         </div>
 
         <div class="f-card">
           <div class="f-icon">🎓</div>
-          <h3>Tasks &amp; Jadwal Kuliah + Pengingat</h3>
-          <p>TodoList dengan pengingat otomatis tiap 1 jam jika ada tugas pending, dan Jadwal Kuliah Senin–Sabtu dengan form dark-pill plus notifikasi H-1 setiap pukul 20:00.</p>
+          <h3>Tasks, Kuliah, Notif Click-to-Tab &amp; Panah Penuh</h3>
+          <p>TodoList (pengingat tiap 1 jam), Jadwal Kuliah (notif H-1 20:00), notifikasi WA/browser click-to-tab via <code>dunstctl</code>, serta navigasi keyboard langsung <b>Controls ↔ Music ↔ Tasks ↔ Kuliah ↔ Clip ↔ Power</b> (<code>←</code>/<code>→</code>/<code>P</code>/<code>Esc</code>).</p>
         </div>
 
         <div class="f-card">
           <div class="f-icon">⚡</div>
           <h3>Native Rust + GTK4 + Cairo</h3>
-          <p>Tanpa WebKitGTK maupun Electron. Menggunakan <code>GSK_RENDERER=cairo</code>, event-driven <code>pactl subscribe</code>, single-instance lock, dan autostart i3wm mulus begitu laptop menyala.</p>
+          <p>Tanpa WebKitGTK maupun Electron. Menggunakan <code>GSK_RENDERER=cairo</code>, auto-fit lebar &amp; tinggi dinamis di setiap tab/subpage, single-instance lock, dan autostart i3wm mulus begitu laptop menyala.</p>
         </div>
       </div>
     </section>
@@ -1653,8 +1812,12 @@
           <p>Saat kamu membuka <b>Wi-Fi › Scan QR</b>, aplikasi membaca frame kamera lewat <code>ffmpeg</code> dan mendecode secara lokal di CPU menggunakan crate pure-Rust <code>rqrr</code> (offline). Begitu QR terbaca atau panel ditutup, proses kamera langsung dimatikan dan lampu webcam mati seketika. Kamu juga bisa pilih <b>Scan Layar</b> (<code>maim -s</code>) tanpa menyalakan kamera.</p>
         </details>
         <details>
-          <summary>Di mana hasil Rekam Layar, Tasks, dan Jadwal Kuliah disimpan?</summary>
-          <p>Hasil rekaman MP4 disimpan di folder pilihanmu (default <code>~/Videos/Recordings</code>, bisa diubah kapan saja lewat tombol <b>📁 Pilih Folder</b> sebelum rekam dan tersimpan di <code>~/.config/arch-island/recorder.json</code>). Tasks dan Jadwal Kuliah tersimpan lokal 100% offline di <code>~/.config/arch-island/todos.json</code> &amp; <code>schedule.json</code>.</p>
+          <summary>Di mana hasil Capture (Screenshot &amp; Rekam Layar), Tasks, dan Jadwal Kuliah disimpan?</summary>
+          <p>Screenshot PNG otomatis disalin ke clipboard (<code>Ctrl+V</code>) sekaligus disimpan ke <code>~/Pictures/Screenshots/</code>. Hasil rekaman MP4 disimpan di folder pilihanmu (default <code>~/Videos/Recordings</code>, bisa diubah lewat <b>📁 Pilih Folder</b>). Tasks &amp; Jadwal Kuliah tersimpan lokal 100% offline di <code>~/.config/arch-island/</code>.</p>
+        </details>
+        <details>
+          <summary>Apakah Tab Clip (Riwayat Clipboard) aman &amp; bagaimana kerja Power Mode / Auto-DND?</summary>
+          <p><b>Tab Clip</b> menggunakan listener native GTK4 (0% CPU saat idle) dan menyimpan maksimal <b>15 salinan hanya di RAM</b> — tidak pernah ditulis ke disk sehingga password/token tidak tertinggal setelah reboot. <b>Power Mode</b> memakai <code>powerprofilesctl</code> tanpa perlu <code>sudo</code>, Bluetooth default mati saat boot demi hemat baterai, dan <b>Auto-DND</b> otomatis menyenyapkan popup saat merekam layar atau presentasi proyektor.</p>
         </details>
         <details>
           <summary>Kenapa menu Display / Proyektor tidak selalu terlihat di Control Center?</summary>
@@ -1680,7 +1843,7 @@
   <script>
     const ARCH_SVG_SM = '<svg width="16" height="16" viewBox="0 0 256 256" fill="#1793d1" xmlns="http://www.w3.org/2000/svg"><path d="m127.98 12.07c-10.316 25.309-16.543 41.855-28.031 66.41 7.043 7.4609 15.691 16.156 29.734 25.977-15.098-6.207-25.395-12.445-33.094-18.918-14.703 30.68-37.742 74.391-84.492 158.39 36.746-21.219 65.23-34.293 91.773-39.289-1.1406-4.8945-1.7852-10.195-1.7422-15.734l0.042969-1.1719c0.58203-23.551 12.828-41.645 27.336-40.418 14.508 1.2266 25.781 21.316 25.199 44.867-0.10938 4.4219-0.60938 8.6914-1.4805 12.641 26.258 5.1328 54.438 18.18 90.684 39.105-7.1484-13.156-13.527-25.016-19.621-36.316-9.5938-7.4336-19.605-17.117-40.023-27.594 14.035 3.6406 24.082 7.8516 31.914 12.555-61.941-115.32-66.957-130.66-88.199-180.5z" fill-rule="evenodd"/></svg>';
 
-    const TABS = ['controls', 'music', 'tasks', 'kuliah'];
+    const TABS = ['controls', 'music', 'tasks', 'kuliah', 'clip'];
     const REC_FOLDERS = ['~/Videos/Recordings', '~/Videos/Kuliah', '~/Desktop', '~/Downloads'];
 
     const simState = {
@@ -1697,17 +1860,36 @@
         { name: 'Sony WH-1000XM5', bat: 84, connected: false },
         { name: 'Redmi Buds 5 Pro', bat: 92, connected: false }
       ],
+      audioSinks: [
+        { name: 'Built-in Audio Analog Stereo', icon: '🔊', active: true },
+        { name: 'Sony WH-1000XM5 (Bluetooth)', icon: '🎧', active: false },
+        { name: 'HDMI-1 Proyektor Audio', icon: '🖥', active: false }
+      ],
       airplane: false,
+      nightLight: false,
+      caffeine: false,
+      dndManual: false,
+      autoDnd: true,
+      powerProfile: 'balanced',
       projectorPlugged: false,
       displayMode: 'Mirror / Duplikat',
       volMuted: false,
       micMuted: false,
+      captureTab: 'ss',
+      ssDelay: 0,
       recording: false,
       recSecs: 0,
       recFolderIdx: 0,
       recFolder: REC_FOLDERS[0],
       recAudio: 'Sistem',
       recFps: 30,
+      powerFocusIdx: 0,
+      clipHistory: [
+        { text: 'git clone -b feat/native-gtk https://github.com/WaLMaN-s/arch-island.git', time: '07:54' },
+        { text: 'sudo pacman -Syu && powerprofilesctl list', time: '07:49' },
+        { text: 'https://github.com/WaLMaN-s/arch-island', time: '07:42' },
+        { text: 'Praktikum Robotika Cerdas — Lab G421 (08:30)', time: '07:35' }
+      ],
       notifs: [
         { title: 'Arch-dinamic v2 aktif', body: 'Native Rust + GTK4 • RAM ~22 MB', time: '01:36', tag: 'System', kind: 'info' }
       ],
@@ -1803,7 +1985,7 @@
 
     const INSTALL_SNIPPETS = {
       native: 'git clone -b feat/native-gtk https://github.com/WaLMaN-s/arch-island.git && cd arch-island && ./scripts/update-native.sh',
-      deps: 'sudo pacman -S --needed gtk4 rust cargo networkmanager bluez-utils brightnessctl playerctl dunst xorg-xrandr qrencode ffmpeg maim slop xclip',
+      deps: 'sudo pacman -S --needed gtk4 rust cargo networkmanager bluez-utils power-profiles-daemon brightnessctl playerctl dunst xorg-xrandr qrencode ffmpeg maim slop xclip',
       i3: 'exec_always --no-startup-id "pgrep -x arch-island >/dev/null || ~/.local/bin/arch-island"'
     };
 
@@ -1848,7 +2030,7 @@
     /* Card Size Morph */
     function syncCardSize() {
       const card = document.getElementById('island-card');
-      card.classList.remove('size-controls', 'size-music', 'size-lyrics', 'size-tasks', 'size-kuliah');
+      card.classList.remove('size-controls', 'size-music', 'size-lyrics', 'size-tasks', 'size-kuliah', 'size-clip');
       if (simState.tab === 'music') {
         card.classList.add(simState.lyricsOpen ? 'size-lyrics' : 'size-music');
       } else {
@@ -1863,6 +2045,10 @@
         simState.lyricsOpen = false;
         document.getElementById('ms-player').style.display = 'block';
         document.getElementById('ms-lyrics').style.display = 'none';
+      }
+      if (tabName === 'clip') {
+        document.getElementById('clip-status').textContent = 'Klik item untuk salin ulang (Ctrl+V) • tersimpan di RAM';
+        renderClipList();
       }
       if (!simState.expanded) {
         simState.expanded = true;
@@ -1894,16 +2080,34 @@
       }
     }
 
-    /* Power Menu (2-click safety confirm) */
-    function togglePowerPop(e) {
-      e.stopPropagation();
+    /* Power Menu (2-click safety confirm + full arrow navigation) */
+    function syncPowerFocus() {
+      const items = document.querySelectorAll('.pow-item');
+      items.forEach((b, i) => b.classList.toggle('pow-focused', i === simState.powerFocusIdx));
+    }
+    function openPowerPop() {
       const pop = document.getElementById('power-pop');
+      const btn = document.getElementById('btn-power');
       resetPowerLabels();
-      pop.classList.toggle('open');
+      simState.powerFocusIdx = 0;
+      syncPowerFocus();
+      pop.classList.add('open');
+      if (btn) btn.classList.add('active');
+    }
+    function togglePowerPop(e) {
+      if (e) e.stopPropagation();
+      const pop = document.getElementById('power-pop');
+      if (pop.classList.contains('open')) {
+        closePowerPop();
+      } else {
+        openPowerPop();
+      }
     }
     function closePowerPop() {
       const pop = document.getElementById('power-pop');
+      const btn = document.getElementById('btn-power');
       if (pop) pop.classList.remove('open');
+      if (btn) btn.classList.remove('active');
       resetPowerLabels();
     }
     function resetPowerLabels() {
@@ -1914,6 +2118,12 @@
       });
     }
     function clickPower(btn, defLbl, confLbl) {
+      const items = Array.from(document.querySelectorAll('.pow-item'));
+      const idx = items.indexOf(btn);
+      if (idx >= 0) {
+        simState.powerFocusIdx = idx;
+        syncPowerFocus();
+      }
       if (!btn.classList.contains('confirm')) {
         resetPowerLabels();
         btn.classList.add('confirm');
@@ -1934,12 +2144,18 @@
       document.querySelectorAll('#pv-controls .subpage').forEach(s => s.classList.toggle('active', s.id === 'cs-' + sub));
       if (sub === 'wifi') renderWifiList();
       if (sub === 'bt') renderBtList();
+      if (sub === 'audio') renderAudioList();
+      if (sub === 'recorder' && simState.recording) setCaptureTab('rec');
       if (sub === 'qr-share') {
         document.getElementById('qrs-ssid').textContent = simState.wifiOn ? simState.ssid : 'Tidak terhubung';
         simState.qrPassShown = false;
         document.getElementById('qrs-pw').textContent = '••••••••••••';
         document.getElementById('btn-qrs-eye').textContent = '👁 Lihat';
       }
+    }
+
+    function isDndActive() {
+      return simState.dndManual || (simState.autoDnd && (simState.recording || simState.projectorPlugged));
     }
 
     function syncControlPills() {
@@ -1980,7 +2196,7 @@
       ap.classList.toggle('active-amber', simState.airplane);
       document.getElementById('air-sub').textContent = simState.airplane ? 'Aktif' : 'Mati';
 
-      // Recorder
+      // Capture (Screenshot + Screen Recorder)
       const rp = document.getElementById('pill-rec');
       const scRec = document.getElementById('sc-rec-pill');
       const hdrRec = document.getElementById('hdr-rec');
@@ -2000,14 +2216,50 @@
         hdrRec.classList.add('on');
       } else {
         rp.classList.remove('active-red');
-        document.getElementById('rec-ico').textContent = '⏺';
-        document.getElementById('rec-title').textContent = 'Rekam Layar';
-        document.getElementById('rec-sub').textContent = 'Siap • MP4';
+        document.getElementById('rec-ico').textContent = '📷';
+        document.getElementById('rec-title').textContent = 'Capture';
+        document.getElementById('rec-sub').textContent = 'Screenshot & Rekam';
         document.getElementById('rec-start-row').style.display = 'grid';
         document.getElementById('rec-stop-big').style.display = 'none';
         scRec.classList.remove('on');
         hdrRec.classList.remove('on');
       }
+
+      // Night Light, Caffeine, DND + Auto-DND & Compact Notch Pills
+      const nlChip = document.getElementById('chip-night');
+      const cafChip = document.getElementById('chip-caf');
+      const dndChip = document.getElementById('chip-dnd');
+      const autoDndBtn = document.getElementById('btn-auto-dnd');
+      nlChip.classList.toggle('active-amber', simState.nightLight);
+      document.getElementById('desktop-stage').classList.toggle('night-light-on', simState.nightLight);
+      cafChip.classList.toggle('active-amber', simState.caffeine);
+      const dndOn = isDndActive();
+      dndChip.classList.toggle('active-purple', dndOn);
+      dndChip.textContent = dndOn ? (simState.dndManual ? '🔕 DND Aktif' : '🔕 Auto-DND') : '🔕 DND';
+      if (autoDndBtn) {
+        autoDndBtn.classList.toggle('active', simState.autoDnd);
+        autoDndBtn.textContent = simState.autoDnd ? '🔕 Auto-DND: Aktif' : '🔔 Auto-DND: Mati';
+      }
+      document.getElementById('sc-dnd-pill').classList.toggle('on', dndOn);
+      document.getElementById('hdr-dnd').classList.toggle('on', dndOn);
+      document.getElementById('sc-caf-pill').classList.toggle('on', simState.caffeine);
+      document.getElementById('hdr-caf').classList.toggle('on', simState.caffeine);
+
+      // Power Mode Bar & Compact Notch Pill
+      document.getElementById('pwr-saver').classList.toggle('power-saver', simState.powerProfile === 'power-saver');
+      document.getElementById('pwr-balanced').classList.toggle('power-balanced', simState.powerProfile === 'balanced');
+      document.getElementById('pwr-perf').classList.toggle('power-perf', simState.powerProfile === 'performance');
+      ['sc-pwr-pill', 'hdr-pwr'].forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.remove('on', 'green', 'amber');
+        if (simState.powerProfile === 'power-saver') {
+          el.textContent = '🌿';
+          el.classList.add('on', 'green');
+        } else if (simState.powerProfile === 'performance') {
+          el.textContent = '🚀';
+          el.classList.add('on', 'amber');
+        }
+      });
 
       // Conditional Display / Proyektor Banner
       const db = document.getElementById('disp-banner');
@@ -2037,6 +2289,144 @@
       simState.airplane = !simState.airplane;
       syncControlPills();
       showToast(simState.airplane ? '✈ Mode Pesawat aktif' : '✈ Mode Pesawat dimatikan');
+    }
+    function toggleNightLight() {
+      simState.nightLight = !simState.nightLight;
+      syncControlPills();
+      showToast(simState.nightLight ? '🌙 Night Light aktif (xrandr --gamma 1.0:0.82:0.64)' : '🌙 Night Light dimatikan (gamma normal)');
+    }
+    function toggleCaffeine() {
+      simState.caffeine = !simState.caffeine;
+      syncControlPills();
+      showToast(simState.caffeine ? '☕ Caffeine aktif (systemd-inhibit + XCB screensaver reset)' : '☕ Caffeine dimatikan');
+    }
+    function toggleDnd() {
+      simState.dndManual = !simState.dndManual;
+      syncControlPills();
+      showToast(simState.dndManual ? '🔕 Do Not Disturb aktif — popup notifikasi disenyapkan' : '🔔 Do Not Disturb manual dimatikan');
+    }
+    function toggleAutoDnd() {
+      simState.autoDnd = !simState.autoDnd;
+      syncControlPills();
+      showToast(simState.autoDnd ? '🔕 Auto-DND aktif saat rekam layar / proyektor' : '🔔 Auto-DND dimatikan');
+    }
+    function setPowerProfile(prof) {
+      simState.powerProfile = prof;
+      syncControlPills();
+      const labels = { 'power-saver': '🌿 Hemat (power-saver)', balanced: '⚖ Seimbang (balanced)', performance: '🚀 Performa (performance)' };
+      showToast(`⚡ powerprofilesctl set ${prof} → ${labels[prof]}`);
+    }
+
+    /* Audio Output Switcher */
+    function renderAudioList() {
+      const box = document.getElementById('audio-list');
+      box.innerHTML = simState.audioSinks.map((s, i) => `
+        <div class="flat-row ${s.active ? 'active-blue' : ''}">
+          <div style="min-width:0;">
+            <div class="flat-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.active ? '✓' : s.icon} ${escHtml(s.name)}</div>
+            <div class="flat-sub">${s.active ? 'Output Default Aktif' : 'PulseAudio / PipeWire Sink'}</div>
+          </div>
+          <button class="pill-sm ${s.active ? 'active' : 'primary'}" onclick="selectAudioSink(${i})">${s.active ? 'Aktif' : 'Pilih'}</button>
+        </div>`).join('');
+    }
+    function selectAudioSink(idx) {
+      simState.audioSinks.forEach((s, i) => { s.active = (i === idx); });
+      renderAudioList();
+      showToast(`🔊 pactl: Output audio pindah ke ${simState.audioSinks[idx].name}`);
+    }
+
+    /* Capture (Screenshot + Screen Recorder) Helpers */
+    function setCaptureTab(tab) {
+      simState.captureTab = tab;
+      document.getElementById('cap-tab-ss').classList.toggle('active', tab === 'ss');
+      document.getElementById('cap-tab-rec').classList.toggle('active', tab === 'rec');
+      document.getElementById('cap-pane-ss').style.display = tab === 'ss' ? 'flex' : 'none';
+      document.getElementById('cap-pane-rec').style.display = tab === 'rec' ? 'flex' : 'none';
+    }
+    function openCaptureFolder() {
+      if (simState.captureTab === 'ss') {
+        showToast('📂 Membuka ~/Pictures/Screenshots');
+      } else {
+        showToast('📂 Membuka folder ' + simState.recFolder);
+      }
+    }
+    function setSsDelay(sec) {
+      simState.ssDelay = sec;
+      document.getElementById('ss-d0').classList.toggle('active', sec === 0);
+      document.getElementById('ss-d3').classList.toggle('active', sec === 3);
+    }
+    function takeSimScreenshot(isArea) {
+      const st = document.getElementById('ss-status');
+      const runShot = () => {
+        const flash = document.getElementById('shutter-flash');
+        flash.classList.add('flash');
+        setTimeout(() => flash.classList.remove('flash'), 170);
+        const now = new Date();
+        const ts = String(now.getHours()).padStart(2, '0') + String(now.getMinutes()).padStart(2, '0') + String(now.getSeconds()).padStart(2, '0');
+        const fname = `arch-ss-${ts}.png`;
+        st.textContent = `✓ Disalin (Ctrl+V) & disimpan: ${fname}`;
+        pushNotif('Screenshot Disalin & Tersimpan', `Tinggal Ctrl+V • ~/Pictures/Screenshots/${fname}`, 'Capture', 'info', '📷');
+        showToast(`📷 ${isArea ? 'Area (maim -s)' : 'Layar Penuh (maim)'} disalin ke clipboard & ~/Pictures/Screenshots/${fname}`);
+      };
+      if (simState.ssDelay > 0) {
+        st.textContent = `⏱ Mengambil screenshot dalam ${simState.ssDelay} detik...`;
+        showToast(`⏱ Timer ${simState.ssDelay} detik berjalan...`);
+        setTimeout(runShot, 900);
+      } else {
+        runShot();
+      }
+    }
+
+    /* Tab 5: Mini Clipboard History Simulator */
+    function pushSimClip(raw) {
+      const txt = String(raw || '').trim();
+      if (!txt) return;
+      const now = new Date();
+      const time = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      simState.clipHistory = simState.clipHistory.filter(c => c.text !== txt);
+      simState.clipHistory.unshift({ text: txt, time });
+      simState.clipHistory = simState.clipHistory.slice(0, 15);
+      renderClipList();
+    }
+    function renderClipList() {
+      const box = document.getElementById('clip-list');
+      const cnt = document.getElementById('clip-count');
+      if (cnt) cnt.textContent = `${simState.clipHistory.length}/15`;
+      if (!simState.clipHistory.length) {
+        box.innerHTML = '<div class="flat-sub" style="text-align:center;padding:18px 0;">Belum ada teks disalin (tekan Ctrl+C di aplikasi mana saja)</div>';
+        return;
+      }
+      box.innerHTML = simState.clipHistory.map((item, idx) => {
+        const preview = item.text.replace(/\r?\n/g, ' ↵ ');
+        const meta = idx === 0
+          ? `✓ Aktif • ${item.time} • ${item.text.length} kar`
+          : `${item.time} • ${item.text.length} kar`;
+        return `<div class="flat-row ${idx === 0 ? 'active-blue' : ''}">
+          <button class="clip-btn" onclick="copySimClip(${idx})" title="${escHtml(item.text)}">
+            <div class="flat-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(preview)}</div>
+            <div class="flat-sub">${meta}</div>
+          </button>
+          <button class="t-del" onclick="deleteSimClip(${idx})" title="Hapus item ini">✕</button>
+        </div>`;
+      }).join('');
+    }
+    function copySimClip(idx) {
+      const item = simState.clipHistory[idx];
+      if (!item) return;
+      if (navigator.clipboard) navigator.clipboard.writeText(item.text).catch(() => {});
+      pushSimClip(item.text);
+      document.getElementById('clip-status').textContent = '✓ Disalin ke clipboard — tinggal Ctrl+V!';
+      showToast('📋 Disalin ulang ke clipboard (Ctrl+V)');
+    }
+    function deleteSimClip(idx) {
+      simState.clipHistory.splice(idx, 1);
+      renderClipList();
+    }
+    function clearSimClip() {
+      simState.clipHistory = [];
+      renderClipList();
+      document.getElementById('clip-status').textContent = 'Riwayat clipboard dibersihkan';
+      showToast('🗑 Riwayat clipboard RAM dibersihkan');
     }
 
     /* Wi-Fi List & QR */
@@ -2073,7 +2463,8 @@
     }
     function copyQrPass() {
       if (navigator.clipboard) navigator.clipboard.writeText(simState.wifiPass).catch(() => {});
-      showToast('📋 Password Wi-Fi disalin ke clipboard');
+      pushSimClip(simState.wifiPass);
+      showToast('📋 Password Wi-Fi disalin ke clipboard (masuk Tab Clip)');
     }
     function simulateQrConnect(ssid, via) {
       document.getElementById('qr-scan-msg').textContent = `✓ QR Wi-Fi (${via}) terbaca: ${ssid} — Menyambungkan...`;
@@ -2220,6 +2611,11 @@
       const time = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
       simState.notifs.unshift({ title, body, time, tag, kind });
       renderNotifs();
+
+      if (isDndActive()) {
+        showToast('🔕 DND aktif — popup disenyapkan, notifikasi tetap tersimpan di Riwayat');
+        return;
+      }
 
       document.getElementById('sn-title').textContent = title;
       document.getElementById('sn-body').textContent = body;
@@ -2462,6 +2858,7 @@
     function copyCmd() {
       const text = document.getElementById('install-cmd').textContent;
       const btn = document.getElementById('btn-copy-cmd');
+      pushSimClip(text);
       if (navigator.clipboard) {
         navigator.clipboard.writeText(text).then(() => {
           btn.textContent = 'Tersalin ✓';
@@ -2470,20 +2867,76 @@
       }
     }
 
-    /* Keyboard Arrow & Escape Navigation (safely ignores inputs!) */
+    /* Full Direct Keyboard Navigation (Controls <-> Music <-> Tasks <-> Kuliah <-> Clip <-> Power, plus P & Esc) */
     window.addEventListener('keydown', (e) => {
       const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
       if (tag === 'input' || tag === 'textarea') return;
-      if (e.key === 'Escape' && simState.expanded) {
-        collapseIsland();
+      const pop = document.getElementById('power-pop');
+      const popOpen = pop && pop.classList.contains('open');
+
+      if (e.key === 'Escape') {
+        if (popOpen) {
+          closePowerPop();
+        } else if (simState.expanded) {
+          collapseIsland();
+        }
         return;
       }
+
+      if ((e.key === 'p' || e.key === 'P') && simState.expanded && !popOpen) {
+        openPowerPop();
+        return;
+      }
+
+      if (popOpen) {
+        const items = document.querySelectorAll('.pow-item');
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          resetPowerLabels();
+          simState.powerFocusIdx = (simState.powerFocusIdx + 1) % items.length;
+          syncPowerFocus();
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          resetPowerLabels();
+          simState.powerFocusIdx = (simState.powerFocusIdx - 1 + items.length) % items.length;
+          syncPowerFocus();
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (items[simState.powerFocusIdx]) items[simState.powerFocusIdx].click();
+          return;
+        }
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          closePowerPop();
+          setTab('controls');
+          return;
+        }
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          closePowerPop();
+          setTab('clip');
+          return;
+        }
+      }
+
       if (e.key === 'ArrowRight') {
-        const idx = (TABS.indexOf(simState.tab) + 1) % TABS.length;
-        setTab(TABS[idx]);
+        const idx = TABS.indexOf(simState.tab);
+        if (idx === TABS.length - 1) {
+          openPowerPop();
+        } else {
+          setTab(TABS[idx + 1]);
+        }
       } else if (e.key === 'ArrowLeft') {
-        const idx = (TABS.indexOf(simState.tab) - 1 + TABS.length) % TABS.length;
-        setTab(TABS[idx]);
+        const idx = TABS.indexOf(simState.tab);
+        if (idx <= 0) {
+          openPowerPop();
+        } else {
+          setTab(TABS[idx - 1]);
+        }
       }
     });
 
@@ -2509,6 +2962,7 @@
     renderMusic();
     renderTasks();
     renderKuliah();
+    renderClipList();
     syncCardSize();
   </script>
 </body>
