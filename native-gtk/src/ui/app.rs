@@ -1,15 +1,16 @@
 use crate::services::{
     audio, battery, brightness, display, hardware, mpris, network,
     notifications::{self, NotificationPayload},
-    screen_recorder, storage, system_stats, system_toggles, window_ops, x11, AppEvent,
+    quick_extras, screen_recorder, storage, system_stats, system_toggles, window_ops, x11, AppEvent,
 };
 use crate::ui::{
+    clipboard::ClipboardView,
     compact::{CompactCallbacks, CompactWidgets},
     control_center::{ControlCallbacks, ControlCenterView},
     music::MusicView,
     schedule::ScheduleView,
     tasks::TasksView,
-    AppData, ExpandedTab, IslandMode,
+    AppData, ClipboardItem, ExpandedTab, IslandMode,
 };
 use gtk4::gdk::Display;
 use gtk4::glib::{self, SourceId};
@@ -33,6 +34,7 @@ enum RefreshResult {
     },
     Heavy {
         volume: audio::VolumeState,
+        audio_sinks: Vec<audio::AudioSink>,
         mic: audio::VolumeState,
         brightness: brightness::BrightnessState,
         system: system_stats::SystemState,
@@ -40,6 +42,7 @@ enum RefreshResult {
         display: display::DisplayState,
         recorder: screen_recorder::RecorderStatus,
         airplane: bool,
+        power_profile: String,
         usb: Vec<system_toggles::UsbDriveInfo>,
         printers: Vec<system_toggles::PrinterInfo>,
     },
@@ -78,18 +81,26 @@ fn classify_notification(p: &NotificationPayload) -> &'static str {
     }
 }
 
-/// Target card size (inner visible glass card) per tab (Tasks & Kuliah dynamically fit content!)
+/// Target card size (inner visible glass card) per tab (Controls subpages, Tasks, Kuliah & Clip dynamically fit content!)
 fn card_dimensions_for(data: &AppData) -> (i32, i32) {
     match data.tab {
-        ExpandedTab::Controls => (450, 386),
-        ExpandedTab::Tasks => (424, data.tasks_target_h.clamp(182, 396)),
+        ExpandedTab::Controls => (
+            data.controls_target_size.0.clamp(424, 480),
+            data.controls_target_size.1.clamp(165, 424),
+        ),
+        ExpandedTab::Tasks => (428, data.tasks_target_h.clamp(182, 396)),
         ExpandedTab::Kuliah => (462, data.kuliah_target_h.clamp(210, 412)),
+        ExpandedTab::Clipboard => {
+            let cnt = data.clipboard_history.len();
+            let list_h = if cnt == 0 { 44 } else { (cnt as i32) * 46 + 10 };
+            (436, (68 + 30 + 20 + list_h).clamp(178, 396))
+        }
         ExpandedTab::Notification => (444, 296),
         ExpandedTab::Music => {
             if data.is_lyrics_open {
                 (480, 412)
             } else {
-                (400, 210)
+                (424, 210)
             }
         }
     }
@@ -109,7 +120,7 @@ fn window_dimensions_for(data: &AppData) -> (i32, i32, bool) {
         IslandMode::Expanded => {
             // Stable transparent canvas while expanded so 60fps card morphing has zero X11 jitter
             // and deep box-shadow is never clipped!
-            (524, 456, true)
+            (524, 468, true)
         }
     }
 }
@@ -205,6 +216,7 @@ pub fn build_ui(app: &Application) {
             let tx_c = tx.clone();
             std::thread::spawn(move || {
                 let volume = audio::get_volume_state();
+                let audio_sinks = audio::get_audio_sinks();
                 let mic = audio::get_mic_state();
                 let bright = brightness::get_brightness_state();
                 let sys = system_stats::get_system_state();
@@ -212,10 +224,12 @@ pub fn build_ui(app: &Application) {
                 let disp = display::get_display_state();
                 let rec = screen_recorder::get_status();
                 let air = system_toggles::get_airplane_mode();
+                let power_profile = quick_extras::get_power_profile();
                 let usb = system_toggles::get_usb_drives();
                 let printers = system_toggles::get_printers();
                 let _ = tx_c.send(RefreshResult::Heavy {
                     volume,
+                    audio_sinks,
                     mic,
                     brightness: bright,
                     system: sys,
@@ -223,6 +237,7 @@ pub fn build_ui(app: &Application) {
                     display: disp,
                     recorder: rec,
                     airplane: air,
+                    power_profile,
                     usb,
                     printers,
                 });
@@ -554,20 +569,23 @@ pub fn build_ui(app: &Application) {
     btn_tab_tasks.add_css_class("tab-btn");
     let btn_tab_kuliah = Button::with_label("🎓 Kuliah");
     btn_tab_kuliah.add_css_class("tab-btn");
+    let btn_tab_clip = Button::with_label("📋 Clip");
+    btn_tab_clip.add_css_class("tab-btn");
 
     tab_pill_box.append(&btn_tab_ctrl);
     tab_pill_box.append(&btn_tab_music);
     tab_pill_box.append(&btn_tab_tasks);
     tab_pill_box.append(&btn_tab_kuliah);
+    tab_pill_box.append(&btn_tab_clip);
 
     let hdr_spacer = GtkBox::new(Orientation::Horizontal, 0);
     hdr_spacer.set_hexpand(true);
 
-    // Power Menu (with full keyboard loop: Kuliah -> Right -> Power -> Right -> Controls, plus Up/Down/Enter/P)
+    // Power Menu (with full keyboard loop: Clip -> Right -> Power -> Right -> Controls, plus Up/Down/Enter/P)
     let power_btn = Button::with_label("⏻");
     power_btn.add_css_class("header-circle-btn");
     power_btn.set_cursor_from_name(Some("pointer"));
-    power_btn.set_tooltip_text(Some("Menu Daya (Panah → dari Kuliah / ← dari Controls / tombol P)"));
+    power_btn.set_tooltip_text(Some("Menu Daya (Panah → dari Clip / ← dari Controls / tombol P)"));
 
     let power_pop = Popover::new();
     power_pop.set_parent(&power_btn);
@@ -714,6 +732,7 @@ pub fn build_ui(app: &Application) {
         let tr_h = trigger_heavy_refresh.clone();
         let sync = call_sync.clone();
         Rc::new(move || {
+            quick_extras::reapply_night_light_if_needed();
             let sw = window_ops::get_primary_screen_width();
             {
                 let mut d = st.borrow_mut();
@@ -751,6 +770,56 @@ pub fn build_ui(app: &Application) {
         })
     };
 
+    // Native GTK4 X11 Clipboard History watcher (zero polling, RAM-only, max 15 items)
+    let push_clipboard_text: Rc<dyn Fn(String)> = {
+        let st = state.clone();
+        let sync = call_sync.clone();
+        Rc::new(move |raw: String| {
+            if raw.trim().is_empty() || raw.len() > 16_384 {
+                return;
+            }
+            let changed = {
+                let mut d = st.borrow_mut();
+                if d.clipboard_history.first().map(|c| c.text == raw).unwrap_or(false) {
+                    false
+                } else {
+                    let ts = chrono::Local::now().format("%H:%M").to_string();
+                    d.clipboard_history.retain(|c| c.text != raw);
+                    d.clipboard_history.insert(0, ClipboardItem { text: raw, time_str: ts });
+                    d.clipboard_history.truncate(15);
+                    true
+                }
+            };
+            if changed {
+                sync();
+            }
+        })
+    };
+
+    let read_system_clipboard: Rc<dyn Fn()> = {
+        let push = push_clipboard_text.clone();
+        Rc::new(move || {
+            if let Some(dpy) = Display::default() {
+                let cb = dpy.clipboard();
+                let p = push.clone();
+                cb.read_text_async(gtk4::gio::Cancellable::NONE, move |res| {
+                    if let Ok(Some(txt)) = res {
+                        p(txt.to_string());
+                    }
+                });
+            }
+        })
+    };
+
+    if let Some(dpy) = Display::default() {
+        let cb = dpy.clipboard();
+        let rd = read_system_clipboard.clone();
+        cb.connect_changed(move |_| {
+            rd();
+        });
+    }
+    read_system_clipboard();
+
     let control_view = Rc::new(ControlCenterView::new(ControlCallbacks {
         set_modal_lock: set_modal_lock.clone(),
         on_request_refresh: {
@@ -767,6 +836,87 @@ pub fn build_ui(app: &Application) {
         on_display_changed: on_display_changed.clone(),
         on_recorder_changed,
         on_set_window_visible,
+        on_toggle_night_light: {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            Rc::new(move || {
+                let next = {
+                    let mut d = st.borrow_mut();
+                    d.night_light = !d.night_light;
+                    d.night_light
+                };
+                quick_extras::set_night_light(next);
+                sync();
+            })
+        },
+        on_toggle_caffeine: {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            Rc::new(move || {
+                let next = {
+                    let mut d = st.borrow_mut();
+                    d.caffeine = !d.caffeine;
+                    d.caffeine
+                };
+                quick_extras::set_caffeine(next);
+                sync();
+            })
+        },
+        on_toggle_dnd: {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            Rc::new(move || {
+                {
+                    let mut d = st.borrow_mut();
+                    d.dnd_manual = !d.dnd_manual;
+                }
+                sync();
+            })
+        },
+        on_toggle_auto_dnd: {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            Rc::new(move || {
+                {
+                    let mut d = st.borrow_mut();
+                    d.auto_dnd = !d.auto_dnd;
+                }
+                sync();
+            })
+        },
+        on_set_power_profile: {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            let tr_h = trigger_heavy_refresh.clone();
+            Rc::new(move |profile: String| {
+                st.borrow_mut().power_profile = profile.clone();
+                sync();
+                std::thread::spawn(move || {
+                    let _ = quick_extras::set_power_profile(&profile);
+                });
+                let tr2 = tr_h.clone();
+                glib::timeout_add_local_once(Duration::from_millis(350), move || tr2());
+            })
+        },
+        on_size_change: {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            Rc::new(move |w, h| {
+                let changed = {
+                    let mut d = st.borrow_mut();
+                    if d.controls_target_size != (w, h) {
+                        d.controls_target_size = (w, h);
+                        d.mode == IslandMode::Expanded && d.tab == ExpandedTab::Controls
+                    } else {
+                        false
+                    }
+                };
+                if changed {
+                    let s2 = sync.clone();
+                    glib::idle_add_local_once(move || s2());
+                }
+            })
+        },
     }));
     {
         let cv = control_view.clone();
@@ -824,6 +974,39 @@ pub fn build_ui(app: &Application) {
             }
         })
     }));
+
+    let clipboard_view = Rc::new(ClipboardView::new(
+        {
+            let push = push_clipboard_text.clone();
+            Rc::new(move |text: String| {
+                if let Some(dpy) = Display::default() {
+                    dpy.clipboard().set_text(&text);
+                }
+                push(text);
+            })
+        },
+        {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            Rc::new(move |idx: usize| {
+                {
+                    let mut d = st.borrow_mut();
+                    if idx < d.clipboard_history.len() {
+                        d.clipboard_history.remove(idx);
+                    }
+                }
+                sync();
+            })
+        },
+        {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            Rc::new(move || {
+                st.borrow_mut().clipboard_history.clear();
+                sync();
+            })
+        },
+    ));
 
     // Notification Detail Pane
     let notif_detail_page = GtkBox::new(Orientation::Vertical, 7);
@@ -915,6 +1098,7 @@ pub fn build_ui(app: &Application) {
     tab_stack.add_named(&music_view.root, Some("music"));
     tab_stack.add_named(&tasks_view.root, Some("tasks"));
     tab_stack.add_named(&schedule_view.root, Some("kuliah"));
+    tab_stack.add_named(&clipboard_view.root, Some("clipboard"));
     tab_stack.add_named(&notif_detail_page, Some("notification"));
 
     for (btn, tab) in [
@@ -922,12 +1106,15 @@ pub fn build_ui(app: &Application) {
         (&btn_tab_music, ExpandedTab::Music),
         (&btn_tab_tasks, ExpandedTab::Tasks),
         (&btn_tab_kuliah, ExpandedTab::Kuliah),
+        (&btn_tab_clip, ExpandedTab::Clipboard),
     ] {
         let st = state.clone();
         let sync = call_sync.clone();
         let mv = music_view.clone();
         let cv = control_view.clone();
+        let clv = clipboard_view.clone();
         let tr_h = trigger_heavy_refresh.clone();
+        let rd_cb = read_system_clipboard.clone();
         btn.connect_clicked(move |_| {
             {
                 let mut d = st.borrow_mut();
@@ -943,6 +1130,9 @@ pub fn build_ui(app: &Application) {
             }
             if tab == ExpandedTab::Controls {
                 tr_h();
+            } else if tab == ExpandedTab::Clipboard {
+                clv.reset_hint();
+                rd_cb();
             }
             sync();
         });
@@ -1004,6 +1194,7 @@ pub fn build_ui(app: &Application) {
         let cw = compact_widgets.clone();
         let cv = control_view.clone();
         let mv = music_view.clone();
+        let clv = clipboard_view.clone();
         let lg = last_win_geom.clone();
         let lm = last_mode.clone();
         let rt_check = retract_timer.clone();
@@ -1012,6 +1203,7 @@ pub fn build_ui(app: &Application) {
         let b_mus = btn_tab_music.clone();
         let b_tsk = btn_tab_tasks.clone();
         let b_kul = btn_tab_kuliah.clone();
+        let b_clp = btn_tab_clip.clone();
         let nd_app = nd_app_lbl.clone();
         let nd_t = nd_title.clone();
         let nd_b = nd_body.clone();
@@ -1107,6 +1299,7 @@ pub fn build_ui(app: &Application) {
                         (&b_mus, ExpandedTab::Music),
                         (&b_tsk, ExpandedTab::Tasks),
                         (&b_kul, ExpandedTab::Kuliah),
+                        (&b_clp, ExpandedTab::Clipboard),
                     ] {
                         if data.tab == tab {
                             btn.add_css_class("active");
@@ -1129,6 +1322,10 @@ pub fn build_ui(app: &Application) {
                         }
                         ExpandedTab::Kuliah => {
                             tstack.set_visible_child_name("kuliah");
+                        }
+                        ExpandedTab::Clipboard => {
+                            clv.update(&data);
+                            tstack.set_visible_child_name("clipboard");
                         }
                         ExpandedTab::Notification => {
                             if let Some(ref sel) = data.selected_notification {
@@ -1265,7 +1462,9 @@ pub fn build_ui(app: &Application) {
         let sync = call_sync.clone();
         let mv = music_view.clone();
         let cv = control_view.clone();
+        let clv = clipboard_view.clone();
         let tr_h = trigger_heavy_refresh.clone();
+        let rd_cb = read_system_clipboard.clone();
         let win = window.clone();
         Rc::new(move |target| {
             {
@@ -1283,6 +1482,9 @@ pub fn build_ui(app: &Application) {
             gtk4::prelude::GtkWindowExt::set_focus(&win, gtk4::Widget::NONE);
             if target == ExpandedTab::Controls {
                 tr_h();
+            } else if target == ExpandedTab::Clipboard {
+                clv.reset_hint();
+                rd_cb();
             }
             sync();
         })
@@ -1333,7 +1535,7 @@ pub fn build_ui(app: &Application) {
                 }
                 gtk4::gdk::Key::Left => {
                     pop.popdown();
-                    sw(ExpandedTab::Kuliah);
+                    sw(ExpandedTab::Clipboard);
                     glib::Propagation::Stop
                 }
                 gtk4::gdk::Key::Escape => {
@@ -1356,11 +1558,12 @@ pub fn build_ui(app: &Application) {
         let pop = power_pop.clone();
         let open_pm = open_power_menu_fn.clone();
         let sw = switch_to_tab.clone();
-        const CYCLE_TABS: [ExpandedTab; 4] = [
+        const CYCLE_TABS: [ExpandedTab; 5] = [
             ExpandedTab::Controls,
             ExpandedTab::Music,
             ExpandedTab::Tasks,
             ExpandedTab::Kuliah,
+            ExpandedTab::Clipboard,
         ];
         key_ctrl.connect_key_pressed(move |_, key, _, _| {
             if st.borrow().mode != IslandMode::Expanded {
@@ -1399,7 +1602,7 @@ pub fn build_ui(app: &Application) {
                     sw(if key == gtk4::gdk::Key::Right {
                         ExpandedTab::Controls
                     } else {
-                        ExpandedTab::Kuliah
+                        ExpandedTab::Clipboard
                     });
                     return glib::Propagation::Stop;
                 }
@@ -1446,6 +1649,7 @@ pub fn build_ui(app: &Application) {
     }
 
     // === START BACKGROUND SERVICES ===
+    system_toggles::enforce_bluetooth_startup_pref();
     let (evt_tx, evt_rx) = mpsc::channel::<AppEvent>();
     notifications::start_notification_monitor(evt_tx.clone());
     hardware::start_hardware_monitor(evt_tx);
@@ -1482,6 +1686,7 @@ pub fn build_ui(app: &Application) {
                     }
                     RefreshResult::Heavy {
                         volume,
+                        audio_sinks,
                         mic,
                         brightness,
                         system,
@@ -1489,12 +1694,14 @@ pub fn build_ui(app: &Application) {
                         display,
                         recorder,
                         airplane,
+                        power_profile,
                         usb,
                         printers,
                     } => {
                         *hbusy.borrow_mut() = false;
                         let mut d = st.borrow_mut();
                         d.volume = volume;
+                        d.audio_sinks = audio_sinks;
                         d.mic = mic;
                         d.brightness = brightness;
                         d.system = system;
@@ -1502,6 +1709,7 @@ pub fn build_ui(app: &Application) {
                         d.display = display;
                         d.recorder = recorder;
                         d.airplane_mode = airplane;
+                        d.power_profile = power_profile;
                         d.usb_drives = usb;
                         d.printers = printers;
                         need_sync = true;
@@ -1512,19 +1720,26 @@ pub fn build_ui(app: &Application) {
             while let Ok(evt) = evt_rx.try_recv() {
                 match evt {
                     AppEvent::Notification(payload) => {
-                        {
+                        let suppressed = {
                             let mut d = st.borrow_mut();
                             d.notifications.retain(|n| n.id != payload.id);
                             d.notifications.insert(0, payload.clone());
                             d.notifications.truncate(20);
-                            d.active_hardware = None;
-                            d.active_notification = Some(payload);
-                            if d.mode == IslandMode::Tucked {
-                                d.mode = IslandMode::Compact;
+                            if d.is_dnd_active() {
+                                true
+                            } else {
+                                d.active_hardware = None;
+                                d.active_notification = Some(payload);
+                                if d.mode == IslandMode::Tucked {
+                                    d.mode = IslandMode::Compact;
+                                }
+                                false
                             }
+                        };
+                        if !suppressed {
+                            *nticks.borrow_mut() = 60;
+                            cw.notif_progress.set_fraction(1.0);
                         }
-                        *nticks.borrow_mut() = 60;
-                        cw.notif_progress.set_fraction(1.0);
                         need_sync = true;
                     }
                     AppEvent::Hardware(hw) => {
