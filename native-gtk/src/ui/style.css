@@ -472,6 +472,22 @@ window.background {
   color: #e9d5ff;
 }
 
+.island-root button.mini-toggle-chip.active-blue {
+  background-color: rgba(23, 147, 209, 0.2);
+  color: #7dd3fc;
+}
+
+.island-root button.clip-item-btn {
+  background-color: transparent;
+  border: none;
+  border-radius: 7px;
+  padding: 2px 4px;
+}
+
+.island-root button.clip-item-btn:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
 /* Soft Elevated Surfaces (Compact, Zero Boxy Borders) */
 .soft-panel {
   background-color: rgba(255, 255, 255, 0.04);
@@ -701,6 +717,21 @@ button.day-btn:hover {
 button.day-btn.active {
   background-color: #1793d1;
   color: #ffffff;
+}
+
+.island-root button.day-btn.power-saver {
+  background-color: rgba(16, 185, 129, 0.26);
+  color: #6ee7b7;
+}
+
+.island-root button.day-btn.power-balanced {
+  background-color: rgba(23, 147, 209, 0.28);
+  color: #7dd3fc;
+}
+
+.island-root button.day-btn.power-perf {
+  background-color: rgba(245, 158, 11, 0.28);
+  color: #fcd34d;
 }
 
 .class-card {

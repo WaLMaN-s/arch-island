@@ -9,7 +9,7 @@ use crate::ui::{
     music::MusicView,
     schedule::ScheduleView,
     tasks::TasksView,
-    AppData, ExpandedTab, IslandMode,
+    AppData, ClipboardItem, ExpandedTab, IslandMode,
 };
 use gtk4::gdk::Display;
 use gtk4::glib::{self, SourceId};
@@ -41,6 +41,7 @@ enum RefreshResult {
         display: display::DisplayState,
         recorder: screen_recorder::RecorderStatus,
         airplane: bool,
+        power_profile: String,
         usb: Vec<system_toggles::UsbDriveInfo>,
         printers: Vec<system_toggles::PrinterInfo>,
     },
@@ -84,7 +85,7 @@ fn card_dimensions_for(data: &AppData) -> (i32, i32) {
     match data.tab {
         ExpandedTab::Controls => (
             data.controls_target_size.0.clamp(380, 480),
-            data.controls_target_size.1.clamp(165, 412),
+            data.controls_target_size.1.clamp(165, 424),
         ),
         ExpandedTab::Tasks => (424, data.tasks_target_h.clamp(182, 396)),
         ExpandedTab::Kuliah => (462, data.kuliah_target_h.clamp(210, 412)),
@@ -113,7 +114,7 @@ fn window_dimensions_for(data: &AppData) -> (i32, i32, bool) {
         IslandMode::Expanded => {
             // Stable transparent canvas while expanded so 60fps card morphing has zero X11 jitter
             // and deep box-shadow is never clipped!
-            (524, 456, true)
+            (524, 468, true)
         }
     }
 }
@@ -217,6 +218,7 @@ pub fn build_ui(app: &Application) {
                 let disp = display::get_display_state();
                 let rec = screen_recorder::get_status();
                 let air = system_toggles::get_airplane_mode();
+                let power_profile = quick_extras::get_power_profile();
                 let usb = system_toggles::get_usb_drives();
                 let printers = system_toggles::get_printers();
                 let _ = tx_c.send(RefreshResult::Heavy {
@@ -229,6 +231,7 @@ pub fn build_ui(app: &Application) {
                     display: disp,
                     recorder: rec,
                     airplane: air,
+                    power_profile,
                     usb,
                     printers,
                 });
@@ -758,6 +761,56 @@ pub fn build_ui(app: &Application) {
         })
     };
 
+    // Native GTK4 X11 Clipboard History watcher (zero polling, RAM-only, max 15 items)
+    let push_clipboard_text: Rc<dyn Fn(String)> = {
+        let st = state.clone();
+        let sync = call_sync.clone();
+        Rc::new(move |raw: String| {
+            if raw.trim().is_empty() || raw.len() > 16_384 {
+                return;
+            }
+            let changed = {
+                let mut d = st.borrow_mut();
+                if d.clipboard_history.first().map(|c| c.text == raw).unwrap_or(false) {
+                    false
+                } else {
+                    let ts = chrono::Local::now().format("%H:%M").to_string();
+                    d.clipboard_history.retain(|c| c.text != raw);
+                    d.clipboard_history.insert(0, ClipboardItem { text: raw, time_str: ts });
+                    d.clipboard_history.truncate(15);
+                    true
+                }
+            };
+            if changed {
+                sync();
+            }
+        })
+    };
+
+    let read_system_clipboard: Rc<dyn Fn()> = {
+        let push = push_clipboard_text.clone();
+        Rc::new(move || {
+            if let Some(dpy) = Display::default() {
+                let cb = dpy.clipboard();
+                let p = push.clone();
+                cb.read_text_async(gtk4::gio::Cancellable::NONE, move |res| {
+                    if let Ok(Some(txt)) = res {
+                        p(txt.to_string());
+                    }
+                });
+            }
+        })
+    };
+
+    if let Some(dpy) = Display::default() {
+        let cb = dpy.clipboard();
+        let rd = read_system_clipboard.clone();
+        cb.connect_changed(move |_| {
+            rd();
+        });
+    }
+    read_system_clipboard();
+
     let control_view = Rc::new(ControlCenterView::new(ControlCallbacks {
         set_modal_lock: set_modal_lock.clone(),
         on_request_refresh: {
@@ -822,6 +875,51 @@ pub fn build_ui(app: &Application) {
                 sync();
             })
         },
+        on_set_power_profile: {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            let tr_h = trigger_heavy_refresh.clone();
+            Rc::new(move |profile: String| {
+                st.borrow_mut().power_profile = profile.clone();
+                sync();
+                std::thread::spawn(move || {
+                    let _ = quick_extras::set_power_profile(&profile);
+                });
+                let tr2 = tr_h.clone();
+                glib::timeout_add_local_once(Duration::from_millis(350), move || tr2());
+            })
+        },
+        on_copy_clipboard_item: {
+            let push = push_clipboard_text.clone();
+            Rc::new(move |text: String| {
+                if let Some(dpy) = Display::default() {
+                    dpy.clipboard().set_text(&text);
+                }
+                push(text);
+            })
+        },
+        on_remove_clipboard_item: {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            Rc::new(move |idx: usize| {
+                {
+                    let mut d = st.borrow_mut();
+                    if idx < d.clipboard_history.len() {
+                        d.clipboard_history.remove(idx);
+                    }
+                }
+                sync();
+            })
+        },
+        on_clear_clipboard: {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            Rc::new(move || {
+                st.borrow_mut().clipboard_history.clear();
+                sync();
+            })
+        },
+        on_refresh_clipboard: read_system_clipboard.clone(),
         on_size_change: {
             let st = state.clone();
             let sync = call_sync.clone();
@@ -1565,6 +1663,7 @@ pub fn build_ui(app: &Application) {
                         display,
                         recorder,
                         airplane,
+                        power_profile,
                         usb,
                         printers,
                     } => {
@@ -1579,6 +1678,7 @@ pub fn build_ui(app: &Application) {
                         d.display = display;
                         d.recorder = recorder;
                         d.airplane_mode = airplane;
+                        d.power_profile = power_profile;
                         d.usb_drives = usb;
                         d.printers = printers;
                         need_sync = true;

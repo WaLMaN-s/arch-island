@@ -69,6 +69,12 @@ pub enum ExpandedTab {
 }
 
 #[derive(Debug, Clone)]
+pub struct ClipboardItem {
+    pub text: String,
+    pub time_str: String,
+}
+
+#[derive(Debug, Clone)]
 pub struct AppData {
     pub mode: IslandMode,
     pub tab: ExpandedTab,
@@ -96,6 +102,8 @@ pub struct AppData {
     pub auto_dnd: bool,
     pub night_light: bool,
     pub caffeine: bool,
+    pub power_profile: String,
+    pub clipboard_history: Vec<ClipboardItem>,
     pub usb_drives: Vec<UsbDriveInfo>,
     pub printers: Vec<PrinterInfo>,
 
@@ -153,6 +161,8 @@ impl Default for AppData {
             auto_dnd: true,
             night_light: false,
             caffeine: false,
+            power_profile: "balanced".to_string(),
+            clipboard_history: Vec::new(),
             usb_drives: Vec::new(),
             printers: Vec::new(),
             active_notification: None,

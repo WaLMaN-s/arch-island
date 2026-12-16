@@ -22,6 +22,7 @@ pub struct CompactWidgets {
     rec_pill: Label,
     dnd_pill: Label,
     caffeine_pill: Label,
+    power_pill: Label,
     printer_pill: Label,
     bt_pill: Label,
     bat_label: Label,
@@ -112,6 +113,10 @@ impl CompactWidgets {
         caffeine_pill.add_css_class("compact-pill-amber");
         caffeine_pill.set_visible(false);
 
+        let power_pill = Label::new(Some("🌿"));
+        power_pill.add_css_class("compact-pill-green");
+        power_pill.set_visible(false);
+
         let printer_pill = Label::new(Some("🖨"));
         printer_pill.add_css_class("compact-pill-green");
         printer_pill.set_visible(false);
@@ -126,6 +131,7 @@ impl CompactWidgets {
         right_box.append(&rec_pill);
         right_box.append(&dnd_pill);
         right_box.append(&caffeine_pill);
+        right_box.append(&power_pill);
         right_box.append(&printer_pill);
         right_box.append(&bt_pill);
         right_box.append(&bat_label);
@@ -300,6 +306,7 @@ impl CompactWidgets {
             rec_pill,
             dnd_pill,
             caffeine_pill,
+            power_pill,
             printer_pill,
             bt_pill,
             bat_label,
@@ -345,6 +352,23 @@ impl CompactWidgets {
         }
         self.dnd_pill.set_visible(data.is_dnd_active());
         self.caffeine_pill.set_visible(data.caffeine);
+        match data.power_profile.as_str() {
+            "power-saver" => {
+                self.power_pill.set_text("🌿");
+                self.power_pill.add_css_class("compact-pill-green");
+                self.power_pill.remove_css_class("compact-pill-amber");
+                self.power_pill.set_visible(true);
+            }
+            "performance" => {
+                self.power_pill.set_text("🚀");
+                self.power_pill.add_css_class("compact-pill-amber");
+                self.power_pill.remove_css_class("compact-pill-green");
+                self.power_pill.set_visible(true);
+            }
+            _ => {
+                self.power_pill.set_visible(false);
+            }
+        }
         self.printer_pill.set_visible(!data.printers.is_empty());
         if let (Some(_dev), Some(bt_bat)) = (&data.bluetooth.connected_device, data.bluetooth.battery_percent) {
             self.bt_pill.set_text(&format!("🎧 {}%", bt_bat));

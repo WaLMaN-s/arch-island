@@ -192,3 +192,35 @@ pub fn open_screenshots_folder() {
         }
     });
 }
+
+// === POWER MODE (power-profiles-daemon via powerprofilesctl, zero sudo) ===
+pub fn get_power_profile() -> String {
+    Command::new("powerprofilesctl")
+        .arg("get")
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .filter(|s| matches!(s.as_str(), "power-saver" | "balanced" | "performance"))
+        .unwrap_or_else(|| "balanced".to_string())
+}
+
+pub fn set_power_profile(profile: &str) -> Result<(), String> {
+    if !matches!(profile, "power-saver" | "balanced" | "performance") {
+        return Err("Profil daya tidak valid".into());
+    }
+    let out = Command::new("powerprofilesctl")
+        .args(["set", profile])
+        .output()
+        .map_err(|e| format!("powerprofilesctl error: {}", e))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        Err(if err.is_empty() {
+            "Gagal mengubah profil daya".into()
+        } else {
+            err
+        })
+    }
+}
