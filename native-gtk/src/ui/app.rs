@@ -1303,6 +1303,10 @@ pub fn build_ui(app: &Application) {
     mode_stack.add_named(&expanded_backdrop, Some("expanded"));
     mode_stack.set_visible_child_name("tucked");
 
+    let last_win_geom: Rc<RefCell<(i32, i32, bool)>> = Rc::new(RefCell::new((0, 0, false)));
+    let pending_shrink_geom: Rc<RefCell<Option<(i32, i32, bool, i32)>>> =
+        Rc::new(RefCell::new(None));
+
     // === 60 FPS TWO-WAY MORPH ANIMATOR (Grows out of top notch & shrinks smoothly back!) ===
     let morph = Rc::new(RefCell::new(MorphAnim {
         start_w: 400.0,
@@ -1321,6 +1325,10 @@ pub fn build_ui(app: &Application) {
         let m = morph.clone();
         let ecard = expanded_card.clone();
         let ccontent = card_content.clone();
+        let psg = pending_shrink_geom.clone();
+        let lg = last_win_geom.clone();
+        let st = state.clone();
+        let win = window.clone();
         expanded_card.add_tick_callback(move |_, _| {
             let mut anim = m.borrow_mut();
             if !anim.active {
@@ -1350,8 +1358,34 @@ pub fn build_ui(app: &Application) {
             ccontent.set_opacity(alpha);
             if t >= 1.0 {
                 anim.active = false;
-                if !anim.is_shrinking {
+                let was_shrinking = anim.is_shrinking;
+                if !was_shrinking {
                     ccontent.set_opacity(1.0);
+                }
+                drop(anim);
+                // Now that expanded_card has reached its final smaller size, shrink & re-center
+                // the outer X11 window cleanly so i3wm never applies stale width/position hints.
+                if !was_shrinking {
+                    if let Some((pw, ph, pf, psw)) = psg.borrow_mut().take() {
+                        let cur_want = window_dimensions_for(&st.borrow());
+                        if cur_want == (pw, ph, pf) {
+                            *lg.borrow_mut() = (pw, ph, pf);
+                            win.set_default_size(pw, ph);
+                            win.queue_resize();
+                            let lg_guard = lg.clone();
+                            glib::idle_add_local_once(move || {
+                                window_ops::i3_configure_window(pw, ph, pf, psw);
+                                glib::timeout_add_local_once(
+                                    std::time::Duration::from_millis(60),
+                                    move || {
+                                        if *lg_guard.borrow() == (pw, ph, pf) {
+                                            window_ops::i3_configure_window(pw, ph, pf, psw);
+                                        }
+                                    },
+                                );
+                            });
+                        }
+                    }
                 }
             }
             glib::ControlFlow::Continue
@@ -1425,7 +1459,6 @@ pub fn build_ui(app: &Application) {
     }
 
     // === MASTER UI SYNC ===
-    let last_win_geom: Rc<RefCell<(i32, i32, bool)>> = Rc::new(RefCell::new((0, 0, false)));
     let last_mode: Rc<RefCell<IslandMode>> = Rc::new(RefCell::new(IslandMode::Tucked));
     {
         let st = state.clone();
@@ -1441,6 +1474,7 @@ pub fn build_ui(app: &Application) {
         let mv = music_view.clone();
         let clv = clipboard_view.clone();
         let lg = last_win_geom.clone();
+        let psg = pending_shrink_geom.clone();
         let lm = last_mode.clone();
         let rt_check = retract_timer.clone();
         let m_anim = morph.clone();
@@ -1468,14 +1502,37 @@ pub fn build_ui(app: &Application) {
             let prev_mode = *lm.borrow();
             *lm.borrow_mut() = data.mode;
 
+            let (prev_w, prev_h, _) = *lg.borrow();
+            let defer_shrink = data.mode == IslandMode::Expanded
+                && prev_mode == IslandMode::Expanded
+                && (w < prev_w || h < prev_h);
+
             if *lg.borrow() != (w, h, focus) {
-                *lg.borrow_mut() = (w, h, focus);
-                win.set_default_size(w, h);
-                win.queue_resize();
-                let sw = data.screen_width;
-                glib::idle_add_local_once(move || {
-                    window_ops::i3_configure_window(w, h, focus, sw);
-                });
+                if defer_shrink {
+                    // Keep the outer window large while expanded_card smoothly morphs down,
+                    // then shrink & re-center once at t >= 1.0 to avoid i3wm off-center drift!
+                    *psg.borrow_mut() = Some((w, h, focus, data.screen_width));
+                } else {
+                    *psg.borrow_mut() = None;
+                    *lg.borrow_mut() = (w, h, focus);
+                    win.set_default_size(w, h);
+                    win.queue_resize();
+                    let sw = data.screen_width;
+                    let lg_guard = lg.clone();
+                    glib::idle_add_local_once(move || {
+                        window_ops::i3_configure_window(w, h, focus, sw);
+                        glib::timeout_add_local_once(
+                            std::time::Duration::from_millis(60),
+                            move || {
+                                if *lg_guard.borrow() == (w, h, focus) {
+                                    window_ops::i3_configure_window(w, h, focus, sw);
+                                }
+                            },
+                        );
+                    });
+                }
+            } else {
+                *psg.borrow_mut() = None;
             }
 
             match data.mode {
