@@ -1,7 +1,4 @@
-use crate::services::{display, window_ops, x11};
-use std::fs;
-use std::io::Write;
-use std::path::PathBuf;
+use crate::services::{display, x11};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -107,90 +104,6 @@ pub fn set_caffeine(enabled: bool) {
             let _ = c.wait();
         }
     }
-}
-
-// === QUICK SCREENSHOT (maim + xclip PNG clipboard + save to ~/Pictures/Screenshots) ===
-pub fn screenshots_dir() -> PathBuf {
-    let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".into());
-    let dir = PathBuf::from(home).join("Pictures").join("Screenshots");
-    let _ = fs::create_dir_all(&dir);
-    dir
-}
-
-pub fn copy_png_to_clipboard(png: &[u8]) {
-    if let Ok(mut child) = Command::new("xclip")
-        .args(["-selection", "clipboard", "-t", "image/png"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-    {
-        if let Some(mut stdin) = child.stdin.take() {
-            let _ = stdin.write_all(png);
-        }
-        // Keep xclip alive in background to serve X11 clipboard requests
-        std::thread::spawn(move || {
-            let _ = child.wait();
-        });
-    }
-}
-
-/// Capture either dragged area (`maim -s`) or full screen (`maim`), save PNG & copy to clipboard!
-pub fn take_screenshot(area: bool, delay_secs: u64) -> Result<String, String> {
-    if delay_secs > 0 {
-        std::thread::sleep(std::time::Duration::from_secs(delay_secs));
-    }
-
-    let mut args: Vec<&str> = vec!["--hidecursor", "--format=png"];
-    if area {
-        args.push("-s");
-    }
-
-    let out = Command::new("maim")
-        .args(&args)
-        .output()
-        .map_err(|e| format!("maim tidak tersedia: {}", e))?;
-
-    if !out.status.success() || out.stdout.is_empty() {
-        return Err("Screenshot dibatalkan".into());
-    }
-
-    let dir = screenshots_dir();
-    let ts = chrono::Local::now().format("%Y%m%d-%H%M%S");
-    let fname = format!("arch-ss-{}.png", ts);
-    let path = dir.join(&fname);
-    fs::write(&path, &out.stdout).map_err(|e| format!("Gagal menyimpan PNG: {}", e))?;
-
-    copy_png_to_clipboard(&out.stdout);
-
-    window_ops::send_desktop_notification(
-        "Screenshot Disalin & Tersimpan",
-        &format!("Tinggal Ctrl+V • ~/Pictures/Screenshots/{}", fname),
-        Some("camera-photo"),
-    );
-
-    Ok(path.to_string_lossy().to_string())
-}
-
-pub fn open_screenshots_folder() {
-    let dir = screenshots_dir();
-    std::thread::spawn(move || {
-        if Command::new("thunar")
-            .arg(&dir)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .is_err()
-        {
-            let _ = Command::new("xdg-open")
-                .arg(&dir)
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn();
-        }
-    });
 }
 
 // === POWER MODE (power-profiles-daemon via powerprofilesctl, zero sudo) ===
