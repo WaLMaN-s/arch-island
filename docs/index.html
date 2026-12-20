@@ -1195,47 +1195,122 @@
     .ram-track { width: 100%; height: 10px; background: rgba(255, 255, 255, 0.06); border-radius: 99px; overflow: hidden; }
     .ram-bar { height: 100%; border-radius: 99px; }
 
-    /* Install Terminal Box */
+    /* Install & WM/VM Compatibility */
     .install-sec { text-align: center; margin-bottom: 84px; }
-    .install-tabs {
-      display: inline-flex; gap: 4px; background: rgba(255, 255, 255, 0.05);
-      padding: 4px; border-radius: 99px; margin-bottom: 16px;
+    .compat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      max-width: 960px;
+      margin: 0 auto 30px;
+      text-align: left;
     }
-    .inst-tab {
-      background: transparent; border: none; border-radius: 99px;
-      padding: 6px 14px; font-size: 12.5px; font-weight: 700; color: var(--mist); cursor: pointer;
+    .compat-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
-    .inst-tab.active { background: rgba(23, 147, 209, 0.25); color: var(--cyan-bright); }
+    .compat-card.ok { border-color: rgba(74, 222, 128, 0.35); background: rgba(16, 185, 129, 0.06); }
+    .compat-card.warn { border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.055); }
+    .compat-card.no { border-color: rgba(248, 113, 113, 0.32); background: rgba(239, 68, 68, 0.055); }
+    .compat-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      font-family: var(--mono);
+    }
+    .compat-card.ok .compat-badge { color: #86efac; }
+    .compat-card.warn .compat-badge { color: #fcd34d; }
+    .compat-card.no .compat-badge { color: #fca5a5; }
+    .compat-card h3 { font-size: 15.5px; font-weight: 800; color: #f8fafc; }
+    .compat-card p { font-size: 13px; color: var(--mist); line-height: 1.5; }
+    .compat-card code {
+      font-family: var(--mono); font-size: 11.5px; color: #7dd3fc;
+      background: rgba(23, 147, 209, 0.14); padding: 1px 5px; border-radius: 5px;
+    }
+
+    .install-steps {
+      max-width: 860px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-align: left;
+    }
+    .step-card {
+      background: rgba(12, 16, 28, 0.88);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .step-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .step-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 99px;
+      background: linear-gradient(135deg, #1793d1, #38bdf8);
+      color: #fff;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .step-head h3 { font-size: 15px; font-weight: 700; color: #f8fafc; }
+    .step-note { font-size: 12.5px; color: var(--mist); line-height: 1.5; }
+    .step-note code {
+      font-family: var(--mono); font-size: 11.5px; color: #7dd3fc;
+      background: rgba(23, 147, 209, 0.12); padding: 1px 5px; border-radius: 5px;
+    }
     .term-box {
       background: #05070e;
-      border: 1px solid rgba(56, 189, 248, 0.26);
-      border-radius: 14px;
-      padding: 16px 20px;
-      max-width: 780px;
-      margin: 0 auto;
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      border-radius: 12px;
+      padding: 12px 14px;
+      width: 100%;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.62);
+      gap: 12px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
     }
     .term-cmd {
       font-family: var(--mono);
-      font-size: 13px;
+      font-size: 12.5px;
       color: var(--cyan-bright);
       text-align: left;
       overflow-x: auto;
       white-space: nowrap;
       padding-bottom: 2px;
+      flex: 1;
+      min-width: 0;
+      -webkit-overflow-scrolling: touch;
     }
     .term-copy {
       background: rgba(23, 147, 209, 0.22);
       border: 1px solid rgba(56, 189, 248, 0.42);
       color: #fff;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 700;
-      padding: 7px 14px;
-      border-radius: 9px;
+      padding: 6px 13px;
+      border-radius: 8px;
       cursor: pointer;
       flex-shrink: 0;
       transition: all 0.15s;
@@ -1286,16 +1361,131 @@
     }
 
     @media (max-width: 760px) {
-      .bar { padding: 12px 16px; }
+      .wrap { padding: 0 16px; }
+      .bar { padding: 10px 14px; gap: 10px; }
+      .brand { font-size: 16px; gap: 7px; }
+      .brand svg { width: 22px; height: 22px; }
+      .brand-ver { font-size: 9.5px; padding: 1px 6px; }
       .mascot-notch { display: none; }
-      .nav-links { gap: 14px; }
-      .nav-links a:not(:last-child) { display: none; }
-      .qs-grid { grid-template-columns: 1fr; }
+      .nav-links { gap: 10px; }
+      .nav-links a { display: none; }
+      .nav-links a.gh-link { display: inline-flex; font-size: 12.5px; white-space: nowrap; }
+
+      .hero { padding: 44px 0 24px; }
+      .hero-badge { font-size: 11.5px; padding: 5px 12px; margin-bottom: 16px; }
+      .hero h1 { font-size: clamp(32px, 9.2vw, 48px); line-height: 1.04; }
+      .hero .lede { font-size: 15px; line-height: 1.56; margin-top: 16px; }
+      .cta { margin-top: 24px; }
+      .cta-row { width: 100%; flex-direction: column; gap: 10px; }
+      .btn-download, .btn-ghost { width: 100%; justify-content: center; font-size: 14px; padding: 12px 18px; }
+      .cta-sub { font-size: 11px; line-height: 1.45; }
+
+      .mockup-container { padding: 20px 0 54px; }
+      .mockup-frame { border-radius: 18px; }
+      .frame-bar { flex-direction: column; align-items: stretch; padding: 10px 12px; gap: 8px; }
+      .frame-left { flex-wrap: wrap; gap: 8px; }
+      .frame-hint { font-size: 10.5px; line-height: 1.4; }
+      .sim-triggers { gap: 5px; }
+      .sim-trig-btn { font-size: 10.5px; padding: 5px 9px; flex: 1 1 auto; text-align: center; }
+
+      .desktop-stage { min-height: 450px; padding: 0 8px 34px; overflow-x: hidden; }
+      .sim-compact {
+        --ear-size: 11px;
+        min-width: 0;
+        width: min(262px, calc(100% - 26px));
+        padding: 5px 10px;
+        gap: 6px;
+        border-radius: 0 0 16px 16px;
+      }
+      .sim-compact.notif-mode {
+        min-width: 0;
+        width: calc(100% - 24px);
+      }
+      .sc-date { display: none; }
+      .sc-dot { display: none; }
+      .sc-clock { font-size: 11.5px; }
+      .sc-bat { font-size: 10.5px; }
+
+      .interactive-card,
+      .interactive-card.size-controls,
+      .interactive-card.size-music,
+      .interactive-card.size-lyrics,
+      .interactive-card.size-tasks,
+      .interactive-card.size-kuliah,
+      .interactive-card.size-clip {
+        --ear-size: 11px;
+        width: calc(100% - 24px);
+        max-width: calc(100% - 24px);
+        padding: 8px 10px 11px;
+        border-radius: 0 0 20px 20px;
+      }
+      .interactive-card.size-lyrics-max {
+        width: calc(100% - 14px);
+        max-width: calc(100% - 14px);
+      }
+      .card-topbar { gap: 6px; }
+      .tab-pills {
+        flex: 1;
+        min-width: 0;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+      }
+      .tab-pills::-webkit-scrollbar { display: none; }
+      .t-btn { font-size: 10px; padding: 4px 7px; }
+      .qs-grid { grid-template-columns: 1fr; gap: 6px; }
+      .mini-chips-row { gap: 4px; }
+      .mini-chip-btn { font-size: 9.5px; padding: 5px 5px; }
+      .ctrl-clock { font-size: 18px; }
+      .stat-chips { flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+      .s-chip { font-size: 9.5px; padding: 2px 6px; }
+      .day-pills { grid-template-columns: repeat(3, 1fr); }
       .qr-share-box { flex-direction: column; text-align: center; }
       .qr-chip { align-self: center; }
-      .light-section { padding: 26px 18px; }
-      .term-box { flex-direction: column; align-items: stretch; }
-      .term-copy { width: 100%; }
+      .mode-grid { grid-template-columns: 1fr; }
+      .seg-bar { grid-template-columns: repeat(2, 1fr); }
+
+      .sec-title { font-size: clamp(24px, 6.8vw, 34px); }
+      .sec-lede { font-size: 14.5px; margin: 10px auto 28px; }
+      .features-grid { grid-template-columns: 1fr; gap: 12px; margin-bottom: 56px; }
+      .f-card { padding: 18px; border-radius: 16px; }
+      .f-card h3 { font-size: 16px; }
+      .f-card p { font-size: 13.5px; }
+
+      .light-section { padding: 24px 16px; margin-bottom: 56px; border-radius: 18px; }
+      .specs-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 20px; }
+      .spec-item { padding: 14px 10px; }
+      .spec-val { font-size: 22px; }
+      .spec-label { font-size: 11.5px; }
+      .ram-compare { padding: 14px; }
+      .ram-meta { flex-wrap: wrap; gap: 4px; font-size: 12px; }
+
+      .install-sec { margin-bottom: 56px; }
+      .compat-grid { grid-template-columns: 1fr; gap: 10px; margin-bottom: 20px; }
+      .compat-card { padding: 14px 15px; }
+      .step-card { padding: 14px; }
+      .step-head h3 { font-size: 14px; }
+      .term-box { flex-direction: column; align-items: stretch; gap: 8px; padding: 11px 12px; }
+      .term-cmd { font-size: 11.5px; }
+      .term-copy { width: 100%; padding: 8px; }
+
+      .faq-list { margin-bottom: 56px; }
+      details { padding: 13px 15px; }
+      summary { font-size: 14px; }
+      details p { font-size: 13.5px; }
+      footer { padding: 28px 0; font-size: 12.5px; }
+    }
+
+    @media (max-width: 480px) {
+      .music-row { gap: 10px; }
+      .album-box { width: 78px; height: 78px; border-radius: 11px; }
+      .m-title { font-size: 13px; }
+      .m-artist { font-size: 10.5px; }
+      .lyrics-mini > div { flex-wrap: wrap; justify-content: center; gap: 8px; }
+      .lyrics-scroll { height: 195px; }
+      .interactive-card.size-lyrics-max .lyrics-scroll { height: 265px; }
+      .interactive-card.size-lyrics-max .lyric-line.active { font-size: 19px; }
+      .pwr-bar .pwr-btn { font-size: 9.5px; padding: 4px 4px; }
+      .specs-grid { grid-template-columns: repeat(2, 1fr); }
     }
   </style>
 </head>
@@ -1329,7 +1519,7 @@
       <a href="#light" data-i18n="navPerf">Performa</a>
       <a href="#install" data-i18n="navInstall">Pasang</a>
       <a href="#faq" data-i18n="navFaq">FAQ</a>
-      <a href="https://github.com/WaLMaN-s/arch-island/tree/feat/native-gtk" target="_blank" rel="noopener" style="color: var(--cyan-bright);">GitHub ↗</a>
+      <a href="https://github.com/WaLMaN-s/arch-island/tree/feat/native-gtk" target="_blank" rel="noopener" class="gh-link" style="color: var(--cyan-bright);">GitHub ↗</a>
       <div class="lang-switch" role="group" aria-label="Language switcher">
         <button class="lang-btn active" id="lang-id" onclick="setLang('id')">ID</button>
         <button class="lang-btn" id="lang-en" onclick="setLang('en')">EN</button>
@@ -1935,20 +2125,69 @@
       </div>
     </section>
 
-    <!-- INSTALL SECTION -->
+    <!-- INSTALL & COMPATIBILITY SECTION -->
     <section id="install" class="wrap install-sec">
-      <h2 class="sec-title" data-i18n="instTitle">Pasang di Arch Linux Anda</h2>
-      <p class="sec-lede" data-i18n-html="instLede">Kompilasi native GTK4, pasang otomatis ke <code>~/.local/bin/arch-island</code>, dan langsung jalan di i3wm.</p>
+      <h2 class="sec-title" data-i18n="instTitle">Pasang di Arch Linux (i3wm)</h2>
+      <p class="sec-lede" data-i18n-html="instLede">Dirancang khusus untuk <b>Arch Linux + i3wm (X11)</b>. Ikuti 3 langkah di bawah untuk kompilasi native GTK4 dan memasang otomatis ke <code>~/.local/bin/arch-island</code>.</p>
 
-      <div class="install-tabs">
-        <button class="inst-tab active" onclick="setInstallTab('native', this)" data-i18n="instTab1">⚡ Install Native GTK4 (Rekomendasi)</button>
-        <button class="inst-tab" onclick="setInstallTab('deps', this)" data-i18n="instTab2">📦 Dependensi Pacman</button>
-        <button class="inst-tab" onclick="setInstallTab('i3', this)" data-i18n="instTab3">🪟 Autostart i3wm</button>
+      <!-- WM / VM Compatibility Cards -->
+      <div class="compat-grid">
+        <div class="compat-card ok">
+          <span class="compat-badge" data-i18n="cmpOkBadge">✓ Didukung Penuh</span>
+          <h3 data-i18n="cmpOkTitle">Arch Linux + i3wm (X11)</h3>
+          <p data-i18n-html="cmpOkDesc">Dibuat khusus untuk <b>i3wm</b> (posisi notch <code>y = 0</code>, auto-resize, fokus jendela click-to-tab via <code>i3-msg</code>, serta reset screensaver &amp; <code>xrandr</code> X11). Cocok juga di EndeavourOS, CachyOS, &amp; Garuda dengan i3wm.</p>
+        </div>
+
+        <div class="compat-card warn">
+          <span class="compat-badge" data-i18n="cmpWarnBadge">⚠ Sebagian / Uji Coba</span>
+          <h3 data-i18n="cmpWarnTitle">VM (VirtualBox/QEMU) &amp; WM X11 Lain</h3>
+          <p data-i18n-html="cmpWarnDesc">Bisa dicoba di <b>Virtual Machine</b> selama memakai sesi <b>X11 + i3wm</b>, tapi fitur hardware (Bluetooth, kecerahan, kamera QR, Sleep) mungkin tidak aktif di VM. Di WM X11 lain (bspwm/Openbox/AwesomeWM), penempatan otomatis <code>i3-msg</code> tidak berjalan.</p>
+        </div>
+
+        <div class="compat-card no">
+          <span class="compat-badge" data-i18n="cmpNoBadge">✕ Belum Didukung</span>
+          <h3 data-i18n="cmpNoTitle">Wayland (Hyprland / Sway / GNOME)</h3>
+          <p data-i18n-html="cmpNoDesc">Saat ini mengandalkan <b>X11 + XCB + <code>i3-msg</code> + <code>xrandr</code></b>, sehingga belum berjalan native di compositor Wayland maupun Desktop Environment seperti GNOME/KDE Wayland.</p>
+        </div>
       </div>
 
-      <div class="term-box">
-        <div class="term-cmd" id="install-cmd">git clone -b feat/native-gtk https://github.com/WaLMaN-s/arch-island.git && cd arch-island && ./scripts/update-native.sh</div>
-        <button class="term-copy" id="btn-copy-cmd" onclick="copyCmd()" data-i18n="copyBtn">Salin</button>
+      <!-- 3-Step Installation Guide -->
+      <div class="install-steps">
+        <div class="step-card">
+          <div class="step-head">
+            <span class="step-num">1</span>
+            <h3 data-i18n="step1Title">Install Dependensi Pacman (Wajib + Fitur Lengkap)</h3>
+          </div>
+          <div class="term-box">
+            <div class="term-cmd" id="cmd-step-1">sudo pacman -S --needed base-devel rust cargo gtk4 pkgconf libxcb xcb-util-wm networkmanager bluez-utils power-profiles-daemon brightnessctl playerctl dunst xorg-xrandr qrencode ffmpeg maim slop xclip</div>
+            <button class="term-copy" onclick="copyStep('cmd-step-1', this)" data-i18n="copyBtn">Salin</button>
+          </div>
+          <p class="step-note" data-i18n-html="step1Note">Catatan: <code>base-devel</code>, <code>pkgconf</code>, <code>libxcb</code>, &amp; <code>xcb-util-wm</code> wajib untuk compile helper X11/XCB. Untuk Power Mode aktif, jalankan juga <code>sudo systemctl enable --now power-profiles-daemon</code>. Untuk Lock Screen di i3wm, pastikan <code>xss-lock</code> &amp; <code>i3lock</code> terpasang.</p>
+        </div>
+
+        <div class="step-card">
+          <div class="step-head">
+            <span class="step-num">2</span>
+            <h3 data-i18n="step2Title">Clone Repo, Build Native GTK4 &amp; Jalankan</h3>
+          </div>
+          <div class="term-box">
+            <div class="term-cmd" id="cmd-step-2">git clone -b feat/native-gtk https://github.com/WaLMaN-s/arch-island.git && cd arch-island && ./scripts/update-native.sh</div>
+            <button class="term-copy" onclick="copyStep('cmd-step-2', this)" data-i18n="copyBtn">Salin</button>
+          </div>
+          <p class="step-note" data-i18n-html="step2Note">Skrip <code>update-native.sh</code> otomatis mem-build binary release Rust (~3,7 MB), menyalin ke <code>~/.local/bin/arch-island</code>, dan langsung menjalankannya di i3wm.</p>
+        </div>
+
+        <div class="step-card">
+          <div class="step-head">
+            <span class="step-num">3</span>
+            <h3 data-i18n="step3Title">Tambahkan Autostart di ~/.config/i3/config</h3>
+          </div>
+          <div class="term-box">
+            <div class="term-cmd" id="cmd-step-3">exec_always --no-startup-id "pgrep -x arch-island >/dev/null || ~/.local/bin/arch-island"</div>
+            <button class="term-copy" onclick="copyStep('cmd-step-3', this)" data-i18n="copyBtn">Salin</button>
+          </div>
+          <p class="step-note" data-i18n-html="step3Note">Tempel di bagian bawah <code>~/.config/i3/config</code>, lalu tekan <code>Mod+Shift+R</code> untuk reload i3wm. Proteksi <i>single-instance lock</i> menjamin aplikasi tidak pernah jalan dobel.</p>
+        </div>
       </div>
     </section>
 
@@ -2119,11 +2358,23 @@
         spec4: 'Offline JSON Lokal',
         ramV2: 'Arch-dinamic v2 (Native Rust + GTK4 + Cairo)',
         ramV1: 'Arsitektur v1 (Tauri + WebKitGTK WebView)',
-        instTitle: 'Pasang di Arch Linux Anda',
-        instLede: 'Kompilasi native GTK4, pasang otomatis ke <code>~/.local/bin/arch-island</code>, dan langsung jalan di i3wm.',
-        instTab1: '⚡ Install Native GTK4 (Rekomendasi)',
-        instTab2: '📦 Dependensi Pacman',
-        instTab3: '🪟 Autostart i3wm',
+        instTitle: 'Pasang di Arch Linux (i3wm)',
+        instLede: 'Dirancang khusus untuk <b>Arch Linux + i3wm (X11)</b>. Ikuti 3 langkah di bawah untuk kompilasi native GTK4 dan memasang otomatis ke <code>~/.local/bin/arch-island</code>.',
+        cmpOkBadge: '✓ Didukung Penuh',
+        cmpOkTitle: 'Arch Linux + i3wm (X11)',
+        cmpOkDesc: 'Dibuat khusus untuk <b>i3wm</b> (posisi notch <code>y = 0</code>, auto-resize, fokus jendela click-to-tab via <code>i3-msg</code>, serta reset screensaver &amp; <code>xrandr</code> X11). Cocok juga di EndeavourOS, CachyOS, &amp; Garuda dengan i3wm.',
+        cmpWarnBadge: '⚠ Sebagian / Uji Coba',
+        cmpWarnTitle: 'VM (VirtualBox/QEMU) & WM X11 Lain',
+        cmpWarnDesc: 'Bisa dicoba di <b>Virtual Machine</b> selama memakai sesi <b>X11 + i3wm</b>, tapi fitur hardware (Bluetooth, kecerahan, kamera QR, Sleep) mungkin tidak aktif di VM. Di WM X11 lain (bspwm/Openbox/AwesomeWM), penempatan otomatis <code>i3-msg</code> tidak berjalan.',
+        cmpNoBadge: '✕ Belum Didukung',
+        cmpNoTitle: 'Wayland (Hyprland / Sway / GNOME)',
+        cmpNoDesc: 'Saat ini mengandalkan <b>X11 + XCB + <code>i3-msg</code> + <code>xrandr</code></b>, sehingga belum berjalan native di compositor Wayland maupun Desktop Environment seperti GNOME/KDE Wayland.',
+        step1Title: 'Install Dependensi Pacman (Wajib + Fitur Lengkap)',
+        step1Note: 'Catatan: <code>base-devel</code>, <code>pkgconf</code>, <code>libxcb</code>, &amp; <code>xcb-util-wm</code> wajib untuk compile helper X11/XCB. Untuk Power Mode aktif, jalankan juga <code>sudo systemctl enable --now power-profiles-daemon</code>. Untuk Lock Screen di i3wm, pastikan <code>xss-lock</code> &amp; <code>i3lock</code> terpasang.',
+        step2Title: 'Clone Repo, Build Native GTK4 & Jalankan',
+        step2Note: 'Skrip <code>update-native.sh</code> otomatis mem-build binary release Rust (~3,7 MB), menyalin ke <code>~/.local/bin/arch-island</code>, dan langsung menjalankannya di i3wm.',
+        step3Title: 'Tambahkan Autostart di ~/.config/i3/config',
+        step3Note: 'Tempel di bagian bawah <code>~/.config/i3/config</code>, lalu tekan <code>Mod+Shift+R</code> untuk reload i3wm. Proteksi <i>single-instance lock</i> menjamin aplikasi tidak pernah jalan dobel.',
         copyBtn: 'Salin',
         copiedBtn: 'Tersalin ✓',
         faqTitle: 'Pertanyaan Umum (FAQ)',
@@ -2346,11 +2597,23 @@
         spec4: 'Local Offline JSON',
         ramV2: 'Arch-dinamic v2 (Native Rust + GTK4 + Cairo)',
         ramV1: 'v1 Architecture (Tauri + WebKitGTK WebView)',
-        instTitle: 'Install on Your Arch Linux Setup',
-        instLede: 'Compile native GTK4, auto-install to <code>~/.local/bin/arch-island</code>, and run directly on i3wm.',
-        instTab1: '⚡ Install Native GTK4 (Recommended)',
-        instTab2: '📦 Pacman Dependencies',
-        instTab3: '🪟 i3wm Autostart',
+        instTitle: 'Install on Arch Linux (i3wm)',
+        instLede: 'Purpose-built for <b>Arch Linux + i3wm (X11)</b>. Follow the 3 steps below to compile native GTK4 and install automatically to <code>~/.local/bin/arch-island</code>.',
+        cmpOkBadge: '✓ Fully Supported',
+        cmpOkTitle: 'Arch Linux + i3wm (X11)',
+        cmpOkDesc: 'Built specifically for <b>i3wm</b> (top-flush <code>y = 0</code> notch placement, auto-resize, click-to-tab focus via <code>i3-msg</code>, X11 screensaver reset &amp; <code>xrandr</code>). Also works on EndeavourOS, CachyOS &amp; Garuda running i3wm.',
+        cmpWarnBadge: '⚠ Partial / Testing',
+        cmpWarnTitle: 'VMs (VirtualBox/QEMU) & Other X11 WMs',
+        cmpWarnDesc: 'Can be tested in a <b>Virtual Machine</b> as long as you run an <b>X11 + i3wm</b> session, though hardware controls (Bluetooth, brightness, QR webcam, Sleep) may be unavailable inside VMs. Other X11 WMs (bspwm/Openbox/AwesomeWM) lack automatic <code>i3-msg</code> positioning.',
+        cmpNoBadge: '✕ Not Supported Yet',
+        cmpNoTitle: 'Wayland (Hyprland / Sway / GNOME)',
+        cmpNoDesc: 'Currently relies on <b>X11 + XCB + <code>i3-msg</code> + <code>xrandr</code></b>, so it does not run natively on Wayland compositors or GNOME/KDE Wayland sessions yet.',
+        step1Title: 'Install Pacman Dependencies (Required + Full Features)',
+        step1Note: 'Note: <code>base-devel</code>, <code>pkgconf</code>, <code>libxcb</code> &amp; <code>xcb-util-wm</code> are required to compile the X11/XCB helper. For Power Mode, run <code>sudo systemctl enable --now power-profiles-daemon</code>. For i3wm Lock Screen, make sure <code>xss-lock</code> &amp; <code>i3lock</code> are installed.',
+        step2Title: 'Clone Repo, Build Native GTK4 & Launch',
+        step2Note: 'The <code>update-native.sh</code> script compiles the Rust release binary (~3.7 MB), copies it to <code>~/.local/bin/arch-island</code>, and launches it immediately in i3wm.',
+        step3Title: 'Add Autostart to ~/.config/i3/config',
+        step3Note: 'Paste at the bottom of <code>~/.config/i3/config</code>, then press <code>Mod+Shift+R</code> to reload i3wm. A built-in <i>single-instance lock</i> ensures it never launches twice.',
         copyBtn: 'Copy',
         copiedBtn: 'Copied ✓',
         faqTitle: 'Frequently Asked Questions',
@@ -2602,12 +2865,6 @@
       { ssid: 'Kopi-Studio-WiFi', sig: 64, sec: 'WPA2' },
       { ssid: 'Hotspot-HP', sig: 51, sec: 'WPA3' }
     ];
-
-    const INSTALL_SNIPPETS = {
-      native: 'git clone -b feat/native-gtk https://github.com/WaLMaN-s/arch-island.git && cd arch-island && ./scripts/update-native.sh',
-      deps: 'sudo pacman -S --needed gtk4 rust cargo networkmanager bluez-utils power-profiles-daemon brightnessctl playerctl dunst xorg-xrandr qrencode ffmpeg maim slop xclip',
-      i3: 'exec_always --no-startup-id "pgrep -x arch-island >/dev/null || ~/.local/bin/arch-island"'
-    };
 
     function escHtml(s) {
       return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
@@ -3553,21 +3810,20 @@
       renderKuliah();
     }
 
-    /* Install Snippet Tabs & Copy */
-    function setInstallTab(key, btn) {
-      document.querySelectorAll('.inst-tab').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      document.getElementById('install-cmd').textContent = INSTALL_SNIPPETS[key];
-    }
-    function copyCmd() {
-      const text = document.getElementById('install-cmd').textContent;
-      const btn = document.getElementById('btn-copy-cmd');
+    /* Install Step Copy Buttons */
+    function copyStep(elId, btn) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      const text = el.textContent.trim();
       pushSimClip(text);
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(text).then(() => {
-          btn.textContent = t('copiedBtn');
-          setTimeout(() => { btn.textContent = t('copyBtn'); }, 1800);
-        }).catch(() => {});
+      const done = () => {
+        btn.textContent = t('copiedBtn');
+        setTimeout(() => { btn.textContent = t('copyBtn'); }, 1800);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => {});
+      } else {
+        done();
       }
     }
 
