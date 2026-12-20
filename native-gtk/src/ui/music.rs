@@ -20,6 +20,9 @@ pub struct MusicView {
     album_stack: Stack,
     album_canvas: DrawingArea,
     album_surface: Rc<RefCell<Option<cairo::ImageSurface>>>,
+    lyrics_bg_canvas: DrawingArea,
+    lyrics_blur_surface: Rc<RefCell<Option<cairo::ImageSurface>>>,
+    lyrics_frame: GtkBox,
     title_lbl: Label,
     artist_lbl: Label,
     player_lbl: Label,
@@ -115,6 +118,108 @@ fn decode_square_surface(bytes: &[u8], target_px: i32) -> Option<cairo::ImageSur
         cr.paint().ok()?;
     }
     Some(dst)
+}
+
+/// Build a silky-smooth, color-enriched blurred album-art backdrop (ytm-rs / Apple Music style)
+/// from the already-decoded square album cover using 3 separable box-blur passes (~4 KB RAM).
+fn make_blurred_backdrop(src: &cairo::ImageSurface) -> Option<cairo::ImageSurface> {
+    let size = 32usize;
+    let s = size as i32;
+    let mut small = cairo::ImageSurface::create(cairo::Format::ARgb32, s, s).ok()?;
+    {
+        let cr = cairo::Context::new(&small).ok()?;
+        let sw = src.width() as f64;
+        let sh = src.height() as f64;
+        if sw <= 0.0 || sh <= 0.0 {
+            return None;
+        }
+        cr.scale((size as f64) / sw, (size as f64) / sh);
+        cr.set_source_surface(src, 0.0, 0.0).ok()?;
+        cr.source().set_filter(cairo::Filter::Bilinear);
+        cr.paint().ok()?;
+    }
+
+    let stride = small.stride() as usize;
+    let mut pixels = vec![[0.0f32; 3]; size * size];
+    {
+        let data = small.data().ok()?;
+        for y in 0..size {
+            for x in 0..size {
+                let off = y * stride + x * 4;
+                // Little-endian ARgb32: [B, G, R, A]
+                pixels[y * size + x] = [data[off] as f32, data[off + 1] as f32, data[off + 2] as f32];
+            }
+        }
+    }
+
+    // 3-pass separable box blur approximates a lush Gaussian blur without edge darkening.
+    let radius: isize = 3;
+    let inv = 1.0f32 / ((radius * 2 + 1) as f32);
+    let mut tmp = vec![[0.0f32; 3]; size * size];
+    for _ in 0..3 {
+        // Horizontal pass
+        for y in 0..size {
+            for x in 0..size {
+                let mut acc = [0.0f32; 3];
+                for k in -radius..=radius {
+                    let sx = (x as isize + k).clamp(0, size as isize - 1) as usize;
+                    let p = pixels[y * size + sx];
+                    acc[0] += p[0];
+                    acc[1] += p[1];
+                    acc[2] += p[2];
+                }
+                tmp[y * size + x] = [acc[0] * inv, acc[1] * inv, acc[2] * inv];
+            }
+        }
+        // Vertical pass
+        for y in 0..size {
+            for x in 0..size {
+                let mut acc = [0.0f32; 3];
+                for k in -radius..=radius {
+                    let sy = (y as isize + k).clamp(0, size as isize - 1) as usize;
+                    let p = tmp[sy * size + x];
+                    acc[0] += p[0];
+                    acc[1] += p[1];
+                    acc[2] += p[2];
+                }
+                pixels[y * size + x] = [acc[0] * inv, acc[1] * inv, acc[2] * inv];
+            }
+        }
+    }
+
+    // Slightly boost saturation & tame brightness so white lyrics stay razor-sharp over any cover.
+    {
+        let mut data = small.data().ok()?;
+        let sat = 1.42f32;
+        let dim = 0.62f32;
+        for y in 0..size {
+            for x in 0..size {
+                let p = pixels[y * size + x];
+                let luma = 0.114 * p[0] + 0.587 * p[1] + 0.299 * p[2];
+                let b = ((luma + (p[0] - luma) * sat) * dim).clamp(0.0, 255.0) as u8;
+                let g = ((luma + (p[1] - luma) * sat) * dim).clamp(0.0, 255.0) as u8;
+                let r = ((luma + (p[2] - luma) * sat) * dim).clamp(0.0, 255.0) as u8;
+                let off = y * stride + x * 4;
+                data[off] = b;
+                data[off + 1] = g;
+                data[off + 2] = r;
+                data[off + 3] = 255;
+            }
+        }
+    }
+
+    Some(small)
+}
+
+fn rounded_rect_path(cr: &cairo::Context, x: f64, y: f64, w: f64, h: f64, r: f64) {
+    let r = r.min(w / 2.0).min(h / 2.0).max(0.0);
+    let deg = std::f64::consts::PI / 180.0;
+    cr.new_sub_path();
+    cr.arc(x + w - r, y + r, r, -90.0 * deg, 0.0);
+    cr.arc(x + w - r, y + h - r, r, 0.0, 90.0 * deg);
+    cr.arc(x + r, y + h - r, r, 90.0 * deg, 180.0 * deg);
+    cr.arc(x + r, y + r, r, 180.0 * deg, 270.0 * deg);
+    cr.close_path();
 }
 
 impl MusicView {
@@ -313,9 +418,77 @@ impl MusicView {
         player_page.append(&album_frame);
         player_page.append(&details_col);
 
-        // === PAGE 2: LARGE CLICKABLE AUTO-SCROLL SYNCED LYRICS ===
+        // === PAGE 2: LARGE CLICKABLE AUTO-SCROLL SYNCED LYRICS (with ytm-rs Blurred Album Backdrop) ===
+        let lyrics_blur_surface: Rc<RefCell<Option<cairo::ImageSurface>>> =
+            Rc::new(RefCell::new(None));
+
+        let lyrics_frame = GtkBox::new(Orientation::Vertical, 0);
+        lyrics_frame.add_css_class("lyrics-backdrop-frame");
+        lyrics_frame.set_vexpand(true);
+        lyrics_frame.set_hexpand(true);
+        lyrics_frame.set_overflow(Overflow::Hidden);
+
+        let lyrics_overlay = Overlay::new();
+        lyrics_overlay.set_vexpand(true);
+        lyrics_overlay.set_hexpand(true);
+
+        let lyrics_bg_canvas = DrawingArea::new();
+        lyrics_bg_canvas.set_hexpand(true);
+        lyrics_bg_canvas.set_vexpand(true);
+        {
+            let blur_ref = lyrics_blur_surface.clone();
+            lyrics_bg_canvas.set_draw_func(move |_, cr, w, h| {
+                let Some(ref surf) = *blur_ref.borrow() else {
+                    return;
+                };
+                let sw = surf.width() as f64;
+                let sh = surf.height() as f64;
+                let fw = w as f64;
+                let fh = h as f64;
+                if sw <= 0.0 || sh <= 0.0 || fw <= 0.0 || fh <= 0.0 {
+                    return;
+                }
+                let _ = cr.save();
+                rounded_rect_path(cr, 0.0, 0.0, fw, fh, 16.0);
+                cr.clip();
+
+                // Cover-fit scaled blurred album art
+                let scale = (fw / sw).max(fh / sh);
+                let dx = (fw - sw * scale) / 2.0;
+                let dy = (fh - sh * scale) / 2.0;
+                let _ = cr.save();
+                cr.translate(dx, dy);
+                cr.scale(scale, scale);
+                let _ = cr.set_source_surface(surf, 0.0, 0.0);
+                cr.source().set_filter(cairo::Filter::Bilinear);
+                let _ = cr.paint();
+                let _ = cr.restore();
+
+                // Subtle ytm-rs vertical vignette scrim for razor-sharp lyric contrast
+                let grad = cairo::LinearGradient::new(0.0, 0.0, 0.0, fh);
+                grad.add_color_stop_rgba(0.0, 0.03, 0.04, 0.07, 0.50);
+                grad.add_color_stop_rgba(0.45, 0.03, 0.04, 0.07, 0.24);
+                grad.add_color_stop_rgba(1.0, 0.02, 0.02, 0.04, 0.62);
+                let _ = cr.set_source(&grad);
+                let _ = cr.paint();
+
+                // Crisp faint inner border highlight
+                rounded_rect_path(cr, 0.5, 0.5, fw - 1.0, fh - 1.0, 15.5);
+                cr.set_source_rgba(1.0, 1.0, 1.0, 0.09);
+                cr.set_line_width(1.0);
+                let _ = cr.stroke();
+                let _ = cr.restore();
+            });
+        }
+        lyrics_overlay.set_child(Some(&lyrics_bg_canvas));
+
         let lyrics_page = GtkBox::new(Orientation::Vertical, 6);
         lyrics_page.set_vexpand(true);
+        lyrics_page.set_hexpand(true);
+        lyrics_page.set_margin_top(9);
+        lyrics_page.set_margin_bottom(8);
+        lyrics_page.set_margin_start(10);
+        lyrics_page.set_margin_end(10);
 
         let lyr_hdr = GtkBox::new(Orientation::Horizontal, 6);
         lyr_hdr.set_valign(Align::Center);
@@ -388,8 +561,11 @@ impl MusicView {
         lyr_bottom.append(&lyr_mini_row);
         lyrics_page.append(&lyr_bottom);
 
+        lyrics_overlay.add_overlay(&lyrics_page);
+        lyrics_frame.append(&lyrics_overlay);
+
         stack.add_named(&player_page, Some("player"));
-        stack.add_named(&lyrics_page, Some("lyrics"));
+        stack.add_named(&lyrics_frame, Some("lyrics"));
         stack.set_visible_child_name("player");
 
         // Wire controls
@@ -465,6 +641,9 @@ impl MusicView {
             album_stack,
             album_canvas,
             album_surface,
+            lyrics_bg_canvas,
+            lyrics_blur_surface,
+            lyrics_frame,
             title_lbl,
             artist_lbl,
             player_lbl,
@@ -505,6 +684,9 @@ impl MusicView {
             self.play_btn.set_label("▶");
             self.lyr_play_btn.set_label("▶");
             self.album_stack.set_visible_child_name("fallback");
+            *self.lyrics_blur_surface.borrow_mut() = None;
+            self.lyrics_frame.remove_css_class("has-backdrop");
+            self.lyrics_bg_canvas.queue_draw();
             return;
         };
 
@@ -552,6 +734,9 @@ impl MusicView {
             *self.last_art_url.borrow_mut() = m.art_url.clone();
             if m.art_url.trim().is_empty() {
                 self.album_stack.set_visible_child_name("fallback");
+                *self.lyrics_blur_surface.borrow_mut() = None;
+                self.lyrics_frame.remove_css_class("has-backdrop");
+                self.lyrics_bg_canvas.queue_draw();
             } else {
                 let art_url = m.art_url.clone();
                 let (tx, rx) = std::sync::mpsc::channel();
@@ -560,18 +745,33 @@ impl MusicView {
                 });
                 let canvas = self.album_canvas.clone();
                 let surf_holder = self.album_surface.clone();
+                let blur_canvas = self.lyrics_bg_canvas.clone();
+                let blur_holder = self.lyrics_blur_surface.clone();
+                let lyr_frame = self.lyrics_frame.clone();
                 let astack = self.album_stack.clone();
                 glib::timeout_add_local(std::time::Duration::from_millis(80), move || {
                     if let Ok(bytes_opt) = rx.try_recv() {
                         if let Some(bytes) = bytes_opt {
                             if let Some(surf) = decode_square_surface(&bytes, 104) {
+                                let blur_surf = make_blurred_backdrop(&surf);
                                 *surf_holder.borrow_mut() = Some(surf);
+                                if let Some(bs) = blur_surf {
+                                    *blur_holder.borrow_mut() = Some(bs);
+                                    lyr_frame.add_css_class("has-backdrop");
+                                } else {
+                                    *blur_holder.borrow_mut() = None;
+                                    lyr_frame.remove_css_class("has-backdrop");
+                                }
                                 canvas.queue_draw();
+                                blur_canvas.queue_draw();
                                 astack.set_visible_child_name("image");
                                 return glib::ControlFlow::Break;
                             }
                         }
                         *surf_holder.borrow_mut() = None;
+                        *blur_holder.borrow_mut() = None;
+                        lyr_frame.remove_css_class("has-backdrop");
+                        blur_canvas.queue_draw();
                         astack.set_visible_child_name("fallback");
                         return glib::ControlFlow::Break;
                     }
