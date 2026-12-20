@@ -81,6 +81,12 @@ fn classify_notification(p: &NotificationPayload) -> &'static str {
     }
 }
 
+fn half_screen_lyrics_size(data: &AppData) -> (i32, i32) {
+    let w = ((data.screen_width as f64) * 0.56).round() as i32;
+    let h = ((data.screen_height as f64) * 0.50).round() as i32;
+    (w.clamp(680, 1120), h.clamp(420, 620))
+}
+
 /// Target card size (inner visible glass card) per tab (Controls subpages, Tasks, Kuliah & Clip dynamically fit content!)
 fn card_dimensions_for(data: &AppData) -> (i32, i32) {
     match data.tab {
@@ -97,7 +103,9 @@ fn card_dimensions_for(data: &AppData) -> (i32, i32) {
         }
         ExpandedTab::Notification => (444, 296),
         ExpandedTab::Music => {
-            if data.is_lyrics_open {
+            if data.is_lyrics_open && data.is_lyrics_maximized {
+                half_screen_lyrics_size(data)
+            } else if data.is_lyrics_open {
                 (480, 412)
             } else {
                 (424, 210)
@@ -137,9 +145,15 @@ fn window_dimensions_for(data: &AppData) -> (i32, i32, bool) {
             }
         }
         IslandMode::Expanded => {
-            // Stable transparent canvas while expanded so 60fps card morphing has zero X11 jitter
-            // and concave NotchNook ears + deep box-shadow are never clipped!
-            (548, 468, true)
+            if data.tab == ExpandedTab::Music && data.is_lyrics_open && data.is_lyrics_maximized {
+                let (cw, ch) = half_screen_lyrics_size(data);
+                // Room for both 18px NotchNook concave ears + bottom drop shadow
+                (cw + 68, ch + 56, true)
+            } else {
+                // Stable transparent canvas while expanded so 60fps card morphing has zero X11 jitter
+                // and concave NotchNook ears + deep box-shadow are never clipped!
+                (548, 468, true)
+            }
         }
     }
 }
@@ -170,9 +184,10 @@ pub fn build_ui(app: &Application) {
 
     let initial_mac_theme = quick_extras::load_mac_theme_pref();
     let ear_mac_flag = Rc::new(RefCell::new(initial_mac_theme));
-    let screen_w = window_ops::get_primary_screen_width();
+    let (screen_w, screen_h) = window_ops::get_primary_screen_size();
     let state = Rc::new(RefCell::new(AppData {
         screen_width: screen_w,
+        screen_height: screen_h,
         mac_theme: initial_mac_theme,
         ..Default::default()
     }));
@@ -389,6 +404,7 @@ pub fn build_ui(app: &Application) {
             let (hovered, was_exp) = {
                 let mut d = st.borrow_mut();
                 d.is_lyrics_open = false;
+                d.is_lyrics_maximized = false;
                 d.has_modal_open = false;
                 d.selected_notification = None;
                 (d.is_hovered, d.mode == IslandMode::Expanded)
@@ -459,6 +475,7 @@ pub fn build_ui(app: &Application) {
                         d.selected_notification = None;
                         d.is_hovered = false;
                         d.is_lyrics_open = false;
+                        d.is_lyrics_maximized = false;
                         d.has_modal_open = false;
                     }
                     tuck();
@@ -533,6 +550,7 @@ pub fn build_ui(app: &Application) {
                 if d.mode == IslandMode::Expanded {
                     d.mode = IslandMode::Compact;
                     d.is_lyrics_open = false;
+                    d.is_lyrics_maximized = false;
                     d.has_modal_open = false;
                 } else {
                     d.mode = IslandMode::Expanded;
@@ -818,10 +836,11 @@ pub fn build_ui(app: &Application) {
         let sync = call_sync.clone();
         Rc::new(move || {
             quick_extras::reapply_night_light_if_needed();
-            let sw = window_ops::get_primary_screen_width();
+            let (sw, sh) = window_ops::get_primary_screen_size();
             {
                 let mut d = st.borrow_mut();
                 d.screen_width = sw;
+                d.screen_height = sh;
             }
             let (w, h, focus) = window_dimensions_for(&st.borrow());
             window_ops::i3_configure_window(w, h, focus, sw);
@@ -1047,7 +1066,27 @@ pub fn build_ui(app: &Application) {
             let st = state.clone();
             let sync = call_sync.clone();
             Rc::new(move |lyrics_open| {
-                st.borrow_mut().is_lyrics_open = lyrics_open;
+                {
+                    let mut d = st.borrow_mut();
+                    d.is_lyrics_open = lyrics_open;
+                    if !lyrics_open {
+                        d.is_lyrics_maximized = false;
+                    }
+                }
+                sync();
+            })
+        },
+        {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            Rc::new(move |maximized| {
+                {
+                    let mut d = st.borrow_mut();
+                    d.is_lyrics_maximized = maximized;
+                    if maximized {
+                        d.is_lyrics_open = true;
+                    }
+                }
                 sync();
             })
         },
@@ -1239,6 +1278,7 @@ pub fn build_ui(app: &Application) {
                 d.selected_notification = None;
                 if tab != ExpandedTab::Music {
                     d.is_lyrics_open = false;
+                    d.is_lyrics_maximized = false;
                     mv.close_lyrics();
                 }
                 if tab != ExpandedTab::Controls {
@@ -1393,6 +1433,7 @@ pub fn build_ui(app: &Application) {
         let mstack = mode_stack.clone();
         let tstack = tab_stack.clone();
         let ecard = expanded_card.clone();
+        let hdr = hdr_bar.clone();
         let crev = compact_revealer.clone();
         let erev = expanded_revealer.clone();
         let cw = compact_widgets.clone();
@@ -1439,11 +1480,17 @@ pub fn build_ui(app: &Application) {
 
             match data.mode {
                 IslandMode::Tucked => {
+                    hdr.set_visible(true);
+                    ecard.remove_css_class("lyrics-fullscreen");
+                    mv.exit_lyrics_maximize();
                     crev.set_reveal_child(false);
                     erev.set_reveal_child(false);
                     mstack.set_visible_child_name("tucked");
                 }
                 IslandMode::Compact => {
+                    hdr.set_visible(true);
+                    ecard.remove_css_class("lyrics-fullscreen");
+                    mv.exit_lyrics_maximize();
                     erev.set_reveal_child(false);
                     cw.update(&data);
                     mstack.set_visible_child_name("compact");
@@ -1500,6 +1547,20 @@ pub fn build_ui(app: &Application) {
 
                     mstack.set_visible_child_name("expanded");
                     erev.set_reveal_child(true);
+
+                    // Hide top Island menu bar when lyrics are maximized to half-screen
+                    let hide_hdr = data.tab == ExpandedTab::Music
+                        && data.is_lyrics_open
+                        && data.is_lyrics_maximized;
+                    hdr.set_visible(!hide_hdr);
+                    if hide_hdr {
+                        ecard.add_css_class("lyrics-fullscreen");
+                    } else {
+                        ecard.remove_css_class("lyrics-fullscreen");
+                        if !data.is_lyrics_open {
+                            mv.exit_lyrics_maximize();
+                        }
+                    }
 
                     for (btn, tab) in [
                         (&b_ctrl, ExpandedTab::Controls),
@@ -1767,6 +1828,8 @@ pub fn build_ui(app: &Application) {
         let pop = power_pop.clone();
         let open_pm = open_power_menu_fn.clone();
         let sw = switch_to_tab.clone();
+        let mv_key = music_view.clone();
+        let sync_key = call_sync.clone();
         const CYCLE_TABS: [ExpandedTab; 5] = [
             ExpandedTab::Controls,
             ExpandedTab::Music,
@@ -1782,6 +1845,10 @@ pub fn build_ui(app: &Application) {
             if key == gtk4::gdk::Key::Escape {
                 if pop.is_visible() {
                     pop.popdown();
+                } else if st.borrow().is_lyrics_maximized {
+                    st.borrow_mut().is_lyrics_maximized = false;
+                    mv_key.exit_lyrics_maximize();
+                    sync_key();
                 } else {
                     col();
                 }
@@ -1796,7 +1863,7 @@ pub fn build_ui(app: &Application) {
                         || fw.is::<gtk4::PasswordEntry>()
                 })
                 .unwrap_or(false);
-            if in_text_input {
+            if in_text_input || st.borrow().is_lyrics_maximized {
                 return glib::Propagation::Proceed;
             }
 

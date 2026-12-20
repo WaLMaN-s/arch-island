@@ -985,6 +985,39 @@ button.day-btn.active {
   border-top: 1px solid rgba(255, 255, 255, 0.14);
 }
 
+/* Half-screen Lyrics Stage (top tab bar hidden, Back button stays visible) */
+.expanded-card.lyrics-fullscreen {
+  padding: 6px 8px 8px 8px;
+}
+
+.lyrics-backdrop-frame.maximized .lyrics-header-title {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.island-root .lyrics-backdrop-frame.maximized button.lyric-btn {
+  padding: 7px 14px;
+}
+
+.island-root .lyrics-backdrop-frame.maximized button.lyric-btn label {
+  font-size: 18px;
+}
+
+.island-root .lyrics-backdrop-frame.maximized button.lyric-btn.active {
+  padding: 10px 16px;
+}
+
+.island-root .lyrics-backdrop-frame.maximized button.lyric-btn.active label {
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.island-root button.lyr-max-btn {
+  min-width: 28px;
+  padding: 3px 8px;
+  font-size: 13px;
+}
+
 /* Wi-Fi QR Share / Scan & Display Mode Cards */
 .qr-white-card {
   background-color: #ffffff;

@@ -1,22 +1,28 @@
 use crate::services::notifications::{self, NotificationPayload};
 use std::process::Command;
 
-pub fn get_primary_screen_width() -> i32 {
+pub fn get_primary_screen_size() -> (i32, i32) {
     if let Ok(out) = Command::new("i3-msg").args(["-t", "get_outputs"]).output() {
         let s = String::from_utf8_lossy(&out.stdout);
         if let Ok(val) = serde_json::from_str::<serde_json::Value>(&s) {
             if let Some(arr) = val.as_array() {
                 for o in arr {
                     if o.get("active").and_then(|v| v.as_bool()) == Some(true) {
-                        if let Some(w) = o.pointer("/rect/width").and_then(|v| v.as_i64()) {
-                            return w as i32;
+                        let w = o.pointer("/rect/width").and_then(|v| v.as_i64());
+                        let h = o.pointer("/rect/height").and_then(|v| v.as_i64());
+                        if let (Some(w), Some(h)) = (w, h) {
+                            return (w as i32, h as i32);
                         }
                     }
                 }
             }
         }
     }
-    1920
+    (1920, 1080)
+}
+
+pub fn get_primary_screen_width() -> i32 {
+    get_primary_screen_size().0
 }
 
 pub fn i3_configure_window(width: i32, height: i32, focus: bool, screen_w: i32) {

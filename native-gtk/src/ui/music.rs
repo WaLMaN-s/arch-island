@@ -34,6 +34,7 @@ pub struct MusicView {
     // Lyrics page
     lyr_song_lbl: Label,
     lyrics_status: Label,
+    lyr_max_btn: Button,
     lyr_open_btn: Button,
     lyr_scroll: ScrolledWindow,
     lyrics_box: GtkBox,
@@ -41,6 +42,7 @@ pub struct MusicView {
     lyr_time_lbl: Label,
     lyr_play_btn: Button,
     // Internal state
+    is_lyrics_maximized: Rc<RefCell<bool>>,
     updating_seek: Rc<RefCell<bool>>,
     last_track_key: Rc<RefCell<String>>,
     last_art_url: Rc<RefCell<String>>,
@@ -225,6 +227,7 @@ fn rounded_rect_path(cr: &cairo::Context, x: f64, y: f64, w: f64, h: f64, r: f64
 impl MusicView {
     pub fn new(
         on_lyrics_toggle: Rc<dyn Fn(bool)>,
+        on_lyrics_maximize: Rc<dyn Fn(bool)>,
         on_collapse: Rc<dyn Fn()>,
         on_refresh: Rc<dyn Fn()>,
     ) -> Self {
@@ -238,6 +241,7 @@ impl MusicView {
         root.append(&stack);
 
         let updating_seek = Rc::new(RefCell::new(false));
+        let is_lyrics_maximized = Rc::new(RefCell::new(false));
         let last_track_key = Rc::new(RefCell::new(String::new()));
         let last_art_url = Rc::new(RefCell::new(String::new()));
         let current_lyrics: Rc<RefCell<Option<LyricsResult>>> = Rc::new(RefCell::new(None));
@@ -508,12 +512,19 @@ impl MusicView {
         lyr_meta.append(&lyr_song_lbl);
         lyr_meta.append(&lyrics_status);
 
+        let lyr_max_btn = Button::with_label("⛶");
+        lyr_max_btn.add_css_class("pill-btn");
+        lyr_max_btn.add_css_class("lyr-max-btn");
+        lyr_max_btn.set_cursor_from_name(Some("pointer"));
+        lyr_max_btn.set_tooltip_text(Some("Perbesar lirik setengah layar"));
+
         let lyr_open_btn = Button::with_label("↗ Buka Player");
         lyr_open_btn.add_css_class("pill-btn");
         lyr_open_btn.add_css_class("active");
 
         lyr_hdr.append(&back_btn);
         lyr_hdr.append(&lyr_meta);
+        lyr_hdr.append(&lyr_max_btn);
         lyr_hdr.append(&lyr_open_btn);
         lyrics_page.append(&lyr_hdr);
 
@@ -618,11 +629,65 @@ impl MusicView {
         }
 
         {
+            let max_flag = is_lyrics_maximized.clone();
+            let mbtn = lyr_max_btn.clone();
+            let lf = lyrics_frame.clone();
+            let on_max = on_lyrics_maximize.clone();
+            let lbtns = lyric_buttons.clone();
+            let lidx = last_active_idx.clone();
+            let lsc = lyr_scroll.clone();
+            let lbox = lyrics_box.clone();
+            lyr_max_btn.connect_clicked(move |_| {
+                let next = !*max_flag.borrow();
+                *max_flag.borrow_mut() = next;
+                if next {
+                    mbtn.set_label("⤡");
+                    mbtn.set_tooltip_text(Some("Kembali ke ukuran normal"));
+                    lf.add_css_class("maximized");
+                } else {
+                    mbtn.set_label("⛶");
+                    mbtn.set_tooltip_text(Some("Perbesar lirik setengah layar"));
+                    lf.remove_css_class("maximized");
+                }
+                on_max(next);
+                let lbtns2 = lbtns.clone();
+                let lidx2 = lidx.clone();
+                let lsc2 = lsc.clone();
+                let lbox2 = lbox.clone();
+                glib::timeout_add_local_once(std::time::Duration::from_millis(260), move || {
+                    if let Some(ai) = *lidx2.borrow() {
+                        if let Some(btn) = lbtns2.borrow().get(ai) {
+                            let adj = lsc2.vadjustment();
+                            let page = adj.page_size();
+                            if let Some(bounds) = btn.compute_bounds(&lbox2) {
+                                if page > 0.0 {
+                                    let target_y = (bounds.y() as f64) - (page * 0.36);
+                                    adj.set_value(target_y.clamp(0.0, (adj.upper() - page).max(0.0)));
+                                }
+                            }
+                        }
+                    }
+                });
+            });
+        }
+        {
             let st = stack.clone();
             let cb = on_lyrics_toggle.clone();
+            let max_flag = is_lyrics_maximized.clone();
+            let mbtn = lyr_max_btn.clone();
+            let lf = lyrics_frame.clone();
+            let on_max = on_lyrics_maximize.clone();
             back_btn.connect_clicked(move |_| {
-                st.set_visible_child_name("player");
-                cb(false);
+                if *max_flag.borrow() {
+                    *max_flag.borrow_mut() = false;
+                    mbtn.set_label("⛶");
+                    mbtn.set_tooltip_text(Some("Perbesar lirik setengah layar"));
+                    lf.remove_css_class("maximized");
+                    on_max(false);
+                } else {
+                    st.set_visible_child_name("player");
+                    cb(false);
+                }
             });
         }
         {
@@ -654,12 +719,14 @@ impl MusicView {
             time_tot_lbl,
             lyr_song_lbl,
             lyrics_status,
+            lyr_max_btn,
             lyr_open_btn,
             lyr_scroll,
             lyrics_box,
             lyr_seek_scale,
             lyr_time_lbl,
             lyr_play_btn,
+            is_lyrics_maximized,
             updating_seek,
             last_track_key,
             last_art_url,
@@ -671,7 +738,15 @@ impl MusicView {
         }
     }
 
+    pub fn exit_lyrics_maximize(&self) {
+        *self.is_lyrics_maximized.borrow_mut() = false;
+        self.lyr_max_btn.set_label("⛶");
+        self.lyr_max_btn.set_tooltip_text(Some("Perbesar lirik setengah layar"));
+        self.lyrics_frame.remove_css_class("maximized");
+    }
+
     pub fn close_lyrics(&self) {
+        self.exit_lyrics_maximize();
         self.stack.set_visible_child_name("player");
     }
 
