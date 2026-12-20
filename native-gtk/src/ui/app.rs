@@ -182,6 +182,9 @@ pub fn build_ui(app: &Application) {
         );
     }
 
+    // Clean up any lingering Caffeine sleep inhibitor left over from an earlier killed instance
+    quick_extras::cleanup_orphan_inhibitors();
+
     let initial_mac_theme = quick_extras::load_mac_theme_pref();
     let ear_mac_flag = Rc::new(RefCell::new(initial_mac_theme));
     let (screen_w, screen_h) = window_ops::get_primary_screen_size();
@@ -747,6 +750,7 @@ pub fn build_ui(app: &Application) {
         let sync_pf = sync_power_focus.clone();
         let pop = power_pop.clone();
         let col_fn = collapse_fn.clone();
+        let st_pow = state.clone();
         b.connect_clicked(move |btn| {
             *pfi.borrow_mut() = i;
             sync_pf();
@@ -756,6 +760,9 @@ pub fn build_ui(app: &Application) {
                 *pp.borrow_mut() = Some(key);
                 btn.set_label(confirm_lbl);
                 return;
+            }
+            if key == "suspend" {
+                st_pow.borrow_mut().caffeine = false;
             }
             reset();
             pop.popdown();

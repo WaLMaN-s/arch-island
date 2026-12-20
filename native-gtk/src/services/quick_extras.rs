@@ -53,6 +53,16 @@ fn caffeine_lock() -> &'static Mutex<Option<CaffeineHandle>> {
     CAFFEINE.get_or_init(|| Mutex::new(None))
 }
 
+/// Kill any lingering Caffeine `systemd-inhibit` processes left over from previous
+/// `arch-island` runs (e.g. after `killall -9` or crash) so Sleep is never blocked.
+pub fn cleanup_orphan_inhibitors() {
+    let _ = Command::new("pkill")
+        .args(["-f", "systemd-inhibit --what=idle:sleep --who=arch-island"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+}
+
 pub fn set_caffeine(enabled: bool) {
     let Ok(mut guard) = caffeine_lock().lock() else {
         return;
@@ -62,13 +72,19 @@ pub fn set_caffeine(enabled: bool) {
         if guard.is_some() {
             return;
         }
+        cleanup_orphan_inhibitors();
+        let my_pid = std::process::id();
+        // Watch our own PID so even if arch-island is killed with SIGKILL (-9),
+        // systemd-inhibit exits within ~2s and releases the sleep:idle lock!
+        let watchdog = format!("while kill -0 {} 2>/dev/null; do sleep 2; done", my_pid);
         let child = Command::new("systemd-inhibit")
             .args([
                 "--what=idle:sleep",
                 "--who=arch-island",
                 "--why=Caffeine mode active",
-                "sleep",
-                "infinity",
+                "sh",
+                "-c",
+                &watchdog,
             ])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -97,12 +113,15 @@ pub fn set_caffeine(enabled: bool) {
             inhibit_child: child,
             stop_flag: stop,
         });
-    } else if let Some(mut handle) = guard.take() {
-        handle.stop_flag.store(true, Ordering::Relaxed);
-        if let Some(ref mut c) = handle.inhibit_child {
-            let _ = c.kill();
-            let _ = c.wait();
+    } else {
+        if let Some(mut handle) = guard.take() {
+            handle.stop_flag.store(true, Ordering::Relaxed);
+            if let Some(ref mut c) = handle.inhibit_child {
+                let _ = c.kill();
+                let _ = c.wait();
+            }
         }
+        cleanup_orphan_inhibitors();
     }
 }
 
