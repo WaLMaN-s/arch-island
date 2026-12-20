@@ -112,8 +112,7 @@ fn window_dimensions_for(data: &AppData) -> (i32, i32, bool) {
         IslandMode::Tucked => (180, 2, false),
         IslandMode::Compact => {
             if data.active_notification.is_some() {
-                let ear_pad = if data.mac_theme { 28 } else { 0 };
-                (480 + ear_pad, 108, false)
+                (508, 108, false)
             } else {
                 let mut extra = 0;
                 if data.recorder.is_recording {
@@ -134,8 +133,7 @@ fn window_dimensions_for(data: &AppData) -> (i32, i32, bool) {
                 if data.bluetooth.connected_device.is_some() && data.bluetooth.battery_percent.is_some() {
                     extra += 48;
                 }
-                let ear_pad = if data.mac_theme { 16 } else { 0 };
-                ((296 + extra + ear_pad).clamp(296, 472), 54, false)
+                ((312 + extra).clamp(312, 472), 54, false)
             }
         }
         IslandMode::Expanded => {
@@ -171,6 +169,7 @@ pub fn build_ui(app: &Application) {
     }
 
     let initial_mac_theme = quick_extras::load_mac_theme_pref();
+    let ear_mac_flag = Rc::new(RefCell::new(initial_mac_theme));
     let screen_w = window_ops::get_primary_screen_width();
     let state = Rc::new(RefCell::new(AppData {
         screen_width: screen_w,
@@ -316,10 +315,10 @@ pub fn build_ui(app: &Application) {
 
     let expanded_revealer = Revealer::new();
     expanded_revealer.set_transition_type(RevealerTransitionType::SlideDown);
-    expanded_revealer.set_transition_duration(if initial_mac_theme { 0 } else { 220 });
+    expanded_revealer.set_transition_duration(0);
     expanded_revealer.set_reveal_child(false);
 
-    // Late-bound shrink-to-notch helper (so Mac theme smoothly shrinks back to top notch!)
+    // Late-bound shrink-to-notch helper (enabled for BOTH Arch Glass & Mac Black themes!)
     let shrink_holder: Rc<RefCell<Option<Rc<dyn Fn(IslandMode)>>>> = Rc::new(RefCell::new(None));
 
     let smooth_tuck_fn: Rc<dyn Fn()> = {
@@ -333,11 +332,8 @@ pub fn build_ui(app: &Application) {
             if let Some(old) = rt.borrow_mut().take() {
                 old.remove();
             }
-            let (is_mac, is_exp) = {
-                let d = st.borrow();
-                (d.mac_theme, d.mode == IslandMode::Expanded)
-            };
-            if is_mac && is_exp {
+            let is_exp = st.borrow().mode == IslandMode::Expanded;
+            if is_exp {
                 if let Some(ref f) = *sh.borrow() {
                     f(IslandMode::Tucked);
                     return;
@@ -390,14 +386,14 @@ pub fn build_ui(app: &Application) {
         Rc::new(move || {
             ct();
             stop_sc();
-            let (hovered, is_mac, was_exp) = {
+            let (hovered, was_exp) = {
                 let mut d = st.borrow_mut();
                 d.is_lyrics_open = false;
                 d.has_modal_open = false;
                 d.selected_notification = None;
-                (d.is_hovered, d.mac_theme, d.mode == IslandMode::Expanded)
+                (d.is_hovered, d.mode == IslandMode::Expanded)
             };
-            if is_mac && was_exp {
+            if was_exp {
                 if let Some(ref f) = *sh.borrow() {
                     f(if hovered {
                         IslandMode::Compact
@@ -566,10 +562,8 @@ pub fn build_ui(app: &Application) {
         on_detail_notif: open_notif_detail_fn.clone(),
         on_dismiss_notif: dismiss_notif_fn.clone(),
     }));
-    let compact_ear_l = crate::ui::make_notch_ear(true, 14);
-    let compact_ear_r = crate::ui::make_notch_ear(false, 14);
-    compact_ear_l.set_visible(initial_mac_theme);
-    compact_ear_r.set_visible(initial_mac_theme);
+    let compact_ear_l = crate::ui::make_notch_ear(true, 14, ear_mac_flag.clone(), false);
+    let compact_ear_r = crate::ui::make_notch_ear(false, 14, ear_mac_flag.clone(), false);
     let compact_notch_wrap = GtkBox::new(Orientation::Horizontal, 0);
     compact_notch_wrap.set_halign(Align::Center);
     compact_notch_wrap.set_valign(Align::Start);
@@ -606,10 +600,8 @@ pub fn build_ui(app: &Application) {
     card_content.set_vexpand(true);
     card_clip.set_child(Some(&card_content));
 
-    let exp_ear_l = crate::ui::make_notch_ear(true, 18);
-    let exp_ear_r = crate::ui::make_notch_ear(false, 18);
-    exp_ear_l.set_visible(initial_mac_theme);
-    exp_ear_r.set_visible(initial_mac_theme);
+    let exp_ear_l = crate::ui::make_notch_ear(true, 18, ear_mac_flag.clone(), true);
+    let exp_ear_r = crate::ui::make_notch_ear(false, 18, ear_mac_flag.clone(), true);
     let expanded_notch_wrap = GtkBox::new(Orientation::Horizontal, 0);
     expanded_notch_wrap.set_halign(Align::Center);
     expanded_notch_wrap.set_valign(Align::Start);
@@ -982,30 +974,29 @@ pub fn build_ui(app: &Application) {
             let sync = call_sync.clone();
             let r = root.clone();
             let pop = power_pop.clone();
+            let emf = ear_mac_flag.clone();
             let cel = compact_ear_l.clone();
             let cer = compact_ear_r.clone();
             let eel = exp_ear_l.clone();
             let eer = exp_ear_r.clone();
-            let erev = expanded_revealer.clone();
             Rc::new(move || {
                 let next = {
                     let mut d = st.borrow_mut();
                     d.mac_theme = !d.mac_theme;
                     d.mac_theme
                 };
+                *emf.borrow_mut() = next;
                 if next {
                     r.add_css_class("mac-theme");
                     pop.add_css_class("mac-theme");
-                    erev.set_transition_duration(0);
                 } else {
                     r.remove_css_class("mac-theme");
                     pop.remove_css_class("mac-theme");
-                    erev.set_transition_duration(220);
                 }
-                cel.set_visible(next);
-                cer.set_visible(next);
-                eel.set_visible(next);
-                eer.set_visible(next);
+                cel.queue_draw();
+                cer.queue_draw();
+                eel.queue_draw();
+                eer.queue_draw();
                 quick_extras::save_mac_theme_pref(next);
                 sync();
             })
@@ -1473,20 +1464,16 @@ pub fn build_ui(app: &Application) {
                     {
                         let mut anim = m_anim.borrow_mut();
                         if prev_mode != IslandMode::Expanded || anim.is_shrinking {
-                            // Fresh expand: grow right out of the top compact notch (Mac) or gentle spring (Arch Glass)
+                            // Fresh expand: grow right out of the top compact notch (BOTH themes!)
                             if anim.is_shrinking {
                                 // Smoothly reverse direction from current mid-shrink size!
                                 anim.start_w = anim.cur_w;
                                 anim.start_h = anim.cur_h;
                                 anim.dur_secs = 0.22;
-                            } else if data.mac_theme {
+                            } else {
                                 anim.start_w = 254.0;
                                 anim.start_h = 30.0;
                                 anim.dur_secs = 0.25;
-                            } else {
-                                anim.start_w = (tw as f64) * 0.9;
-                                anim.start_h = (th as f64) * 0.85;
-                                anim.dur_secs = 0.23;
                             }
                             anim.cur_w = anim.start_w;
                             anim.cur_h = anim.start_h;
@@ -1512,17 +1499,7 @@ pub fn build_ui(app: &Application) {
                     }
 
                     mstack.set_visible_child_name("expanded");
-                    if data.mac_theme {
-                        erev.set_reveal_child(true);
-                    } else if rt_check.borrow().is_none() {
-                        let erev2 = erev.clone();
-                        let rt2 = rt_check.clone();
-                        glib::idle_add_local_once(move || {
-                            if rt2.borrow().is_none() {
-                                erev2.set_reveal_child(true);
-                            }
-                        });
-                    }
+                    erev.set_reveal_child(true);
 
                     for (btn, tab) in [
                         (&b_ctrl, ExpandedTab::Controls),

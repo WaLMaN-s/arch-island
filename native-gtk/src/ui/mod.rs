@@ -33,9 +33,14 @@ pub fn arch_logo_image(pixel_size: i32) -> gtk4::Image {
     img
 }
 
-/// Concave inverted rounded corner ("ear") rendered via Cairo so the Mac Dynamic Island
-/// notch merges seamlessly into the top edge of the monitor (NotchNook style).
-pub fn make_notch_ear(is_left: bool, radius: i32) -> gtk4::DrawingArea {
+/// Concave inverted rounded corner ("ear") rendered via Cairo so BOTH themes
+/// (Arch Glass & Mac Black) merge seamlessly into the top edge of the monitor (NotchNook style).
+pub fn make_notch_ear(
+    is_left: bool,
+    radius: i32,
+    is_mac: std::rc::Rc<std::cell::RefCell<bool>>,
+    is_expanded: bool,
+) -> gtk4::DrawingArea {
     use gtk4::prelude::*;
     let da = gtk4::DrawingArea::new();
     da.set_content_width(radius);
@@ -52,7 +57,15 @@ pub fn make_notch_ear(is_left: bool, radius: i32) -> gtk4::DrawingArea {
     da.set_can_target(false);
     da.set_draw_func(move |_, cr, w, h| {
         let r = (w.min(h)) as f64;
-        cr.set_source_rgb(0.0, 0.0, 0.0);
+        if *is_mac.borrow() {
+            cr.set_source_rgb(0.0, 0.0, 0.0);
+        } else if is_expanded {
+            // Exact match to .expanded-card top gradient stop
+            cr.set_source_rgba(19.0 / 255.0, 22.0 / 255.0, 35.0 / 255.0, 0.94);
+        } else {
+            // Exact match to .compact-notch top gradient stop
+            cr.set_source_rgba(18.0 / 255.0, 21.0 / 255.0, 33.0 / 255.0, 0.92);
+        }
         if is_left {
             cr.move_to(0.0, 0.0);
             cr.line_to(r, 0.0);
