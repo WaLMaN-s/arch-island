@@ -1015,34 +1015,37 @@ scrolledwindow scrollbar slider {
 }
 
 /* =====================================================================
-   MAC DYNAMIC ISLAND THEME — True Pitch-Black Minimalist Pill Aesthetic
+   MAC DYNAMIC ISLAND THEME — NotchNook Top-Flush Pitch-Black Silhouette
    ===================================================================== */
 .island-root.mac-theme .compact-notch {
   background-color: #000000;
   background-image: none;
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  border-top: none;
-  border-radius: 0 0 22px 22px;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.9);
+  border: none;
+  border-radius: 0 0 20px 20px;
+  margin: 0 0 18px 0;
+  padding: 0 12px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.9);
   color: #ffffff;
 }
 
 .island-root.mac-theme .compact-notch:hover {
-  background-color: #0a0a0c;
+  background-color: #050507;
   background-image: none;
-  border-color: rgba(255, 255, 255, 0.25);
+  border: none;
 }
 
 .island-root.mac-theme .compact-notch.notif-mode {
   border-radius: 0 0 24px 24px;
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.94);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.94);
 }
 
 .island-root.mac-theme .expanded-card {
   background-color: #000000;
   background-image: none;
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  border-radius: 26px;
+  border: none;
+  border-radius: 0 0 28px 28px;
+  padding: 8px 14px 12px 14px;
+  margin: 0 0 24px 0;
   box-shadow: 0 20px 44px rgba(0, 0, 0, 0.95), 0 4px 14px rgba(0, 0, 0, 0.8);
   color: #f5f5f7;
 }

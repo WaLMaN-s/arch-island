@@ -33,6 +33,49 @@ pub fn arch_logo_image(pixel_size: i32) -> gtk4::Image {
     img
 }
 
+/// Concave inverted rounded corner ("ear") rendered via Cairo so the Mac Dynamic Island
+/// notch merges seamlessly into the top edge of the monitor (NotchNook style).
+pub fn make_notch_ear(is_left: bool, radius: i32) -> gtk4::DrawingArea {
+    use gtk4::prelude::*;
+    let da = gtk4::DrawingArea::new();
+    da.set_content_width(radius);
+    da.set_content_height(radius);
+    da.set_size_request(radius, radius);
+    da.set_hexpand(false);
+    da.set_vexpand(false);
+    da.set_valign(gtk4::Align::Start);
+    da.set_halign(if is_left {
+        gtk4::Align::End
+    } else {
+        gtk4::Align::Start
+    });
+    da.set_can_target(false);
+    da.set_draw_func(move |_, cr, w, h| {
+        let r = (w.min(h)) as f64;
+        cr.set_source_rgb(0.0, 0.0, 0.0);
+        if is_left {
+            cr.move_to(0.0, 0.0);
+            cr.line_to(r, 0.0);
+            cr.line_to(r, r);
+            cr.arc_negative(0.0, r, r, 0.0, -std::f64::consts::FRAC_PI_2);
+            cr.close_path();
+        } else {
+            cr.move_to(0.0, 0.0);
+            cr.line_to(r, 0.0);
+            cr.arc_negative(
+                r,
+                r,
+                r,
+                -std::f64::consts::FRAC_PI_2,
+                -std::f64::consts::PI,
+            );
+            cr.close_path();
+        }
+        let _ = cr.fill();
+    });
+    da
+}
+
 /// Remove GTK4 Scale's built-in wheel scroll controller so scrolling inside Control Center
 /// scrolls the page cleanly instead of accidentally changing volume/mic/brightness!
 pub fn disable_scale_scroll(scale: &gtk4::Scale) {
