@@ -34,6 +34,7 @@ pub struct ControlCallbacks {
     pub on_toggle_caffeine: Rc<dyn Fn()>,
     pub on_toggle_dnd: Rc<dyn Fn()>,
     pub on_toggle_auto_dnd: Rc<dyn Fn()>,
+    pub on_toggle_mac_theme: Rc<dyn Fn()>,
     pub on_set_power_profile: Rc<dyn Fn(String)>,
     pub on_size_change: Rc<dyn Fn(i32, i32)>,
 }
@@ -63,10 +64,11 @@ pub struct ControlCenterView {
     air_tile: GtkBox,
     air_btn: Button,
     air_sub_lbl: Label,
-    // Fedora-style 3-chip mini strip (Night Light, Caffeine, Do Not Disturb)
+    // Fedora-style 3-chip mini strip (Night Light, Caffeine, Do Not Disturb) + Round Theme Switch
     nl_chip_btn: Button,
     caf_chip_btn: Button,
     dnd_chip_btn: Button,
+    theme_dot_btn: Button,
     // 1-line Power Mode segmented selector (Hemat | Seimbang | Performa)
     pwr_saver_btn: Button,
     pwr_bal_btn: Button,
@@ -408,24 +410,34 @@ impl ControlCenterView {
         toggles_row2.append(&air_tile);
         main_col.append(&toggles_row2);
 
-        // 2B. Sleek 3-Chip Mini Strip: Night Light | Caffeine | Do Not Disturb
+        // 2B. Sleek 3-Chip Mini Strip: Night Light | Caffeine | Do Not Disturb | Round Theme Dot
         let mini_chips_row = GtkBox::new(Orientation::Horizontal, 6);
-        mini_chips_row.set_homogeneous(true);
         let nl_chip_btn = Button::with_label("🌙 Night Light");
         nl_chip_btn.add_css_class("mini-toggle-chip");
+        nl_chip_btn.set_hexpand(true);
         nl_chip_btn.set_cursor_from_name(Some("pointer"));
         nl_chip_btn.set_tooltip_text(Some("Filter layar hangat agar mata tidak lelah di malam hari"));
         let caf_chip_btn = Button::with_label("☕ Caffeine");
         caf_chip_btn.add_css_class("mini-toggle-chip");
+        caf_chip_btn.set_hexpand(true);
         caf_chip_btn.set_cursor_from_name(Some("pointer"));
         caf_chip_btn.set_tooltip_text(Some("Tahan layar agar tidak sleep/mati otomatis saat baca atau presentasi"));
         let dnd_chip_btn = Button::with_label("🔕 DND");
         dnd_chip_btn.add_css_class("mini-toggle-chip");
+        dnd_chip_btn.set_hexpand(true);
         dnd_chip_btn.set_cursor_from_name(Some("pointer"));
         dnd_chip_btn.set_tooltip_text(Some("Senyapkan popup notifikasi (riwayat tetap tersimpan)"));
+        let theme_dot_btn = Button::new();
+        theme_dot_btn.add_css_class("theme-dot-btn");
+        theme_dot_btn.set_size_request(24, 24);
+        theme_dot_btn.set_halign(Align::Center);
+        theme_dot_btn.set_valign(Align::Center);
+        theme_dot_btn.set_cursor_from_name(Some("pointer"));
+        theme_dot_btn.set_tooltip_text(Some("Ganti ke tema Mac Dynamic Island (Hitam)"));
         mini_chips_row.append(&nl_chip_btn);
         mini_chips_row.append(&caf_chip_btn);
         mini_chips_row.append(&dnd_chip_btn);
+        mini_chips_row.append(&theme_dot_btn);
         main_col.append(&mini_chips_row);
 
         // 2C. Ultra-slim 1-click Power Mode bar (Hemat | Seimbang | Performa)
@@ -1763,6 +1775,10 @@ impl ControlCenterView {
             let f = cb.on_toggle_dnd.clone();
             dnd_chip_btn.connect_clicked(move |_| f());
         }
+        {
+            let f = cb.on_toggle_mac_theme.clone();
+            theme_dot_btn.connect_clicked(move |_| f());
+        }
         for (btn, prof) in [
             (&pwr_saver_btn, "power-saver"),
             (&pwr_bal_btn, "balanced"),
@@ -2169,6 +2185,7 @@ impl ControlCenterView {
             nl_chip_btn,
             caf_chip_btn,
             dnd_chip_btn,
+            theme_dot_btn,
             pwr_saver_btn,
             pwr_bal_btn,
             pwr_perf_btn,
@@ -2445,6 +2462,15 @@ impl ControlCenterView {
         } else {
             self.dnd_chip_btn.remove_css_class("active-purple");
             self.dnd_chip_btn.set_label("🔕 DND");
+        }
+        if data.mac_theme {
+            self.theme_dot_btn.add_css_class("mac-active");
+            self.theme_dot_btn
+                .set_tooltip_text(Some("Tema: Mac Dynamic Island (Hitam) — klik untuk kembali ke Arch Glass"));
+        } else {
+            self.theme_dot_btn.remove_css_class("mac-active");
+            self.theme_dot_btn
+                .set_tooltip_text(Some("Tema: Arch Glass — klik untuk ganti ke Mac Dynamic Island (Hitam)"));
         }
         if data.auto_dnd {
             self.auto_dnd_btn.add_css_class("active");

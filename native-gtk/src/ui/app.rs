@@ -114,7 +114,26 @@ fn window_dimensions_for(data: &AppData) -> (i32, i32, bool) {
             if data.active_notification.is_some() {
                 (480, 108, false)
             } else {
-                (384, 58, false)
+                let mut extra = 0;
+                if data.recorder.is_recording {
+                    extra += 56;
+                }
+                if data.is_dnd_active() {
+                    extra += 24;
+                }
+                if data.caffeine {
+                    extra += 24;
+                }
+                if data.power_profile == "power-saver" || data.power_profile == "performance" {
+                    extra += 24;
+                }
+                if !data.printers.is_empty() {
+                    extra += 24;
+                }
+                if data.bluetooth.connected_device.is_some() && data.bluetooth.battery_percent.is_some() {
+                    extra += 48;
+                }
+                ((296 + extra).clamp(296, 444), 54, false)
             }
         }
         IslandMode::Expanded => {
@@ -147,9 +166,11 @@ pub fn build_ui(app: &Application) {
         );
     }
 
+    let initial_mac_theme = quick_extras::load_mac_theme_pref();
     let screen_w = window_ops::get_primary_screen_width();
     let state = Rc::new(RefCell::new(AppData {
         screen_width: screen_w,
+        mac_theme: initial_mac_theme,
         ..Default::default()
     }));
 
@@ -164,6 +185,9 @@ pub fn build_ui(app: &Application) {
 
     let root = GtkBox::new(Orientation::Vertical, 0);
     root.add_css_class("island-root");
+    if initial_mac_theme {
+        root.add_css_class("mac-theme");
+    }
     window.set_child(Some(&root));
 
     let mode_stack = Stack::new();
@@ -588,6 +612,9 @@ pub fn build_ui(app: &Application) {
     power_btn.set_tooltip_text(Some("Menu Daya (Panah → dari Clip / ← dari Controls / tombol P)"));
 
     let power_pop = Popover::new();
+    if initial_mac_theme {
+        power_pop.add_css_class("mac-theme");
+    }
     power_pop.set_parent(&power_btn);
     let power_col = GtkBox::new(Orientation::Vertical, 4);
     let pending_power: Rc<RefCell<Option<&'static str>>> = Rc::new(RefCell::new(None));
@@ -881,6 +908,28 @@ pub fn build_ui(app: &Application) {
                     let mut d = st.borrow_mut();
                     d.auto_dnd = !d.auto_dnd;
                 }
+                sync();
+            })
+        },
+        on_toggle_mac_theme: {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            let r = root.clone();
+            let pop = power_pop.clone();
+            Rc::new(move || {
+                let next = {
+                    let mut d = st.borrow_mut();
+                    d.mac_theme = !d.mac_theme;
+                    d.mac_theme
+                };
+                if next {
+                    r.add_css_class("mac-theme");
+                    pop.add_css_class("mac-theme");
+                } else {
+                    r.remove_css_class("mac-theme");
+                    pop.remove_css_class("mac-theme");
+                }
+                quick_extras::save_mac_theme_pref(next);
                 sync();
             })
         },

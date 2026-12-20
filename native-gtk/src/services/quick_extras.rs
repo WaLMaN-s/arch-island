@@ -137,3 +137,33 @@ pub fn set_power_profile(profile: &str) -> Result<(), String> {
         })
     }
 }
+
+// === THEME PREFERENCE (Arch Glass vs macOS Dynamic Island Black) ===
+fn theme_pref_path() -> std::path::PathBuf {
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".into());
+    std::path::PathBuf::from(home)
+        .join(".config")
+        .join("arch-island")
+        .join("theme.json")
+}
+
+pub fn load_mac_theme_pref() -> bool {
+    if let Ok(raw) = std::fs::read_to_string(theme_pref_path()) {
+        if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
+            return val
+                .get("mac_theme")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+        }
+    }
+    false
+}
+
+pub fn save_mac_theme_pref(enabled: bool) {
+    let path = theme_pref_path();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let json = serde_json::json!({ "mac_theme": enabled }).to_string();
+    let _ = std::fs::write(path, json);
+}

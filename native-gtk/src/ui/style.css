@@ -47,9 +47,9 @@ window.background {
   border: 1px solid rgba(255, 255, 255, 0.13);
   border-top: none;
   border-radius: 0 0 18px 18px;
-  padding: 0 13px;
-  min-height: 32px;
-  margin: 0 16px 20px 16px;
+  padding: 0 11px;
+  min-height: 30px;
+  margin: 0 14px 18px 14px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.68);
   color: #f8fafc;
 }
@@ -67,13 +67,13 @@ window.background {
 }
 
 .compact-clock {
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 700;
   color: #ffffff;
 }
 
 .compact-date {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 600;
   color: rgba(255, 255, 255, 0.72);
 }
@@ -84,24 +84,24 @@ window.background {
 }
 
 .compact-arch {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: #1793d1;
 }
 
 .compact-playing {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   color: #7aa2f7;
 }
 
 .compact-offline {
-  font-size: 10.5px;
+  font-size: 10px;
   color: #64748b;
 }
 
 .compact-bat {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   color: #ffffff;
 }
@@ -475,6 +475,34 @@ window.background {
 .island-root button.mini-toggle-chip.active-blue {
   background-color: rgba(23, 147, 209, 0.2);
   color: #7dd3fc;
+}
+
+/* Circular Theme Toggle Dot (next to DND chip) */
+.island-root button.theme-dot-btn {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border-radius: 99px;
+  background-color: #050506;
+  background-image: none;
+  border: 2px solid rgba(255, 255, 255, 0.42);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+}
+
+.island-root button.theme-dot-btn:hover {
+  border-color: rgba(255, 255, 255, 0.85);
+  background-color: #000000;
+}
+
+.island-root button.theme-dot-btn.mac-active {
+  background-image: linear-gradient(135deg, #1d4ed8, #38bdf8);
+  background-color: #1e293b;
+  border: 2px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.45);
+}
+
+.island-root button.theme-dot-btn.mac-active:hover {
+  border-color: #ffffff;
 }
 
 .island-root button.clip-item-btn {
@@ -984,4 +1012,251 @@ scrolledwindow scrollbar slider {
   min-height: 20px;
   background-color: rgba(255, 255, 255, 0.18);
   border-radius: 99px;
+}
+
+/* =====================================================================
+   MAC DYNAMIC ISLAND THEME — True Pitch-Black Minimalist Pill Aesthetic
+   ===================================================================== */
+.island-root.mac-theme .compact-notch {
+  background-color: #000000;
+  background-image: none;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-top: none;
+  border-radius: 0 0 22px 22px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.9);
+  color: #ffffff;
+}
+
+.island-root.mac-theme .compact-notch:hover {
+  background-color: #0a0a0c;
+  background-image: none;
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.island-root.mac-theme .compact-notch.notif-mode {
+  border-radius: 0 0 24px 24px;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.94);
+}
+
+.island-root.mac-theme .expanded-card {
+  background-color: #000000;
+  background-image: none;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 26px;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.95), 0 4px 14px rgba(0, 0, 0, 0.8);
+  color: #f5f5f7;
+}
+
+.island-root.mac-theme .header-bar {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.island-root.mac-theme .tab-pill-box {
+  background-color: #141416;
+}
+
+.island-root.mac-theme button.tab-btn {
+  color: rgba(235, 235, 245, 0.56);
+}
+
+.island-root.mac-theme button.tab-btn:hover {
+  background-color: #202024;
+  color: #ffffff;
+}
+
+.island-root.mac-theme button.tab-btn.active {
+  background-color: #2c2c2e;
+  color: #ffffff;
+}
+
+.island-root.mac-theme button.header-circle-btn {
+  background-color: #1c1c1e;
+  color: #e5e5ea;
+}
+
+.island-root.mac-theme button.header-circle-btn:hover {
+  background-color: #2c2c2e;
+  color: #ffffff;
+}
+
+.island-root.mac-theme button.icon-btn {
+  background-color: #1c1c1e;
+  color: #e5e5ea;
+}
+
+.island-root.mac-theme button.icon-btn:hover {
+  background-color: #2c2c2e;
+}
+
+.island-root.mac-theme .qs-pill {
+  background-color: #151517;
+  border-radius: 16px;
+}
+
+.island-root.mac-theme .qs-pill.active-blue {
+  background-color: rgba(10, 132, 255, 0.34);
+}
+
+.island-root.mac-theme .qs-pill.active-green {
+  background-color: rgba(48, 209, 88, 0.24);
+}
+
+.island-root.mac-theme .qs-pill.active-amber {
+  background-color: rgba(255, 159, 10, 0.28);
+}
+
+.island-root.mac-theme .qs-pill.active-red {
+  background-color: rgba(255, 69, 58, 0.32);
+}
+
+.island-root.mac-theme button.qs-main {
+  border-radius: 16px 0 0 16px;
+}
+
+.island-root.mac-theme button.qs-main.full-pill {
+  border-radius: 16px;
+}
+
+.island-root.mac-theme button.qs-main:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.island-root.mac-theme button.qs-chevron {
+  border-left-color: rgba(255, 255, 255, 0.1);
+  border-radius: 0 16px 16px 0;
+}
+
+.island-root.mac-theme .seg-bar {
+  background-color: #151517;
+}
+
+.island-root.mac-theme button.mini-toggle-chip {
+  background-color: #151517;
+  color: rgba(235, 235, 245, 0.78);
+}
+
+.island-root.mac-theme button.mini-toggle-chip:hover {
+  background-color: #242428;
+  color: #ffffff;
+}
+
+.island-root.mac-theme button.mini-toggle-chip.active-amber {
+  background-color: rgba(255, 159, 10, 0.28);
+  color: #ffd60a;
+}
+
+.island-root.mac-theme button.mini-toggle-chip.active-purple {
+  background-color: rgba(191, 90, 242, 0.3);
+  color: #e5c1ff;
+}
+
+.island-root.mac-theme button.day-btn.power-saver {
+  background-color: rgba(48, 209, 88, 0.26);
+  color: #63e688;
+}
+
+.island-root.mac-theme button.day-btn.power-balanced {
+  background-color: #2c2c2e;
+  color: #ffffff;
+}
+
+.island-root.mac-theme button.day-btn.power-perf {
+  background-color: rgba(255, 159, 10, 0.28);
+  color: #ffd60a;
+}
+
+.island-root.mac-theme .flat-row:hover {
+  background-color: #161618;
+}
+
+.island-root.mac-theme .flat-row.active-blue {
+  background-color: rgba(10, 132, 255, 0.2);
+}
+
+.island-root.mac-theme .flat-row.active-green {
+  background-color: rgba(48, 209, 88, 0.18);
+}
+
+.island-root.mac-theme .soft-panel,
+.island-root.mac-theme .soft-row,
+.island-root.mac-theme .glass-tile,
+.island-root.mac-theme .class-card {
+  background-color: #141416;
+}
+
+.island-root.mac-theme .section-divider {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+.island-root.mac-theme .stat-chip {
+  background-color: #1c1c1e;
+}
+
+.island-root.mac-theme button.pill-btn {
+  background-color: #1c1c1e;
+  color: #f5f5f7;
+}
+
+.island-root.mac-theme button.pill-btn:hover {
+  background-color: #2c2c2e;
+}
+
+.island-root.mac-theme button.pill-btn.primary {
+  background-color: #0a84ff;
+  color: #ffffff;
+}
+
+.island-root.mac-theme button.display-mode-btn {
+  background-color: #151517;
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+.island-root.mac-theme button.display-mode-btn:hover {
+  background-color: #222226;
+}
+
+.island-root.mac-theme button.display-mode-btn.active {
+  background-color: rgba(10, 132, 255, 0.28);
+  border-color: rgba(10, 132, 255, 0.65);
+  color: #64b5ff;
+}
+
+.island-root.mac-theme scale.horizontal trough {
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+.island-root.mac-theme scale.horizontal highlight {
+  background-color: #ffffff;
+}
+
+.island-root.mac-theme scale.horizontal.bright highlight {
+  background-color: #ffd60a;
+}
+
+.island-root.mac-theme scale.horizontal.mic highlight {
+  background-color: #bf5af2;
+}
+
+.island-root.mac-theme entry {
+  background-color: #151517;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.island-root.mac-theme .album-frame {
+  background-image: linear-gradient(135deg, #1c1c1e, #0a0a0c);
+}
+
+.island-root.mac-theme button.transport-btn {
+  background-color: #1c1c1e;
+}
+
+.island-root.mac-theme button.transport-btn:hover {
+  background-color: #2c2c2e;
+}
+
+popover.mac-theme > contents {
+  background-color: #050506;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.92);
 }
