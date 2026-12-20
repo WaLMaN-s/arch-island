@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Arch-dinamic v2 — Native Rust + GTK4 Dynamic Island untuk Arch Linux & i3wm</title>
-  <meta name="description" content="Arch-dinamic mengubah tepi atas layar Arch Linux & i3wm menjadi Dynamic Island native Rust + GTK4 ultra-ringan (~22–40 MB RAM) dengan Control Center gaya Fedora, Audio Output Switcher, Night Light, Caffeine, Auto-DND, Power Mode, Capture (Screenshot + Rekam Layar MP4), Share/Scan QR Wi-Fi, Musik + Synced Lyrics, Tasks, Jadwal Kuliah, dan Tab Clip." />
+  <meta name="description" content="Arch-dinamic mengubah tepi atas layar Arch Linux & i3wm menjadi Dynamic Island native Rust + GTK4 ultra-ringan (~22–40 MB RAM) bergaya NotchNook top-flush dengan dual tema Arch Glass & Mac Dynamic Island, Control Center gaya Fedora, Audio Output Switcher, Night Light, Caffeine, Auto-DND, Power Mode, Rekam Layar MP4, Share/Scan QR Wi-Fi, Musik + Synced Lyrics, Tasks, Jadwal Kuliah, dan Tab Clip." />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -364,16 +364,6 @@
     .desktop-stage.night-light-on {
       filter: sepia(0.24) saturate(1.12) hue-rotate(-8deg);
     }
-    .shutter-flash {
-      position: absolute;
-      inset: 0;
-      background: rgba(255, 255, 255, 0.72);
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.22s ease;
-      z-index: 45;
-    }
-    .shutter-flash.flash { opacity: 1; }
 
     /* Toast feedback at bottom of simulated desktop */
     .desktop-toast {
@@ -404,31 +394,50 @@
       transform: translateX(-50%) translateY(0);
     }
 
-    /* Compact Notch inside Desktop Stage */
+    /* Compact Notch inside Desktop Stage — NotchNook Top-Flush + Concave Ears */
     .sim-compact {
+      --ear-color: rgba(18, 21, 33, 0.92);
+      --ear-size: 14px;
+      position: relative;
       background: linear-gradient(180deg, rgba(18, 21, 33, 0.92), rgba(11, 13, 21, 0.97));
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-top: none;
-      border-radius: 0 0 18px 18px;
-      padding: 6px 14px;
-      min-width: 334px;
+      border: none;
+      border-radius: 0 0 20px 20px;
+      padding: 5px 12px;
+      min-width: 248px;
       max-width: 100%;
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.72);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       cursor: pointer;
-      transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: background 0.22s ease, box-shadow 0.22s ease, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
       user-select: none;
     }
+    .sim-compact::before,
+    .sim-compact::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      width: var(--ear-size);
+      height: var(--ear-size);
+      pointer-events: none;
+    }
+    .sim-compact::before {
+      left: calc(var(--ear-size) * -1);
+      background: radial-gradient(circle at 0 100%, transparent var(--ear-size), var(--ear-color) calc(var(--ear-size) + 0.5px));
+    }
+    .sim-compact::after {
+      right: calc(var(--ear-size) * -1);
+      background: radial-gradient(circle at 100% 100%, transparent var(--ear-size), var(--ear-color) calc(var(--ear-size) + 0.5px));
+    }
     .sim-compact:hover {
-      border-color: rgba(122, 162, 247, 0.45);
-      background: linear-gradient(180deg, rgba(24, 28, 44, 0.95), rgba(13, 16, 26, 0.98));
+      background: linear-gradient(180deg, rgba(18, 21, 33, 0.92), rgba(16, 20, 32, 0.98));
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.82);
     }
     .sim-compact.notif-mode {
       min-width: min(444px, 100%);
-      border-radius: 0 0 21px 21px;
+      border-radius: 0 0 22px 22px;
       padding: 10px 14px 10px;
       flex-direction: column;
       align-items: stretch;
@@ -495,30 +504,50 @@
     .sc-progress-fill { height: 100%; width: 100%; background: #25d366; transition: width 0.1s linear; }
     .sc-progress-fill.info { background: #38bdf8; }
 
-    /* Expanded Glass Card — Smooth 60fps Morphing Exact Match of Native GTK4 */
+    /* Expanded Glass Card — NotchNook Top-Flush + Concave Ears + 60fps Two-Way Morph */
     .island-shell {
-      margin-top: 14px;
+      margin-top: 0;
       width: 100%;
       display: flex;
       justify-content: center;
     }
     .interactive-card {
-      background: linear-gradient(180deg, rgba(19, 22, 35, 0.92), rgba(11, 13, 21, 0.97));
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 20px;
+      --ear-color: rgba(19, 22, 35, 0.94);
+      --ear-size: 18px;
+      background: linear-gradient(180deg, rgba(19, 22, 35, 0.94), rgba(11, 13, 21, 0.97));
+      border: none;
+      border-radius: 0 0 26px 26px;
       box-shadow: 0 22px 48px rgba(0, 0, 0, 0.8), 0 6px 16px rgba(0, 0, 0, 0.55);
       width: 454px;
-      max-width: 100%;
-      padding: 11px 14px 13px;
+      max-width: calc(100% - 36px);
+      padding: 9px 14px 13px;
       display: flex;
       flex-direction: column;
       gap: 9px;
       position: relative;
-      transition: width 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+      transform-origin: top center;
+      transition: width 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease, transform 0.26s cubic-bezier(0.16, 1, 0.3, 1), background 0.22s ease;
+    }
+    .interactive-card::before,
+    .interactive-card::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      width: var(--ear-size);
+      height: var(--ear-size);
+      pointer-events: none;
+    }
+    .interactive-card::before {
+      left: calc(var(--ear-size) * -1);
+      background: radial-gradient(circle at 0 100%, transparent var(--ear-size), var(--ear-color) calc(var(--ear-size) + 0.5px));
+    }
+    .interactive-card::after {
+      right: calc(var(--ear-size) * -1);
+      background: radial-gradient(circle at 100% 100%, transparent var(--ear-size), var(--ear-color) calc(var(--ear-size) + 0.5px));
     }
     .interactive-card.collapsed {
       opacity: 0;
-      transform: translateY(-16px) scale(0.94);
+      transform: scaleY(0.18) scaleX(0.56);
       pointer-events: none;
       position: absolute;
       visibility: hidden;
@@ -673,8 +702,71 @@
     }
     .qs-chev:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
 
-    /* 3-Chip Mini Strip & 1-Line Power Mode Bar */
-    .mini-chips-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    /* 3-Chip Mini Strip + Theme Toggle Dot & 1-Line Power Mode Bar */
+    .mini-chips-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 6px; align-items: center; }
+    .theme-dot-btn {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border-radius: 99px;
+      background: #050506;
+      border: 2px solid rgba(255, 255, 255, 0.42);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      flex-shrink: 0;
+    }
+    .theme-dot-btn:hover {
+      border-color: rgba(255, 255, 255, 0.88);
+      background: #000000;
+      transform: scale(1.08);
+    }
+    .theme-dot-btn.mac-active {
+      background: linear-gradient(135deg, #1d4ed8, #38bdf8);
+      border: 2px solid rgba(255, 255, 255, 0.78);
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.55);
+    }
+    .theme-dot-btn.mac-active:hover { border-color: #ffffff; }
+
+    /* Mac Dynamic Island Pure-Black Theme */
+    .desktop-stage.mac-theme .sim-compact {
+      --ear-color: #000000;
+      background: #000000;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.92);
+      color: #ffffff;
+    }
+    .desktop-stage.mac-theme .sim-compact:hover {
+      background: #000000;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.96);
+    }
+    .desktop-stage.mac-theme .interactive-card {
+      --ear-color: #000000;
+      background: #000000;
+      border-radius: 0 0 28px 28px;
+      box-shadow: 0 24px 52px rgba(0, 0, 0, 0.96), 0 4px 16px rgba(0, 0, 0, 0.84);
+      color: #f5f5f7;
+    }
+    .desktop-stage.mac-theme .card-topbar { border-bottom-color: rgba(255, 255, 255, 0.08); }
+    .desktop-stage.mac-theme .tab-pills { background: #141416; }
+    .desktop-stage.mac-theme .t-btn { color: rgba(235, 235, 245, 0.56); }
+    .desktop-stage.mac-theme .t-btn:hover { background: #202024; color: #fff; }
+    .desktop-stage.mac-theme .t-btn.active { background: #2c2c2e; color: #fff; }
+    .desktop-stage.mac-theme .hdr-circle { background: #1c1c1e; color: #e5e5ea; }
+    .desktop-stage.mac-theme .hdr-circle:hover { background: #2c2c2e; color: #fff; }
+    .desktop-stage.mac-theme .qs-pill { background: #1c1c1e; }
+    .desktop-stage.mac-theme .qs-pill:hover { background: #27272a; }
+    .desktop-stage.mac-theme .qs-pill.active-blue { background: rgba(10, 132, 255, 0.28); }
+    .desktop-stage.mac-theme .qs-pill.active-amber { background: rgba(255, 159, 10, 0.26); }
+    .desktop-stage.mac-theme .qs-pill.active-red { background: rgba(255, 69, 58, 0.28); }
+    .desktop-stage.mac-theme .qs-pill.active-green { background: rgba(48, 209, 88, 0.24); }
+    .desktop-stage.mac-theme .mini-chip-btn { background: #1c1c1e; color: #e5e5ea; }
+    .desktop-stage.mac-theme .mini-chip-btn:hover { background: #2c2c2e; color: #fff; }
+    .desktop-stage.mac-theme .pwr-bar { background: #141416; }
+    .desktop-stage.mac-theme .power-pop { background: #141416; border-color: rgba(255, 255, 255, 0.1); }
+    .desktop-stage.mac-theme .flat-row { background: #141416; }
+    .desktop-stage.mac-theme .seg-bar { background: #141416; }
+    .desktop-stage.mac-theme .mode-btn { background: #1c1c1e; border-color: rgba(255, 255, 255, 0.08); }
+    .desktop-stage.mac-theme .notif-sec { border-top-color: rgba(255, 255, 255, 0.08); }
     .mini-chip-btn {
       background: rgba(255, 255, 255, 0.055);
       border: none;
@@ -1217,7 +1309,7 @@
       <h1 data-i18n-html="heroH1">Tepi atas layarmu, <span class="gradient-text">hidup &amp; native.</span></h1>
 
       <p class="lede" data-i18n-html="heroLede">
-        <b>Arch-dinamic</b> kini hadir dalam arsitektur <b>Native Rust + GTK4 + Cairo</b> super ringan untuk Arch Linux &amp; i3wm. Lengkap dengan Quick Settings gaya Fedora, <b>Audio Switcher</b>, <b>Night Light, Caffeine &amp; Auto-DND</b>, <b>Power Mode</b>, <b>Capture (Screenshot + Rekam MP4)</b>, <b>Share/Scan QR Wi-Fi</b>, <b>Musik + Synced Lyrics</b>, <b>Tasks</b>, <b>Kuliah</b>, hingga tab <b>📋 Clip</b>.
+        <b>Arch-dinamic</b> kini hadir dalam arsitektur <b>Native Rust + GTK4 + Cairo</b> super ringan untuk Arch Linux &amp; i3wm. Menempel rata di atas layar gaya <b>NotchNook</b> dengan concave ears, dual tema <b>Arch Glass &amp; Mac Dynamic Island</b>, Quick Settings gaya Fedora, <b>Audio Switcher</b>, <b>Night Light, Caffeine &amp; Auto-DND</b>, <b>Power Mode</b>, <b>Rekam Layar MP4</b>, <b>Share/Scan QR Wi-Fi</b>, <b>Musik + Synced Lyrics</b>, <b>Tasks</b>, <b>Kuliah</b>, hingga tab <b>📋 Clip</b>.
       </p>
 
       <div class="cta">
@@ -1244,9 +1336,10 @@
               <span class="f-dot y"></span>
               <span class="f-dot g"></span>
             </div>
-            <span class="frame-hint" data-i18n="frameHint">arch-island native simulator • Coba panah ←/→, tombol P, Night Light, Power Mode, Audio ▾, Capture, &amp; tab Clip!</span>
+            <span class="frame-hint" data-i18n="frameHint">arch-island native simulator • Coba panah ←/→, tombol P, tema Mac (●), Night Light, Power Mode, Rekam Layar, &amp; tab Clip!</span>
           </div>
           <div class="sim-triggers">
+            <button class="sim-trig-btn" id="btn-sim-theme" onclick="toggleMacTheme()">● Mac Black</button>
             <button class="sim-trig-btn" onclick="triggerWaNotif()" data-i18n="btnSimWa">💬 Simulasi Notif WA</button>
             <button class="sim-trig-btn" id="btn-sim-proj" onclick="toggleSimProjector()">📽 Colok Proyektor</button>
             <button class="sim-trig-btn" id="btn-sim-mode" onclick="toggleIslandExpand()">↕ Compact / Expand</button>
@@ -1254,7 +1347,6 @@
         </div>
 
         <div class="desktop-stage" id="desktop-stage">
-          <div class="shutter-flash" id="shutter-flash"></div>
           <!-- Compact Top Notch -->
           <div class="sim-compact" id="sim-compact" onclick="onCompactClick(event)">
             <div class="sc-left" id="sc-left-slot">
@@ -1358,16 +1450,16 @@
                       <button class="qs-chev" onclick="openCtrlSub('bt')" title="Perangkat Bluetooth">›</button>
                     </div>
 
-                    <!-- Capture Pill (Screenshot + Rekam Layar) -->
+                    <!-- Screen Recorder Pill (Rekam Layar) -->
                     <div class="qs-pill" id="pill-rec">
                       <button class="qs-main" onclick="onRecMainClick()">
-                        <span class="qs-icon" id="rec-ico">📷</span>
+                        <span class="qs-icon" id="rec-ico">⏺</span>
                         <div class="qs-txt">
-                          <div class="qs-title" id="rec-title">Capture</div>
-                          <div class="qs-sub" id="rec-sub">Screenshot &amp; Rekam</div>
+                          <div class="qs-title" id="rec-title">Rekam Layar</div>
+                          <div class="qs-sub" id="rec-sub">Siap merekam</div>
                         </div>
                       </button>
-                      <button class="qs-chev" onclick="openCtrlSub('recorder')" title="Buka Capture (Screenshot &amp; Rekam Layar)">›</button>
+                      <button class="qs-chev" onclick="openCtrlSub('recorder')" data-i18n-title="recTip" title="Pengaturan Rekam Layar">›</button>
                     </div>
 
                     <!-- Mode Pesawat Pill -->
@@ -1382,11 +1474,12 @@
                     </div>
                   </div>
 
-                  <!-- 3-Chip Mini Strip: Night Light | Caffeine | DND -->
+                  <!-- 3-Chip Mini Strip + Theme Toggle Dot beside DND -->
                   <div class="mini-chips-row">
                     <button class="mini-chip-btn" id="chip-night" onclick="toggleNightLight()" data-i18n-title="nlTip" title="Filter layar hangat agar mata tidak lelah di malam hari">🌙 Night Light</button>
                     <button class="mini-chip-btn" id="chip-caf" onclick="toggleCaffeine()" data-i18n-title="cafTip" title="Tahan layar agar tidak sleep/mati otomatis">☕ Caffeine</button>
                     <button class="mini-chip-btn" id="chip-dnd" onclick="toggleDnd()" data-i18n-title="dndTip" title="Senyapkan popup notifikasi (riwayat tetap tersimpan)">🔕 DND</button>
+                    <button class="theme-dot-btn" id="btn-theme-dot" onclick="toggleMacTheme()" data-i18n-title="themeMacTip" title="Ganti tema ke Mac Dynamic Island (hitam)" aria-label="Toggle theme"></button>
                   </div>
 
                   <!-- 1-Line Power Mode Segmented Bar (powerprofilesctl) -->
@@ -1510,36 +1603,16 @@
                   <div class="flat-list" style="max-height:210px;" id="audio-list"></div>
                 </div>
 
-                <!-- Subpage: UNIFIED CAPTURE (SCREENSHOT + REKAM LAYAR) -->
+                <!-- Subpage: REKAM LAYAR (SCREEN RECORDER) -->
                 <div id="cs-recorder" class="subpage">
                   <div class="sub-hdr">
                     <button class="pill-sm" onclick="openCtrlSub('main')" data-i18n="backBtn">← Kembali</button>
-                    <div class="seg-bar" style="flex:1;grid-template-columns:1fr 1fr;">
-                      <button class="seg-btn active" id="cap-tab-ss" onclick="setCaptureTab('ss')">📷 Screenshot</button>
-                      <button class="seg-btn" id="cap-tab-rec" onclick="setCaptureTab('rec')" data-i18n="capTabRec">⏺ Rekam</button>
-                    </div>
-                    <button class="pill-sm" onclick="openCaptureFolder()" data-i18n-title="capFolderTip" title="Buka Folder Hasil">📂</button>
+                    <span class="sub-title" data-i18n="recSubTitle">⏺ Rekam Layar</span>
+                    <span style="flex:1;"></span>
+                    <button class="pill-sm" onclick="openRecFolder()" data-i18n-title="recOpenDirTip" title="Buka Folder Rekaman">📂</button>
                   </div>
 
-                  <!-- Capture Tab 1: Quick Screenshot -->
-                  <div id="cap-pane-ss" style="display:flex;flex-direction:column;gap:8px;">
-                    <div class="flat-sub" id="ss-status" data-i18n="ssHint">Otomatis disalin ke clipboard (Ctrl+V) &amp; disimpan PNG</div>
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                      <span class="sec-cap" data-i18n="ssDelayCap">Jeda Timer:</span>
-                      <div style="display:flex;gap:4px;">
-                        <button class="pill-sm active" id="ss-d0" onclick="setSsDelay(0)" data-i18n="ssDelay0">⚡ Langsung</button>
-                        <button class="pill-sm" id="ss-d3" onclick="setSsDelay(3)" data-i18n="ssDelay3">⏱ 3 Detik</button>
-                      </div>
-                    </div>
-                    <div class="mode-grid">
-                      <button class="mode-btn active" onclick="takeSimScreenshot(true)" data-i18n="ssBtnArea">✂ Screenshot Area</button>
-                      <button class="mode-btn" onclick="takeSimScreenshot(false)" data-i18n="ssBtnFull">🖥 Layar Penuh</button>
-                    </div>
-                    <button class="pill-sm" onclick="openCaptureFolder(true)" data-i18n="ssOpenDir">📂 Buka ~/Pictures/Screenshots</button>
-                  </div>
-
-                  <!-- Capture Tab 2: Screen Recorder -->
-                  <div id="cap-pane-rec" style="display:none;flex-direction:column;gap:8px;">
+                  <div style="display:flex;flex-direction:column;gap:8px;">
                     <div class="flat-row" style="background:rgba(255,255,255,0.035);">
                       <div>
                         <div class="sec-cap" data-i18n="recFolderCap">Folder Simpan</div>
@@ -1726,9 +1799,9 @@
         </div>
 
         <div class="f-card">
-          <div class="f-icon">📷</div>
-          <h3 data-i18n="f3Title">Capture Terpadu: Screenshot &amp; Rekam Layar</h3>
-          <p data-i18n-html="f3Desc">Satu menu 2-tab untuk <b>Screenshot Cepat</b> (Area <code>maim -s</code> &amp; Layar Penuh, timer 3 detik, otomatis masuk clipboard <code>Ctrl+V</code> + simpan PNG) dan <b>Rekam Layar H.264 MP4</b> (pilih folder simpan, audio Sistem/Mic/Semua, 30/60 FPS, timer merah live).</p>
+          <div class="f-icon">⏺️</div>
+          <h3 data-i18n="f3Title">Rekam Layar H.264 MP4</h3>
+          <p data-i18n-html="f3Desc">Menu ringkas fokus pada <b>Rekam Layar MP4</b> (Layar Penuh maupun Area Pilihan): pilih folder simpan sebelum rekam, sumber audio (<b>Tanpa / Sistem / Mic / Semua</b>), <b>30/60 FPS</b>, <b>Auto-DND</b>, dan timer merah live di notch.</p>
         </div>
 
         <div class="f-card">
@@ -1763,8 +1836,8 @@
 
         <div class="f-card">
           <div class="f-icon">⚡</div>
-          <h3 data-i18n="f9Title">Native Rust + GTK4 + Cairo</h3>
-          <p data-i18n-html="f9Desc">Tanpa WebKitGTK maupun Electron. Menggunakan <code>GSK_RENDERER=cairo</code>, auto-fit lebar &amp; tinggi dinamis di setiap tab/subpage, single-instance lock, dan autostart i3wm mulus begitu laptop menyala.</p>
+          <h3 data-i18n="f9Title">NotchNook Top-Flush &amp; Dual Theme</h3>
+          <p data-i18n-html="f9Desc">Menempel rata di atas layar (<code>y = 0</code>) dengan sudut <b>concave ears Cairo</b>, compact notch ramping, &amp; morph buka/kecil <b>60 FPS</b>. Klik tombol bulat di samping DND untuk beralih antara <b>Arch Glass</b> dan <b>Mac Dynamic Island (hitam)</b>.</p>
         </div>
       </div>
     </section>
@@ -1831,7 +1904,7 @@
     <!-- FAQ -->
     <section id="faq" class="wrap">
       <h2 class="sec-title" data-i18n="faqTitle">Pertanyaan Umum (FAQ)</h2>
-      <p class="sec-lede" data-i18n="faqLede">Hal penting seputar arsitektur baru Native GTK4, QR Wi-Fi, Capture, Tab Clip, dan Power Mode.</p>
+      <p class="sec-lede" data-i18n="faqLede">Hal penting seputar arsitektur Native GTK4, dual tema NotchNook, QR Wi-Fi, Rekam Layar, Tab Clip, dan Power Mode.</p>
 
       <div class="faq-list">
         <details>
@@ -1843,8 +1916,8 @@
           <p data-i18n-html="faq2A">Saat kamu membuka <b>Wi-Fi › Scan QR</b>, aplikasi membaca frame kamera lewat <code>ffmpeg</code> dan mendecode secara lokal di CPU menggunakan crate pure-Rust <code>rqrr</code> (offline). Begitu QR terbaca atau panel ditutup, proses kamera langsung dimatikan dan lampu webcam mati seketika. Kamu juga bisa pilih <b>Scan Layar</b> (<code>maim -s</code>) tanpa menyalakan kamera.</p>
         </details>
         <details>
-          <summary data-i18n="faq3Q">Di mana hasil Capture (Screenshot &amp; Rekam Layar), Tasks, dan Jadwal Kuliah disimpan?</summary>
-          <p data-i18n-html="faq3A">Screenshot PNG otomatis disalin ke clipboard (<code>Ctrl+V</code>) sekaligus disimpan ke <code>~/Pictures/Screenshots/</code>. Hasil rekaman MP4 disimpan di folder pilihanmu (default <code>~/Videos/Recordings</code>, bisa diubah lewat <b>📁 Pilih Folder</b>). Tasks &amp; Jadwal Kuliah tersimpan lokal 100% offline di <code>~/.config/arch-island/</code>.</p>
+          <summary data-i18n="faq3Q">Di mana hasil Rekam Layar, Tasks, dan Jadwal Kuliah disimpan?</summary>
+          <p data-i18n-html="faq3A">Hasil rekaman MP4 disimpan langsung di folder pilihanmu (default <code>~/Videos/Recordings</code>, bisa diubah lewat <b>📁 Pilih Folder</b> sebelum merekam). Tasks &amp; Jadwal Kuliah tersimpan lokal 100% offline di <code>~/.config/arch-island/</code>, sedangkan preferensi tema di <code>~/.config/arch-island/theme.json</code>.</p>
         </details>
         <details>
           <summary data-i18n="faq4Q">Apakah Tab Clip (Riwayat Clipboard) aman &amp; bagaimana kerja Power Mode / Auto-DND?</summary>
@@ -1877,7 +1950,7 @@
     const I18N = {
       id: {
         docTitle: 'Arch-dinamic v2 — Native Rust + GTK4 Dynamic Island untuk Arch Linux & i3wm',
-        docDesc: 'Arch-dinamic mengubah tepi atas layar Arch Linux & i3wm menjadi Dynamic Island native Rust + GTK4 ultra-ringan (~22–40 MB RAM) dengan Control Center gaya Fedora, Audio Output Switcher, Night Light, Caffeine, Auto-DND, Power Mode, Capture (Screenshot + Rekam Layar MP4), Share/Scan QR Wi-Fi, Musik + Synced Lyrics, Tasks, Jadwal Kuliah, dan Tab Clip.',
+        docDesc: 'Arch-dinamic mengubah tepi atas layar Arch Linux & i3wm menjadi Dynamic Island native Rust + GTK4 ultra-ringan (~22–40 MB RAM) bergaya NotchNook top-flush dengan dual tema Arch Glass & Mac Dynamic Island, Control Center gaya Fedora, Audio Output Switcher, Night Light, Caffeine, Auto-DND, Power Mode, Rekam Layar MP4, Share/Scan QR Wi-Fi, Musik + Synced Lyrics, Tasks, Jadwal Kuliah, dan Tab Clip.',
         notchTitle: 'Klik untuk coba simulator interaktif',
         navSim: 'Simulator',
         navFeatures: 'Fitur',
@@ -1886,11 +1959,11 @@
         navFaq: 'FAQ',
         heroBadge: 'v2.0 Native Rust + GTK4 • Hanya ~22–40 MB RAM',
         heroH1: 'Tepi atas layarmu, <span class="gradient-text">hidup &amp; native.</span>',
-        heroLede: '<b>Arch-dinamic</b> kini hadir dalam arsitektur <b>Native Rust + GTK4 + Cairo</b> super ringan untuk Arch Linux &amp; i3wm. Lengkap dengan Quick Settings gaya Fedora, <b>Audio Switcher</b>, <b>Night Light, Caffeine &amp; Auto-DND</b>, <b>Power Mode</b>, <b>Capture (Screenshot + Rekam MP4)</b>, <b>Share/Scan QR Wi-Fi</b>, <b>Musik + Synced Lyrics</b>, <b>Tasks</b>, <b>Kuliah</b>, hingga tab <b>📋 Clip</b>.',
+        heroLede: '<b>Arch-dinamic</b> kini hadir dalam arsitektur <b>Native Rust + GTK4 + Cairo</b> super ringan untuk Arch Linux &amp; i3wm. Menempel rata di atas layar gaya <b>NotchNook</b> dengan concave ears, dual tema <b>Arch Glass &amp; Mac Dynamic Island</b>, Quick Settings gaya Fedora, <b>Audio Switcher</b>, <b>Night Light, Caffeine &amp; Auto-DND</b>, <b>Power Mode</b>, <b>Rekam Layar MP4</b>, <b>Share/Scan QR Wi-Fi</b>, <b>Musik + Synced Lyrics</b>, <b>Tasks</b>, <b>Kuliah</b>, hingga tab <b>📋 Clip</b>.',
         ctaDownload: 'Download Native GTK4 di GitHub',
         ctaSim: '▶ Coba Simulator Interaktif',
         ctaSub: 'Gratis • Open Source (MIT) • 94% Lebih Hemat RAM dari WebKit/Electron',
-        frameHint: 'arch-island native simulator • Coba panah ←/→, tombol P, Night Light, Power Mode, Audio ▾, Capture, & tab Clip!',
+        frameHint: 'arch-island native simulator • Coba panah ←/→, tombol P, tema Mac (●), Night Light, Power Mode, Rekam Layar, & tab Clip!',
         btnSimWa: '💬 Simulasi Notif WA',
         projPlug: '📽 Colok Proyektor',
         projUnplug: '📽 Cabut Proyektor',
@@ -1920,15 +1993,17 @@
         qrSimBtn: '⚡ Simulasi Terbaca QR',
         btSubTitle: 'Perangkat Bluetooth',
         audioSubTitle: 'Output Audio',
-        capTabRec: '⏺ Rekam',
-        capFolderTip: 'Buka Folder Hasil',
-        ssHint: 'Otomatis disalin ke clipboard (Ctrl+V) & disimpan PNG',
-        ssDelayCap: 'Jeda Timer:',
-        ssDelay0: '⚡ Langsung',
-        ssDelay3: '⏱ 3 Detik',
-        ssBtnArea: '✂ Screenshot Area',
-        ssBtnFull: '🖥 Layar Penuh',
-        ssOpenDir: '📂 Buka ~/Pictures/Screenshots',
+        recTitle: 'Rekam Layar',
+        recSubIdle: 'Siap merekam',
+        recTip: 'Pengaturan Rekam Layar',
+        recSubTitle: '⏺ Rekam Layar',
+        recOpenDirTip: 'Buka Folder Rekaman',
+        themeMacTip: 'Ganti tema ke Mac Dynamic Island (hitam)',
+        themeGlassTip: 'Ganti tema ke Arch Glass',
+        themeBtnMac: '● Mac Black',
+        themeBtnGlass: '● Arch Glass',
+        themeMacToast: '● Tema diubah ke Mac Dynamic Island (hitam) — tersimpan',
+        themeGlassToast: '● Tema diubah ke Arch Glass — tersimpan',
         recFolderCap: 'Folder Simpan',
         recPickDir: '📁 Pilih Folder',
         recAudioCap: 'Sumber Audio',
@@ -1966,8 +2041,8 @@
         f1Desc: 'Pil Quick Settings menyatu tanpa kotak bersarang untuk <b>Arch Network / Wi-Fi</b> (logo resmi Arch), Bluetooth hemat daya (mati default), <b>Audio Output Switcher (`▾`)</b> 1-klik pindah Speaker/Headset/HDMI via <code>pactl</code>, dan baris <b>Power Mode</b> (<code>Hemat | Seimbang | Performa</code> via <code>powerprofilesctl</code>).',
         f2Title: 'Night Light, Caffeine & Auto-DND',
         f2Desc: 'Strip 3 chip cepat: <b>Night Light</b> filter layar hangat (<code>xrandr --gamma</code>), <b>Caffeine</b> tahan sleep/screensaver (<code>systemd-inhibit</code> + XCB), dan <b>Do Not Disturb</b> yang otomatis aktif saat merekam layar atau presentasi proyektor (dengan badge <code>🔕</code>/<code>☕</code>/<code>🌿</code> di notch).',
-        f3Title: 'Capture Terpadu: Screenshot & Rekam Layar',
-        f3Desc: 'Satu menu 2-tab untuk <b>Screenshot Cepat</b> (Area <code>maim -s</code> &amp; Layar Penuh, timer 3 detik, otomatis masuk clipboard <code>Ctrl+V</code> + simpan PNG) dan <b>Rekam Layar H.264 MP4</b> (pilih folder simpan, audio Sistem/Mic/Semua, 30/60 FPS, timer merah live).',
+        f3Title: 'Rekam Layar H.264 MP4',
+        f3Desc: 'Menu ringkas fokus pada <b>Rekam Layar MP4</b> (Layar Penuh maupun Area Pilihan): pilih folder simpan sebelum rekam, sumber audio (<b>Tanpa / Sistem / Mic / Semua</b>), <b>30/60 FPS</b>, <b>Auto-DND</b>, dan timer merah live di notch.',
         f4Title: 'Share & Scan QR Wi-Fi (2 Arah)',
         f4Desc: 'Bagikan Wi-Fi aktif dalam bentuk QR code (<code>nmcli</code> + <code>qrencode</code>), atau scan QR langsung dari <b>kamera laptop live</b> (<code>ffmpeg</code> + pure-Rust <code>rqrr</code>) maupun drag area layar (<code>maim</code>) lalu auto-connect.',
         f5Title: 'Tab Clip — Riwayat Clipboard Mini',
@@ -1978,8 +2053,8 @@
         f7Desc: 'Cover album <code>104×104</code> center-crop interaktif: hover memunculkan overlay <b>🎤 Lirik</b>, klik langsung meluas menampilkan lirik sinkron (<code>lrclib.net</code>) auto-scroll yang tiap barisnya bisa diklik untuk seek.',
         f8Title: 'Tasks, Kuliah, Notif Click-to-Tab & Panah Penuh',
         f8Desc: 'TodoList (pengingat tiap 1 jam), Jadwal Kuliah (notif H-1 20:00), notifikasi WA/browser click-to-tab via <code>dunstctl</code>, serta navigasi keyboard langsung <b>Controls ↔ Music ↔ Tasks ↔ Kuliah ↔ Clip ↔ Power</b> (<code>←</code>/<code>→</code>/<code>P</code>/<code>Esc</code>).',
-        f9Title: 'Native Rust + GTK4 + Cairo',
-        f9Desc: 'Tanpa WebKitGTK maupun Electron. Menggunakan <code>GSK_RENDERER=cairo</code>, auto-fit lebar &amp; tinggi dinamis di setiap tab/subpage, single-instance lock, dan autostart i3wm mulus begitu laptop menyala.',
+        f9Title: 'NotchNook Top-Flush & Dual Theme',
+        f9Desc: 'Menempel rata di atas layar (<code>y = 0</code>) dengan sudut <b>concave ears Cairo</b>, compact notch ramping, &amp; morph buka/kecil <b>60 FPS</b>. Klik tombol bulat di samping DND untuk beralih antara <b>Arch Glass</b> dan <b>Mac Dynamic Island (hitam)</b>.',
         perfTitle: '94% lebih ringan. Tetap 100% fitur.',
         perfLede: 'Direwrite penuh ke Native Rust 2024 + GTK4 (<code>GSK_RENDERER=cairo</code>) untuk memangkas beban memori ratusan megabyte dari browser engine.',
         spec1: 'Private Dirty RAM (Live)',
@@ -1996,13 +2071,13 @@
         copyBtn: 'Salin',
         copiedBtn: 'Tersalin ✓',
         faqTitle: 'Pertanyaan Umum (FAQ)',
-        faqLede: 'Hal penting seputar arsitektur baru Native GTK4, QR Wi-Fi, Capture, Tab Clip, dan Power Mode.',
+        faqLede: 'Hal penting seputar arsitektur Native GTK4, dual tema NotchNook, QR Wi-Fi, Rekam Layar, Tab Clip, dan Power Mode.',
         faq1Q: 'Kenapa v2 pindah dari Tauri/WebKit ke Native Rust + GTK4?',
         faq1A: 'WebKitGTK memuat engine browser penuh (~722 MB RSS) bahkan saat idle. Dengan rewrite native Rust + GTK4 + Cairo (<code>GSK_RENDERER=cairo</code>), konsumsi RAM turun lebih dari 94% menjadi hanya <b>~22 MB Private Dirty / ~40 MB PSS</b> dengan fitur yang justru lebih lengkap.',
         faq2Q: 'Bagaimana cara kerja Scan QR Wi-Fi dan apakah kameranya aman?',
         faq2A: 'Saat kamu membuka <b>Wi-Fi › Scan QR</b>, aplikasi membaca frame kamera lewat <code>ffmpeg</code> dan mendecode secara lokal di CPU menggunakan crate pure-Rust <code>rqrr</code> (offline). Begitu QR terbaca atau panel ditutup, proses kamera langsung dimatikan dan lampu webcam mati seketika. Kamu juga bisa pilih <b>Scan Layar</b> (<code>maim -s</code>) tanpa menyalakan kamera.',
-        faq3Q: 'Di mana hasil Capture (Screenshot & Rekam Layar), Tasks, dan Jadwal Kuliah disimpan?',
-        faq3A: 'Screenshot PNG otomatis disalin ke clipboard (<code>Ctrl+V</code>) sekaligus disimpan ke <code>~/Pictures/Screenshots/</code>. Hasil rekaman MP4 disimpan di folder pilihanmu (default <code>~/Videos/Recordings</code>, bisa diubah lewat <b>📁 Pilih Folder</b>). Tasks &amp; Jadwal Kuliah tersimpan lokal 100% offline di <code>~/.config/arch-island/</code>.',
+        faq3Q: 'Di mana hasil Rekam Layar, Tasks, dan Jadwal Kuliah disimpan?',
+        faq3A: 'Hasil rekaman MP4 disimpan langsung di folder pilihanmu (default <code>~/Videos/Recordings</code>, bisa diubah lewat <b>📁 Pilih Folder</b> sebelum merekam). Tasks &amp; Jadwal Kuliah tersimpan lokal 100% offline di <code>~/.config/arch-island/</code>, sedangkan preferensi tema di <code>~/.config/arch-island/theme.json</code>.',
         faq4Q: 'Apakah Tab Clip (Riwayat Clipboard) aman & bagaimana kerja Power Mode / Auto-DND?',
         faq4A: '<b>Tab Clip</b> menggunakan listener native GTK4 (0% CPU saat idle) dan menyimpan maksimal <b>15 salinan hanya di RAM</b> — tidak pernah ditulis ke disk sehingga password/token tidak tertinggal setelah reboot. <b>Power Mode</b> memakai <code>powerprofilesctl</code> tanpa perlu <code>sudo</code>, Bluetooth default mati saat boot demi hemat baterai, dan <b>Auto-DND</b> otomatis menyenyapkan popup saat merekam layar atau presentasi proyektor.',
         faq5Q: 'Kenapa menu Display / Proyektor tidak selalu terlihat di Control Center?',
@@ -2015,7 +2090,6 @@
         statusOff: 'Mati',
         airSubOn: 'Mode Pesawat',
         notConnected: 'Tidak terhubung',
-        capSubIdle: 'Screenshot & Rekam',
         recSubActive: 'Sedang merekam...',
         recStopBig: '⏹ Stop & Simpan Rekaman',
         dndActiveLbl: '🔕 DND Aktif',
@@ -2057,14 +2131,6 @@
         clipCopiedToast: '📋 Disalin ulang ke clipboard (Ctrl+V)',
         clipClearedStatus: 'Riwayat clipboard dibersihkan',
         clipClearedToast: '🗑 Riwayat clipboard RAM dibersihkan',
-        ssCopiedStatus: '✓ Disalin (Ctrl+V) & disimpan:',
-        ssNotifTitle: 'Screenshot Disalin & Tersimpan',
-        ssNotifBody: 'Tinggal Ctrl+V • ~/Pictures/Screenshots/',
-        ssTimerStatus: '⏱ Mengambil screenshot dalam {s} detik...',
-        ssTimerToast: '⏱ Timer {s} detik berjalan...',
-        ssAreaLbl: 'Area (maim -s)',
-        ssFullLbl: 'Layar Penuh (maim)',
-        ssDoneToast: 'disalin ke clipboard & ~/Pictures/Screenshots/',
         openFolderToast: '📂 Membuka folder',
         recFolderToast: '📁 Folder simpan diubah ke',
         recStartToast: '🔴 Merekam',
@@ -2106,7 +2172,7 @@
       },
       en: {
         docTitle: 'Arch-dinamic v2 — Native Rust + GTK4 Dynamic Island for Arch Linux & i3wm',
-        docDesc: 'Arch-dinamic turns the top edge of Arch Linux & i3wm into an ultra-lightweight native Rust + GTK4 Dynamic Island (~22–40 MB RAM) with Fedora-style Control Center, Audio Output Switcher, Night Light, Caffeine, Auto-DND, Power Mode, Unified Capture (Screenshot + MP4 Recorder), Wi-Fi QR Share/Scan, Music + Synced Lyrics, Tasks, Class Schedule, and Clip Tab.',
+        docDesc: 'Arch-dinamic turns the top edge of Arch Linux & i3wm into an ultra-lightweight native Rust + GTK4 Dynamic Island (~22–40 MB RAM) with a NotchNook top-flush silhouette, dual Arch Glass & Mac Dynamic Island themes, Fedora-style Control Center, Audio Output Switcher, Night Light, Caffeine, Auto-DND, Power Mode, H.264 MP4 Screen Recorder, Wi-Fi QR Share/Scan, Music + Synced Lyrics, Tasks, Class Schedule, and Clip Tab.',
         notchTitle: 'Click to try the interactive simulator',
         navSim: 'Simulator',
         navFeatures: 'Features',
@@ -2115,11 +2181,11 @@
         navFaq: 'FAQ',
         heroBadge: 'v2.0 Native Rust + GTK4 • Only ~22–40 MB RAM',
         heroH1: 'The top of your screen, <span class="gradient-text">alive &amp; native.</span>',
-        heroLede: '<b>Arch-dinamic</b> now runs on an ultra-lightweight <b>Native Rust + GTK4 + Cairo</b> architecture for Arch Linux &amp; i3wm. Complete with Fedora-style Quick Settings, <b>Audio Output Switcher</b>, <b>Night Light, Caffeine &amp; Auto-DND</b>, <b>Power Mode</b>, <b>Capture (Screenshot + MP4 Recorder)</b>, <b>Wi-Fi QR Share/Scan</b>, <b>Music + Synced Lyrics</b>, <b>Tasks</b>, <b>Classes</b>, and a dedicated <b>📋 Clip</b> tab.',
+        heroLede: '<b>Arch-dinamic</b> now runs on an ultra-lightweight <b>Native Rust + GTK4 + Cairo</b> architecture for Arch Linux &amp; i3wm. Featuring a top-flush <b>NotchNook</b> silhouette with concave ears, dual <b>Arch Glass &amp; Mac Dynamic Island</b> themes, Fedora-style Quick Settings, <b>Audio Output Switcher</b>, <b>Night Light, Caffeine &amp; Auto-DND</b>, <b>Power Mode</b>, <b>MP4 Screen Recorder</b>, <b>Wi-Fi QR Share/Scan</b>, <b>Music + Synced Lyrics</b>, <b>Tasks</b>, <b>Classes</b>, and a dedicated <b>📋 Clip</b> tab.',
         ctaDownload: 'Download Native GTK4 on GitHub',
         ctaSim: '▶ Try Interactive Simulator',
         ctaSub: 'Free • Open Source (MIT) • 94% Lower RAM vs WebKit/Electron',
-        frameHint: 'arch-island native simulator • Try ←/→ arrows, P key, Night Light, Power Mode, Audio ▾, Capture & Clip tab!',
+        frameHint: 'arch-island native simulator • Try ←/→ arrows, P key, Mac theme (●), Night Light, Power Mode, Recorder & Clip tab!',
         btnSimWa: '💬 Simulate WA Notif',
         projPlug: '📽 Plug Projector',
         projUnplug: '📽 Unplug Projector',
@@ -2149,15 +2215,17 @@
         qrSimBtn: '⚡ Simulate QR Detected',
         btSubTitle: 'Bluetooth Devices',
         audioSubTitle: 'Audio Output',
-        capTabRec: '⏺ Record',
-        capFolderTip: 'Open Output Folder',
-        ssHint: 'Auto-copied to clipboard (Ctrl+V) & saved as PNG',
-        ssDelayCap: 'Timer Delay:',
-        ssDelay0: '⚡ Instant',
-        ssDelay3: '⏱ 3 Secs',
-        ssBtnArea: '✂ Area Screenshot',
-        ssBtnFull: '🖥 Fullscreen',
-        ssOpenDir: '📂 Open ~/Pictures/Screenshots',
+        recTitle: 'Screen Record',
+        recSubIdle: 'Ready to record',
+        recTip: 'Screen Recorder Settings',
+        recSubTitle: '⏺ Screen Record',
+        recOpenDirTip: 'Open Recordings Folder',
+        themeMacTip: 'Switch to Mac Dynamic Island (black) theme',
+        themeGlassTip: 'Switch to Arch Glass theme',
+        themeBtnMac: '● Mac Black',
+        themeBtnGlass: '● Arch Glass',
+        themeMacToast: '● Theme switched to Mac Dynamic Island (black) — saved',
+        themeGlassToast: '● Theme switched to Arch Glass — saved',
         recFolderCap: 'Save Folder',
         recPickDir: '📁 Pick Folder',
         recAudioCap: 'Audio Source',
@@ -2195,8 +2263,8 @@
         f1Desc: 'Unified borderless Quick Settings pills for <b>Arch Network / Wi-Fi</b> (official Arch logo), battery-friendly Bluetooth (off by default), <b>1-click Audio Output Switcher (`▾`)</b> via <code>pactl</code>, and an inline <b>Power Mode</b> bar (<code>Saver | Balanced | Performance</code> via <code>powerprofilesctl</code>).',
         f2Title: 'Night Light, Caffeine & Auto-DND',
         f2Desc: 'Sleek 3-chip bar: <b>Night Light</b> warm screen filter (<code>xrandr --gamma</code>), <b>Caffeine</b> keep-awake via <code>systemd-inhibit</code> + XCB screensaver reset, and <b>Do Not Disturb</b> that auto-enables while recording or presenting on a projector (with <code>🔕</code>/<code>☕</code>/<code>🌿</code> notch pills).',
-        f3Title: 'Unified Capture: Quick Screenshot & MP4 Recorder',
-        f3Desc: 'One 2-tab menu for <b>Quick Screenshot</b> (Area <code>maim -s</code> &amp; Fullscreen, 3s timer, auto-copied to clipboard <code>Ctrl+V</code> + saved PNG) and <b>H.264 MP4 Screen Recording</b> (custom save folder, System/Mic/Both audio, 30/60 FPS, live red notch timer).',
+        f3Title: 'H.264 MP4 Screen Recorder',
+        f3Desc: 'Focused, clutter-free <b>MP4 Screen Recorder</b> (Fullscreen or Region): pick your save folder before recording, audio source (<b>None / System / Mic / Both</b>), <b>30/60 FPS</b>, <b>Auto-DND</b>, and a live red notch timer.',
         f4Title: '2-Way Wi-Fi QR Share & Scan',
         f4Desc: 'Share your active Wi-Fi as a scannable QR code (<code>nmcli</code> + <code>qrencode</code>), or scan any QR via <b>live laptop webcam</b> (<code>ffmpeg</code> + pure-Rust <code>rqrr</code>) or screen region drag (<code>maim</code>) with instant auto-connect.',
         f5Title: 'Clip Tab — Mini Clipboard History',
@@ -2207,8 +2275,8 @@
         f7Desc: 'Interactive <code>104×104</code> center-cropped album art: hover reveals the <b>🎤 Lyrics</b> overlay, click smoothly expands live auto-scrolling lyrics (<code>lrclib.net</code>) where every line is clickable to seek.',
         f8Title: 'Tasks, Classes, Click-to-Tab Notifs & Full Arrows',
         f8Desc: 'TodoList (hourly reminder), Class Schedule (H-1 20:00 alerts), WhatsApp/browser click-to-tab via <code>dunstctl</code>, plus direct keyboard loop <b>Controls ↔ Music ↔ Tasks ↔ Classes ↔ Clip ↔ Power</b> (<code>←</code>/<code>→</code>/<code>P</code>/<code>Esc</code>).',
-        f9Title: 'Native Rust + GTK4 + Cairo',
-        f9Desc: 'Zero WebKitGTK or Electron bloat. Powered by <code>GSK_RENDERER=cairo</code>, dynamic content-fit width &amp; height on every tab/subpage, single-instance locking, and seamless i3wm autostart on boot.',
+        f9Title: 'NotchNook Top-Flush & Dual Themes',
+        f9Desc: 'Sits flush at the top edge (<code>y = 0</code>) with inverted <b>Cairo concave ears</b>, a slimmer compact notch, &amp; <b>60 FPS</b> two-way expand/shrink morph. Click the dot beside DND to toggle between <b>Arch Glass</b> and <b>Mac Dynamic Island (black)</b>.',
         perfTitle: '94% lighter. Still 100% of the features.',
         perfLede: 'Rewritten from scratch in Native Rust 2024 + GTK4 (<code>GSK_RENDERER=cairo</code>) to eliminate hundreds of megabytes of browser-engine overhead.',
         spec1: 'Private Dirty RAM (Live)',
@@ -2225,13 +2293,13 @@
         copyBtn: 'Copy',
         copiedBtn: 'Copied ✓',
         faqTitle: 'Frequently Asked Questions',
-        faqLede: 'Key details about the Native GTK4 architecture, Wi-Fi QR, Capture, Clip Tab, and Power Mode.',
+        faqLede: 'Key details about the Native GTK4 architecture, dual NotchNook themes, Wi-Fi QR, Screen Recorder, Clip Tab, and Power Mode.',
         faq1Q: 'Why did v2 migrate from Tauri/WebKit to Native Rust + GTK4?',
         faq1A: 'WebKitGTK loads a full browser engine (~722 MB RSS) even while idle. Rewriting natively in Rust + GTK4 + Cairo (<code>GSK_RENDERER=cairo</code>) cut RAM usage by over 94% down to <b>~22 MB Private Dirty / ~40 MB PSS</b> while adding even more features.',
         faq2Q: 'How does Wi-Fi QR Scan work and is the webcam safe?',
         faq2A: 'Opening <b>Wi-Fi › Scan QR</b> reads frames locally via <code>ffmpeg</code> and decodes offline on CPU with pure-Rust <code>rqrr</code>. The moment a QR is decoded or the panel closes, the camera process terminates and the webcam LED turns off immediately. You can also use <b>Scan Screen</b> (<code>maim -s</code>) without touching the webcam.',
-        faq3Q: 'Where are Capture files (Screenshots & Recordings), Tasks, and Classes saved?',
-        faq3A: 'PNG screenshots are copied straight to clipboard (<code>Ctrl+V</code>) and saved to <code>~/Pictures/Screenshots/</code>. MP4 recordings go to your chosen folder (default <code>~/Videos/Recordings</code>, changeable via <b>📁 Pick Folder</b>). Tasks &amp; Classes live 100% offline in <code>~/.config/arch-island/</code>.',
+        faq3Q: 'Where are Screen Recordings, Tasks, and Classes saved?',
+        faq3A: 'MP4 recordings are saved straight to your chosen folder (default <code>~/Videos/Recordings</code>, changeable via <b>📁 Pick Folder</b> before recording). Tasks &amp; Classes live 100% offline in <code>~/.config/arch-island/</code>, and theme preference is stored in <code>~/.config/arch-island/theme.json</code>.',
         faq4Q: 'Is the Clip Tab (Clipboard History) private & how do Power Mode / Auto-DND work?',
         faq4A: '<b>Clip Tab</b> uses a native GTK4 listener (0% idle CPU) and stores up to <b>15 items in RAM only</b> — never written to disk, so sensitive passwords/tokens vanish on reboot. <b>Power Mode</b> runs <code>powerprofilesctl</code> without <code>sudo</code>, Bluetooth defaults to off on boot to save battery, and <b>Auto-DND</b> silences popups while recording or presenting.',
         faq5Q: 'Why is the Display / Projector banner not always visible in Control Center?',
@@ -2244,7 +2312,6 @@
         statusOff: 'Off',
         airSubOn: 'Airplane Mode',
         notConnected: 'Disconnected',
-        capSubIdle: 'Screenshot & Record',
         recSubActive: 'Recording...',
         recStopBig: '⏹ Stop & Save Recording',
         dndActiveLbl: '🔕 DND On',
@@ -2286,14 +2353,6 @@
         clipCopiedToast: '📋 Re-copied to clipboard (Ctrl+V)',
         clipClearedStatus: 'Clipboard history cleared',
         clipClearedToast: '🗑 RAM clipboard history cleared',
-        ssCopiedStatus: '✓ Copied (Ctrl+V) & saved:',
-        ssNotifTitle: 'Screenshot Copied & Saved',
-        ssNotifBody: 'Ready to Ctrl+V • ~/Pictures/Screenshots/',
-        ssTimerStatus: '⏱ Taking screenshot in {s} secs...',
-        ssTimerToast: '⏱ {s}-second timer running...',
-        ssAreaLbl: 'Area (maim -s)',
-        ssFullLbl: 'Fullscreen (maim)',
-        ssDoneToast: 'copied to clipboard & ~/Pictures/Screenshots/',
         openFolderToast: '📂 Opening folder',
         recFolderToast: '📁 Save folder changed to',
         recStartToast: '🔴 Recording',
@@ -2372,10 +2431,9 @@
       powerProfile: 'balanced',
       projectorPlugged: false,
       displayModeKey: 'mirror',
+      macTheme: false,
       volMuted: false,
       micMuted: false,
-      captureTab: 'ss',
-      ssDelay: 0,
       recording: false,
       recSecs: 0,
       recFolderIdx: 0,
@@ -2571,16 +2629,19 @@
       }
     }
 
-    /* Card Size Morph */
+    /* Card Size Morph — Top-Flush NotchNook (Compact ↔ Expanded share y = 0) */
     function syncCardSize() {
       const card = document.getElementById('island-card');
+      const compact = document.getElementById('sim-compact');
+      const notifOpen = simState.notifCountdown > 0;
       card.classList.remove('size-controls', 'size-music', 'size-lyrics', 'size-tasks', 'size-kuliah', 'size-clip');
       if (simState.tab === 'music') {
         card.classList.add(simState.lyricsOpen ? 'size-lyrics' : 'size-music');
       } else {
         card.classList.add('size-' + simState.tab);
       }
-      card.classList.toggle('collapsed', !simState.expanded);
+      card.classList.toggle('collapsed', !simState.expanded || notifOpen);
+      if (compact) compact.classList.toggle('hidden', simState.expanded || notifOpen);
     }
 
     function setTab(tabName) {
@@ -2690,7 +2751,6 @@
       if (sub === 'wifi') renderWifiList();
       if (sub === 'bt') renderBtList();
       if (sub === 'audio') renderAudioList();
-      if (sub === 'recorder' && simState.recording) setCaptureTab('rec');
       if (sub === 'qr-share') {
         document.getElementById('qrs-ssid').textContent = simState.wifiOn ? simState.ssid : t('notConnected');
         simState.qrPassShown = false;
@@ -2741,7 +2801,7 @@
       ap.classList.toggle('active-amber', simState.airplane);
       document.getElementById('air-sub').textContent = simState.airplane ? t('statusOn') : t('statusOff');
 
-      // Capture (Screenshot + Screen Recorder)
+      // Screen Recorder (Rekam Layar)
       const rp = document.getElementById('pill-rec');
       const scRec = document.getElementById('sc-rec-pill');
       const hdrRec = document.getElementById('hdr-rec');
@@ -2761,9 +2821,9 @@
         hdrRec.classList.add('on');
       } else {
         rp.classList.remove('active-red');
-        document.getElementById('rec-ico').textContent = '📷';
-        document.getElementById('rec-title').textContent = 'Capture';
-        document.getElementById('rec-sub').textContent = t('capSubIdle');
+        document.getElementById('rec-ico').textContent = '⏺';
+        document.getElementById('rec-title').textContent = t('recTitle');
+        document.getElementById('rec-sub').textContent = t('recSubIdle');
         document.getElementById('rec-start-row').style.display = 'grid';
         document.getElementById('rec-stop-big').style.display = 'none';
         scRec.classList.remove('on');
@@ -2805,6 +2865,20 @@
           el.classList.add('on', 'amber');
         }
       });
+
+      // Theme Toggle Dot (Arch Glass <-> Mac Dynamic Island)
+      const stage = document.getElementById('desktop-stage');
+      const themeDot = document.getElementById('btn-theme-dot');
+      const themeBtn = document.getElementById('btn-sim-theme');
+      if (stage) stage.classList.toggle('mac-theme', simState.macTheme);
+      if (themeDot) {
+        themeDot.classList.toggle('mac-active', simState.macTheme);
+        themeDot.title = simState.macTheme ? t('themeGlassTip') : t('themeMacTip');
+      }
+      if (themeBtn) {
+        themeBtn.classList.toggle('active', simState.macTheme);
+        themeBtn.textContent = simState.macTheme ? t('themeBtnGlass') : t('themeBtnMac');
+      }
 
       // Conditional Display / Proyektor Banner
       const db = document.getElementById('disp-banner');
@@ -2856,6 +2930,12 @@
       syncControlPills();
       showToast(simState.autoDnd ? t('autoDndOnToast') : t('autoDndOffToast'));
     }
+    function toggleMacTheme() {
+      simState.macTheme = !simState.macTheme;
+      try { localStorage.setItem('arch_dinamic_mac_theme', simState.macTheme ? '1' : '0'); } catch (_) {}
+      syncControlPills();
+      showToast(simState.macTheme ? t('themeMacToast') : t('themeGlassToast'));
+    }
     function setPowerProfile(prof) {
       simState.powerProfile = prof;
       syncControlPills();
@@ -2881,46 +2961,9 @@
       showToast(`${t('audioSwitchToast')} ${simState.audioSinks[idx].name}`);
     }
 
-    /* Capture (Screenshot + Screen Recorder) Helpers */
-    function setCaptureTab(tab) {
-      simState.captureTab = tab;
-      document.getElementById('cap-tab-ss').classList.toggle('active', tab === 'ss');
-      document.getElementById('cap-tab-rec').classList.toggle('active', tab === 'rec');
-      document.getElementById('cap-pane-ss').style.display = tab === 'ss' ? 'flex' : 'none';
-      document.getElementById('cap-pane-rec').style.display = tab === 'rec' ? 'flex' : 'none';
-    }
-    function openCaptureFolder(forceSs) {
-      if (forceSs || simState.captureTab === 'ss') {
-        showToast(`${t('openFolderToast')} ~/Pictures/Screenshots`);
-      } else {
-        showToast(`${t('openFolderToast')} ${simState.recFolder}`);
-      }
-    }
-    function setSsDelay(sec) {
-      simState.ssDelay = sec;
-      document.getElementById('ss-d0').classList.toggle('active', sec === 0);
-      document.getElementById('ss-d3').classList.toggle('active', sec === 3);
-    }
-    function takeSimScreenshot(isArea) {
-      const st = document.getElementById('ss-status');
-      const runShot = () => {
-        const flash = document.getElementById('shutter-flash');
-        flash.classList.add('flash');
-        setTimeout(() => flash.classList.remove('flash'), 170);
-        const now = new Date();
-        const ts = String(now.getHours()).padStart(2, '0') + String(now.getMinutes()).padStart(2, '0') + String(now.getSeconds()).padStart(2, '0');
-        const fname = `arch-ss-${ts}.png`;
-        st.textContent = `${t('ssCopiedStatus')} ${fname}`;
-        pushNotif(t('ssNotifTitle'), `${t('ssNotifBody')}${fname}`, 'Capture', 'info', '📷');
-        showToast(`📷 ${isArea ? t('ssAreaLbl') : t('ssFullLbl')} ${t('ssDoneToast')}${fname}`);
-      };
-      if (simState.ssDelay > 0) {
-        st.textContent = t('ssTimerStatus').replace('{s}', simState.ssDelay);
-        showToast(t('ssTimerToast').replace('{s}', simState.ssDelay));
-        setTimeout(runShot, 900);
-      } else {
-        runShot();
-      }
+    /* Screen Recorder Folder Helper */
+    function openRecFolder() {
+      showToast(`${t('openFolderToast')} ${simState.recFolder}`);
     }
 
     /* Tab 5: Mini Clipboard History Simulator */
@@ -3185,6 +3228,7 @@
 
       clearInterval(simState.notifTimer);
       simState.notifCountdown = 50;
+      syncCardSize();
       prog.style.width = '100%';
       simState.notifTimer = setInterval(() => {
         simState.notifCountdown -= 1;
@@ -3203,8 +3247,9 @@
     function dismissNotif(e) {
       if (e) e.stopPropagation();
       clearInterval(simState.notifTimer);
+      simState.notifCountdown = 0;
       document.getElementById('sim-compact-notif').classList.add('hidden');
-      document.getElementById('sim-compact').classList.remove('hidden');
+      syncCardSize();
     }
     function focusSpotifyToast() {
       showToast(t('spotifyToast'));
@@ -3514,6 +3559,7 @@
     /* Boot */
     let savedLang = 'id';
     try { savedLang = localStorage.getItem('arch_dinamic_lang') || 'id'; } catch (_) {}
+    try { simState.macTheme = localStorage.getItem('arch_dinamic_mac_theme') === '1'; } catch (_) {}
     setLang(savedLang, true);
     updateSliders();
     syncCardSize();
