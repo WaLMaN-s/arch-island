@@ -43,6 +43,10 @@ pub struct MusicView {
     lyr_play_btn: Button,
     // Internal state
     is_lyrics_maximized: Rc<RefCell<bool>>,
+    is_lyrics_open: Rc<RefCell<bool>>,
+    is_playing: Rc<RefCell<bool>>,
+    last_pos_sec: Rc<RefCell<f64>>,
+    sync_offset_sec: Rc<RefCell<f64>>,
     updating_seek: Rc<RefCell<bool>>,
     last_track_key: Rc<RefCell<String>>,
     last_art_url: Rc<RefCell<String>>,
@@ -51,6 +55,93 @@ pub struct MusicView {
     last_active_idx: Rc<RefCell<Option<usize>>>,
     current_player: Rc<RefCell<Option<String>>>,
     current_duration: Rc<RefCell<f64>>,
+}
+
+fn lyrics_offset_path() -> std::path::PathBuf {
+    let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
+    std::path::PathBuf::from(home)
+        .join(".config")
+        .join("arch-island")
+        .join("lyrics_offset.json")
+}
+
+fn load_lyrics_offset() -> f64 {
+    let p = lyrics_offset_path();
+    std::fs::read_to_string(p)
+        .ok()
+        .and_then(|s| serde_json::from_str::<f64>(s.trim()).ok())
+        .filter(|v| v.is_finite())
+        .map(|v| v.clamp(-10.0, 10.0))
+        .unwrap_or(0.0)
+}
+
+fn save_lyrics_offset(offset: f64) {
+    let p = lyrics_offset_path();
+    if let Some(parent) = p.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(p, format!("{:.2}", offset.clamp(-10.0, 10.0)));
+}
+
+fn fmt_offset(sec: f64) -> String {
+    if sec.abs() < 0.01 {
+        "0.0s".into()
+    } else {
+        format!("{:+.1}s", sec)
+    }
+}
+
+fn sync_active_lyric(
+    pos_sec: f64,
+    offset_sec: f64,
+    lyrics_opt: &Option<LyricsResult>,
+    lyric_buttons: &[Button],
+    last_active_idx: &Rc<RefCell<Option<usize>>>,
+    lyr_scroll: &ScrolledWindow,
+    lyrics_box: &GtkBox,
+) {
+    let Some(ref lyr) = *lyrics_opt else {
+        return;
+    };
+    if lyr.synced.is_empty() {
+        return;
+    }
+    let effective_pos = (pos_sec + offset_sec).max(0.0);
+    let mut active_idx: Option<usize> = None;
+    for (i, line) in lyr.synced.iter().enumerate() {
+        if line.time <= effective_pos {
+            active_idx = Some(i);
+        } else {
+            break;
+        }
+    }
+    if *last_active_idx.borrow() != active_idx {
+        *last_active_idx.borrow_mut() = active_idx;
+        for (i, b) in lyric_buttons.iter().enumerate() {
+            b.remove_css_class("active");
+            b.remove_css_class("past");
+            if Some(i) == active_idx {
+                b.add_css_class("active");
+            } else if let Some(ai) = active_idx {
+                if i < ai {
+                    b.add_css_class("past");
+                }
+            }
+        }
+        if let Some(ai) = active_idx {
+            if let Some(active_btn) = lyric_buttons.get(ai) {
+                let adj = lyr_scroll.vadjustment();
+                let page = adj.page_size();
+                if let Some(bounds) = active_btn.compute_bounds(lyrics_box) {
+                    if page > 0.0 {
+                        let target_y = (bounds.y() as f64) - (page * 0.36);
+                        let clamped = target_y.clamp(0.0, (adj.upper() - page).max(0.0));
+                        adj.set_value(clamped);
+                    }
+                }
+            }
+        }
+    }
 }
 
 fn fmt_time(sec: f64) -> String {
@@ -242,6 +333,10 @@ impl MusicView {
 
         let updating_seek = Rc::new(RefCell::new(false));
         let is_lyrics_maximized = Rc::new(RefCell::new(false));
+        let is_lyrics_open = Rc::new(RefCell::new(false));
+        let is_playing = Rc::new(RefCell::new(false));
+        let last_pos_sec = Rc::new(RefCell::new(0.0f64));
+        let sync_offset_sec = Rc::new(RefCell::new(load_lyrics_offset()));
         let last_track_key = Rc::new(RefCell::new(String::new()));
         let last_art_url = Rc::new(RefCell::new(String::new()));
         let current_lyrics: Rc<RefCell<Option<LyricsResult>>> = Rc::new(RefCell::new(None));
@@ -340,7 +435,9 @@ impl MusicView {
         {
             let st = stack.clone();
             let cb = on_lyrics_toggle.clone();
+            let lo = is_lyrics_open.clone();
             art_click.connect_released(move |_, _, _, _| {
+                *lo.borrow_mut() = true;
                 st.set_visible_child_name("lyrics");
                 cb(true);
             });
@@ -553,6 +650,26 @@ impl MusicView {
         lyr_mini_row.set_valign(Align::Center);
         let lyr_time_lbl = Label::new(Some("0:00 / 0:00"));
         lyr_time_lbl.add_css_class("sub-label");
+
+        // Compact lyric sync offset controls (tap − to delay lyrics when too fast)
+        let sync_box = GtkBox::new(Orientation::Horizontal, 2);
+        sync_box.set_margin_start(8);
+        let sync_minus = Button::with_label("−");
+        sync_minus.add_css_class("pill-btn");
+        sync_minus.set_tooltip_text(Some("Mundurkan lirik 0.5 detik (jika kecepatan)"));
+        sync_minus.set_cursor_from_name(Some("pointer"));
+        let sync_val_btn = Button::with_label(&fmt_offset(*sync_offset_sec.borrow()));
+        sync_val_btn.add_css_class("pill-btn");
+        sync_val_btn.set_tooltip_text(Some("Offset sinkronisasi lirik (klik untuk reset ke 0.0s)"));
+        sync_val_btn.set_cursor_from_name(Some("pointer"));
+        let sync_plus = Button::with_label("+");
+        sync_plus.add_css_class("pill-btn");
+        sync_plus.set_tooltip_text(Some("Majukan lirik 0.5 detik (jika telat)"));
+        sync_plus.set_cursor_from_name(Some("pointer"));
+        sync_box.append(&sync_minus);
+        sync_box.append(&sync_val_btn);
+        sync_box.append(&sync_plus);
+
         let lyr_sp = GtkBox::new(Orientation::Horizontal, 0);
         lyr_sp.set_hexpand(true);
         let lyr_prev = Button::with_label("⏮");
@@ -563,10 +680,121 @@ impl MusicView {
         lyr_next.add_css_class("icon-btn");
 
         lyr_mini_row.append(&lyr_time_lbl);
+        lyr_mini_row.append(&sync_box);
         lyr_mini_row.append(&lyr_sp);
         lyr_mini_row.append(&lyr_prev);
         lyr_mini_row.append(&lyr_play_btn);
         lyr_mini_row.append(&lyr_next);
+
+        for (btn, delta) in [(&sync_minus, -0.5f64), (&sync_plus, 0.5f64)] {
+            let off = sync_offset_sec.clone();
+            let vbtn = sync_val_btn.clone();
+            let lp = last_pos_sec.clone();
+            let clyr = current_lyrics.clone();
+            let lbtns = lyric_buttons.clone();
+            let lidx = last_active_idx.clone();
+            let lsc = lyr_scroll.clone();
+            let lbox = lyrics_box.clone();
+            btn.connect_clicked(move |_| {
+                let next = (*off.borrow() + delta).clamp(-10.0, 10.0);
+                *off.borrow_mut() = next;
+                save_lyrics_offset(next);
+                vbtn.set_label(&fmt_offset(next));
+                sync_active_lyric(
+                    *lp.borrow(),
+                    next,
+                    &clyr.borrow(),
+                    &lbtns.borrow(),
+                    &lidx,
+                    &lsc,
+                    &lbox,
+                );
+            });
+        }
+        {
+            let off = sync_offset_sec.clone();
+            let vbtn = sync_val_btn.clone();
+            let lp = last_pos_sec.clone();
+            let clyr = current_lyrics.clone();
+            let lbtns = lyric_buttons.clone();
+            let lidx = last_active_idx.clone();
+            let lsc = lyr_scroll.clone();
+            let lbox = lyrics_box.clone();
+            sync_val_btn.connect_clicked(move |_| {
+                *off.borrow_mut() = 0.0;
+                save_lyrics_offset(0.0);
+                vbtn.set_label("0.0s");
+                sync_active_lyric(
+                    *lp.borrow(),
+                    0.0,
+                    &clyr.borrow(),
+                    &lbtns.borrow(),
+                    &lidx,
+                    &lsc,
+                    &lbox,
+                );
+            });
+        }
+
+        // Fast 220ms position ticker ONLY while lyrics view is open and playing (0% CPU otherwise!)
+        {
+            let lo = is_lyrics_open.clone();
+            let playing = is_playing.clone();
+            let lp = last_pos_sec.clone();
+            let off = sync_offset_sec.clone();
+            let clyr = current_lyrics.clone();
+            let lbtns = lyric_buttons.clone();
+            let lidx = last_active_idx.clone();
+            let lsc = lyr_scroll.clone();
+            let lbox = lyrics_box.clone();
+            let ltl = lyr_time_lbl.clone();
+            let cdur = current_duration.clone();
+            let busy = Rc::new(RefCell::new(false));
+            glib::timeout_add_local(std::time::Duration::from_millis(220), move || {
+                if !*lo.borrow() || !*playing.borrow() || *busy.borrow() {
+                    return glib::ControlFlow::Continue;
+                }
+                if clyr.borrow().as_ref().map(|r| r.synced.is_empty()).unwrap_or(true) {
+                    return glib::ControlFlow::Continue;
+                }
+                *busy.borrow_mut() = true;
+                let (tx, rx) = std::sync::mpsc::channel();
+                std::thread::spawn(move || {
+                    let _ = tx.send(mpris::get_position_sec());
+                });
+                let busy2 = busy.clone();
+                let lp2 = lp.clone();
+                let off2 = off.clone();
+                let clyr2 = clyr.clone();
+                let lbtns2 = lbtns.clone();
+                let lidx2 = lidx.clone();
+                let lsc2 = lsc.clone();
+                let lbox2 = lbox.clone();
+                let ltl2 = ltl.clone();
+                let cdur2 = cdur.clone();
+                glib::timeout_add_local(std::time::Duration::from_millis(40), move || {
+                    if let Ok(pos_opt) = rx.try_recv() {
+                        *busy2.borrow_mut() = false;
+                        if let Some(pos) = pos_opt {
+                            *lp2.borrow_mut() = pos;
+                            ltl2.set_text(&format!("{} / {}", fmt_time(pos), fmt_time(*cdur2.borrow())));
+                            sync_active_lyric(
+                                pos,
+                                *off2.borrow(),
+                                &clyr2.borrow(),
+                                &lbtns2.borrow(),
+                                &lidx2,
+                                &lsc2,
+                                &lbox2,
+                            );
+                        }
+                        return glib::ControlFlow::Break;
+                    }
+                    glib::ControlFlow::Continue
+                });
+                glib::ControlFlow::Continue
+            });
+        }
 
         lyr_bottom.append(&lyr_seek_scale);
         lyr_bottom.append(&lyr_mini_row);
@@ -673,6 +901,7 @@ impl MusicView {
         {
             let st = stack.clone();
             let cb = on_lyrics_toggle.clone();
+            let lo = is_lyrics_open.clone();
             let max_flag = is_lyrics_maximized.clone();
             let mbtn = lyr_max_btn.clone();
             let lf = lyrics_frame.clone();
@@ -685,6 +914,7 @@ impl MusicView {
                     lf.remove_css_class("maximized");
                     on_max(false);
                 } else {
+                    *lo.borrow_mut() = false;
                     st.set_visible_child_name("player");
                     cb(false);
                 }
@@ -727,6 +957,10 @@ impl MusicView {
             lyr_time_lbl,
             lyr_play_btn,
             is_lyrics_maximized,
+            is_lyrics_open,
+            is_playing,
+            last_pos_sec,
+            sync_offset_sec,
             updating_seek,
             last_track_key,
             last_art_url,
@@ -746,12 +980,14 @@ impl MusicView {
     }
 
     pub fn close_lyrics(&self) {
+        *self.is_lyrics_open.borrow_mut() = false;
         self.exit_lyrics_maximize();
         self.stack.set_visible_child_name("player");
     }
 
     pub fn update(&self, data: &AppData) {
         let Some(ref m) = data.media else {
+            *self.is_playing.borrow_mut() = false;
             self.title_lbl.set_text("No Media Playing");
             self.artist_lbl.set_text("Buka Spotify, Firefox, MPV, atau VLC");
             self.player_lbl.set_text("MPRIS");
@@ -767,6 +1003,7 @@ impl MusicView {
 
         *self.current_player.borrow_mut() = Some(m.player.clone());
         *self.current_duration.borrow_mut() = m.duration_sec;
+        *self.last_pos_sec.borrow_mut() = m.position_sec;
 
         self.title_lbl.set_text(&m.title);
         self.artist_lbl.set_text(&m.artist);
@@ -775,6 +1012,7 @@ impl MusicView {
         self.lyr_open_btn.set_label(&format!("↗ {}", m.player));
 
         let is_playing = m.status == "Playing";
+        *self.is_playing.borrow_mut() = is_playing;
         self.status_lbl.set_text(&m.status);
         self.status_lbl.remove_css_class("music-status-playing");
         self.status_lbl.remove_css_class("music-status-paused");
@@ -869,9 +1107,10 @@ impl MusicView {
 
             let title = m.title.clone();
             let artist = m.artist.clone();
+            let duration_sec = m.duration_sec;
             let (tx, rx) = std::sync::mpsc::channel();
             std::thread::spawn(move || {
-                let _ = tx.send(lyrics::fetch_lyrics(&title, &artist));
+                let _ = tx.send(lyrics::fetch_lyrics(&title, &artist, duration_sec));
             });
 
             let lbox = self.lyrics_box.clone();
@@ -924,46 +1163,14 @@ impl MusicView {
         }
 
         // Highlight active synced lyric line & smoothly auto-scroll to center
-        if let Some(ref lyr) = *self.current_lyrics.borrow() {
-            if !lyr.synced.is_empty() {
-                let mut active_idx: Option<usize> = None;
-                for (i, line) in lyr.synced.iter().enumerate() {
-                    if line.time <= m.position_sec {
-                        active_idx = Some(i);
-                    } else {
-                        break;
-                    }
-                }
-                if *self.last_active_idx.borrow() != active_idx {
-                    *self.last_active_idx.borrow_mut() = active_idx;
-                    let btns = self.lyric_buttons.borrow();
-                    for (i, b) in btns.iter().enumerate() {
-                        b.remove_css_class("active");
-                        b.remove_css_class("past");
-                        if Some(i) == active_idx {
-                            b.add_css_class("active");
-                        } else if let Some(ai) = active_idx {
-                            if i < ai {
-                                b.add_css_class("past");
-                            }
-                        }
-                    }
-
-                    if let Some(ai) = active_idx {
-                        if let Some(active_btn) = btns.get(ai) {
-                            let adj = self.lyr_scroll.vadjustment();
-                            let page = adj.page_size();
-                            if let Some(bounds) = active_btn.compute_bounds(&self.lyrics_box) {
-                                if page > 0.0 {
-                                    let target_y = (bounds.y() as f64) - (page * 0.36);
-                                    let clamped = target_y.clamp(0.0, (adj.upper() - page).max(0.0));
-                                    adj.set_value(clamped);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        sync_active_lyric(
+            m.position_sec,
+            *self.sync_offset_sec.borrow(),
+            &self.current_lyrics.borrow(),
+            &self.lyric_buttons.borrow(),
+            &self.last_active_idx,
+            &self.lyr_scroll,
+            &self.lyrics_box,
+        );
     }
 }

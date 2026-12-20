@@ -193,12 +193,20 @@ pub fn previous() -> Result<(), String> {
     Ok(())
 }
 
-pub fn seek(offset_sec: f64) -> Result<(), String> {
-    let arg = if offset_sec >= 0.0 {
-        format!("{}+", offset_sec)
-    } else {
-        format!("{}-", offset_sec.abs())
-    };
+pub fn get_position_sec() -> Option<f64> {
+    let output = Command::new("playerctl")
+        .arg("position")
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let raw = String::from_utf8_lossy(&output.stdout);
+    raw.trim().parse::<f64>().ok().filter(|v| v.is_finite() && *v >= 0.0)
+}
+
+pub fn seek(target_sec: f64) -> Result<(), String> {
+    let arg = format!("{:.2}", target_sec.max(0.0));
     Command::new("playerctl")
         .args(["position", &arg])
         .spawn()

@@ -555,6 +555,8 @@
     .interactive-card.size-controls { width: 454px; }
     .interactive-card.size-music { width: 432px; }
     .interactive-card.size-lyrics { width: 484px; }
+    .interactive-card.size-lyrics-max { width: min(820px, calc(100% - 36px)); padding: 6px 8px 8px; }
+    .interactive-card.size-lyrics-max .card-topbar { display: none; }
     .interactive-card.size-tasks { width: 432px; }
     .interactive-card.size-kuliah { width: 468px; }
     .interactive-card.size-clip { width: 440px; }
@@ -994,29 +996,66 @@
     .m-btn.play { width: 34px; height: 34px; background: #e2e8f0; color: #0b0d15; font-size: 13px; font-weight: 800; }
     .m-btn.play:hover { background: #fff; }
 
-    /* Synced Lyrics View */
+    /* Synced Lyrics View — ytm-rs Blurred Album Art Backdrop + Half-Screen Mode */
+    .lyrics-backdrop-sim {
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      padding: 10px 12px 9px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .lyrics-bg-layer {
+      position: absolute;
+      inset: -24px;
+      filter: blur(28px) saturate(1.45) brightness(0.62);
+      transform: scale(1.12);
+      z-index: 0;
+      pointer-events: none;
+      transition: background 0.35s ease;
+    }
+    .lyrics-bg-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(8, 10, 18, 0.50) 0%, rgba(8, 10, 18, 0.24) 45%, rgba(5, 6, 10, 0.64) 100%);
+      z-index: 1;
+      pointer-events: none;
+    }
+    .lyrics-fg {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
     .lyrics-scroll {
       height: 218px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;
       padding: 10px 4px; scroll-behavior: smooth;
     }
+    .interactive-card.size-lyrics-max .lyrics-scroll { height: 320px; }
     .lyric-line {
       background: transparent; border: none; border-left: 3px solid transparent;
       border-radius: 9px; padding: 5px 10px; text-align: left; cursor: pointer;
-      font-size: 13.5px; font-weight: 500; color: rgba(203, 213, 225, 0.45);
+      font-size: 13.5px; font-weight: 500; color: rgba(255, 255, 255, 0.58);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
       transition: all 0.2s ease;
     }
-    .lyric-line:hover { background: rgba(255, 255, 255, 0.06); color: rgba(226, 232, 240, 0.85); }
-    .lyric-line.past { color: rgba(203, 213, 225, 0.3); }
+    .lyric-line:hover { background: rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.92); }
+    .lyric-line.past { color: rgba(255, 255, 255, 0.38); }
     .lyric-line.active {
-      background: rgba(56, 189, 248, 0.16);
-      border-left-color: #38bdf8;
+      background: rgba(255, 255, 255, 0.16);
+      border-left-color: #ffffff;
       padding: 8px 12px;
       font-size: 17px; font-weight: 800; color: #fff;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
     }
+    .interactive-card.size-lyrics-max .lyric-line { font-size: 16.5px; padding: 7px 14px; }
+    .interactive-card.size-lyrics-max .lyric-line.active { font-size: 22px; padding: 10px 16px; }
     .lyrics-mini {
-      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
       padding-top: 7px; display: flex; flex-direction: column; gap: 5px;
     }
+    .lyr-sync-grp { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; }
+    .lyr-sync-grp .pill-sm { padding: 2px 6px; font-size: 10px; }
 
     /* ---- TASKS PANE ---- */
     .amber-banner {
@@ -1697,25 +1736,37 @@
                   </div>
                 </div>
 
-                <!-- Synced Lyrics View (opens when Album Art is clicked!) -->
-                <div id="ms-lyrics" style="display:none;flex-direction:column;gap:7px;">
-                  <div class="sub-hdr">
-                    <button class="pill-sm" onclick="toggleLyrics(false)" data-i18n="backBtn">← Kembali</button>
-                    <div style="flex:1;min-width:0;">
-                      <div class="flat-title" id="lyr-song" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Midnight City • M83</div>
-                      <div class="flat-sub" data-i18n="lyricsSub">🎤 Real-time Synced • Klik baris untuk loncat</div>
+                <!-- Synced Lyrics View (ytm-rs blurred album-art backdrop + half-screen expand!) -->
+                <div id="ms-lyrics" class="lyrics-backdrop-sim" style="display:none;">
+                  <div class="lyrics-bg-layer" id="lyrics-bg-layer"></div>
+                  <div class="lyrics-bg-scrim"></div>
+                  <div class="lyrics-fg">
+                    <div class="sub-hdr">
+                      <button class="pill-sm" onclick="onLyricsBack()" data-i18n="backBtn">← Kembali</button>
+                      <div style="flex:1;min-width:0;">
+                        <div class="flat-title" id="lyr-song" style="color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Midnight City • M83</div>
+                        <div class="flat-sub" style="color:rgba(255,255,255,0.78);" data-i18n="lyricsSub">🎤 Real-time Synced • Klik baris untuk loncat</div>
+                      </div>
+                      <button class="pill-sm" id="btn-lyr-max" onclick="toggleLyricsMax()" data-i18n-title="lyrMaxTip" title="Perbesar lirik setengah layar">⛶</button>
+                      <button class="pill-sm active" onclick="focusSpotifyToast()">↗ Spotify</button>
                     </div>
-                    <button class="pill-sm active" onclick="focusSpotifyToast()">↗ Spotify</button>
-                  </div>
-                  <div class="lyrics-scroll" id="lyrics-list"></div>
-                  <div class="lyrics-mini">
-                    <input type="range" min="0" max="100" value="24" class="sl-range" id="lyr-seek" oninput="seekMusic(this.value)" />
-                    <div style="display:flex;align-items:center;justify-content:space-between;">
-                      <span class="flat-sub" id="lyr-time" style="font-family:var(--mono);">0:58 / 4:03</span>
-                      <div style="display:flex;gap:8px;align-items:center;">
-                        <button class="m-btn" onclick="stepTrack(-1)">⏮</button>
-                        <button class="m-btn play" id="lyr-play-btn" onclick="togglePlay()">⏸</button>
-                        <button class="m-btn" onclick="stepTrack(1)">⏭</button>
+                    <div class="lyrics-scroll" id="lyrics-list"></div>
+                    <div class="lyrics-mini">
+                      <input type="range" min="0" max="100" value="24" class="sl-range" id="lyr-seek" oninput="seekMusic(this.value)" />
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                        <div style="display:flex;align-items:center;min-width:0;">
+                          <span class="flat-sub" id="lyr-time" style="color:rgba(255,255,255,0.82);font-family:var(--mono);">0:58 / 4:03</span>
+                          <span class="lyr-sync-grp">
+                            <button class="pill-sm" onclick="nudgeLyricsOffset(-0.5)" data-i18n-title="lyrDelayTip" title="Mundurkan lirik 0.5s (jika kecepatan)">−</button>
+                            <button class="pill-sm" id="lyr-offset-lbl" onclick="resetLyricsOffset()" data-i18n-title="lyrResetTip" title="Reset offset sinkronisasi ke 0.0s">0.0s</button>
+                            <button class="pill-sm" onclick="nudgeLyricsOffset(0.5)" data-i18n-title="lyrAdvTip" title="Majukan lirik 0.5s (jika telat)">+</button>
+                          </span>
+                        </div>
+                        <div style="display:flex;gap:8px;align-items:center;">
+                          <button class="m-btn" onclick="stepTrack(-1)">⏮</button>
+                          <button class="m-btn play" id="lyr-play-btn" onclick="togglePlay()">⏸</button>
+                          <button class="m-btn" onclick="stepTrack(1)">⏭</button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1824,8 +1875,8 @@
 
         <div class="f-card">
           <div class="f-icon">🎵</div>
-          <h3 data-i18n="f7Title">MPRIS &amp; Synced Lyrics di Album Art</h3>
-          <p data-i18n-html="f7Desc">Cover album <code>104×104</code> center-crop interaktif: hover memunculkan overlay <b>🎤 Lirik</b>, klik langsung meluas menampilkan lirik sinkron (<code>lrclib.net</code>) auto-scroll yang tiap barisnya bisa diklik untuk seek.</p>
+          <h3 data-i18n="f7Title">MPRIS &amp; Lirik Blur ala ytm-rs + Setengah Layar</h3>
+          <p data-i18n-html="f7Desc">Klik cover album <code>104×104</code> untuk membuka lirik berlatar <b>blur album art ala ytm-rs</b>, tombol <b><code>⛶</code> setengah layar</b> (menyembunyikan menu atas dengan <b>← Kembali</b> tetap aktif), sinkronisasi <b>220ms + durasi LRCLIB</b>, dan kontrol offset <b><code>− / +</code> 0.5s</b>.</p>
         </div>
 
         <div class="f-card">
@@ -2023,6 +2074,11 @@
         albumTip: 'Klik gambar album untuk lihat Lirik',
         lyricsWord: 'Lirik',
         lyricsSub: '🎤 Real-time Synced • Klik baris untuk loncat',
+        lyrMaxTip: 'Perbesar lirik setengah layar',
+        lyrMinTip: 'Kembali ke ukuran normal',
+        lyrDelayTip: 'Mundurkan lirik 0.5s (jika kecepatan)',
+        lyrAdvTip: 'Majukan lirik 0.5s (jika telat)',
+        lyrResetTip: 'Reset offset sinkronisasi ke 0.0s',
         taskPh: 'Ketik tugas baru lalu tekan Enter...',
         addBtn: '+ Tambah',
         clearDoneBtn: 'Hapus Selesai',
@@ -2049,8 +2105,8 @@
         f5Desc: 'Tab mandiri tepat di samping Kuliah dengan listener clipboard native GTK4 (<b>0% CPU saat idle</b>). Menyimpan <b>15 teks terakhir di RAM</b> (privasi aman, bersih otomatis saat reboot) — klik item mana pun untuk langsung <code>Ctrl+V</code>.',
         f6Title: 'Display & Proyektor Otomatis',
         f6Desc: 'Hanya muncul saat monitor atau proyektor eksternal dicolokkan. Satu klik untuk <b>Mirror, Extend Kanan/Kiri, Laptop Saja, atau Proyektor Saja</b> (<code>xrandr</code>/<code>autorandr</code>) plus auto-recenter Island &amp; Auto-DND.',
-        f7Title: 'MPRIS & Synced Lyrics di Album Art',
-        f7Desc: 'Cover album <code>104×104</code> center-crop interaktif: hover memunculkan overlay <b>🎤 Lirik</b>, klik langsung meluas menampilkan lirik sinkron (<code>lrclib.net</code>) auto-scroll yang tiap barisnya bisa diklik untuk seek.',
+        f7Title: 'MPRIS & Lirik Blur ala ytm-rs + Setengah Layar',
+        f7Desc: 'Klik cover album <code>104×104</code> untuk membuka lirik berlatar <b>blur album art ala ytm-rs</b>, tombol <b><code>⛶</code> setengah layar</b> (menyembunyikan menu atas dengan <b>← Kembali</b> tetap aktif), sinkronisasi <b>220ms + durasi LRCLIB</b>, dan kontrol offset <b><code>− / +</code> 0.5s</b>.',
         f8Title: 'Tasks, Kuliah, Notif Click-to-Tab & Panah Penuh',
         f8Desc: 'TodoList (pengingat tiap 1 jam), Jadwal Kuliah (notif H-1 20:00), notifikasi WA/browser click-to-tab via <code>dunstctl</code>, serta navigasi keyboard langsung <b>Controls ↔ Music ↔ Tasks ↔ Kuliah ↔ Clip ↔ Power</b> (<code>←</code>/<code>→</code>/<code>P</code>/<code>Esc</code>).',
         f9Title: 'NotchNook Top-Flush & Dual Theme',
@@ -2245,6 +2301,11 @@
         albumTip: 'Click album art to view Synced Lyrics',
         lyricsWord: 'Lyrics',
         lyricsSub: '🎤 Real-time Synced • Click any line to seek',
+        lyrMaxTip: 'Expand lyrics to half-screen',
+        lyrMinTip: 'Restore normal size',
+        lyrDelayTip: 'Delay lyrics by 0.5s (if too fast)',
+        lyrAdvTip: 'Advance lyrics by 0.5s (if too slow)',
+        lyrResetTip: 'Reset sync offset to 0.0s',
         taskPh: 'Type a new task and press Enter...',
         addBtn: '+ Add',
         clearDoneBtn: 'Clear Done',
@@ -2271,8 +2332,8 @@
         f5Desc: 'Dedicated top-level tab right next to Classes with a native GTK4 clipboard listener (<b>0% idle CPU</b>). Keeps your last <b>15 snippets in RAM only</b> (privacy-safe, auto-cleared on reboot) — click any row to re-copy.',
         f6Title: 'Contextual Display & Projector Control',
         f6Desc: 'Stays hidden until an external monitor or projector is plugged in. One click for <b>Mirror, Extend Right/Left, Laptop Only, or External Only</b> (<code>xrandr</code>/<code>autorandr</code>) with auto-recentering &amp; Auto-DND.',
-        f7Title: 'MPRIS & Click-Album-Art Synced Lyrics',
-        f7Desc: 'Interactive <code>104×104</code> center-cropped album art: hover reveals the <b>🎤 Lyrics</b> overlay, click smoothly expands live auto-scrolling lyrics (<code>lrclib.net</code>) where every line is clickable to seek.',
+        f7Title: 'MPRIS & ytm-rs Blurred Lyrics + Half-Screen',
+        f7Desc: 'Click the <code>104×104</code> album art for a <b>ytm-rs blurred cover backdrop</b>, <b><code>⛶</code> half-screen expand</b> (hides the top tab bar while keeping <b>← Back</b>), <b>220ms LRCLIB duration-matched sync</b>, and <b><code>− / +</code> 0.5s</b> offset buttons.',
         f8Title: 'Tasks, Classes, Click-to-Tab Notifs & Full Arrows',
         f8Desc: 'TodoList (hourly reminder), Class Schedule (H-1 20:00 alerts), WhatsApp/browser click-to-tab via <code>dunstctl</code>, plus direct keyboard loop <b>Controls ↔ Music ↔ Tasks ↔ Classes ↔ Clip ↔ Power</b> (<code>←</code>/<code>→</code>/<code>P</code>/<code>Esc</code>).',
         f9Title: 'NotchNook Top-Flush & Dual Themes',
@@ -2409,6 +2470,8 @@
       tab: 'controls',
       ctrlSub: 'main',
       lyricsOpen: false,
+      lyricsMax: false,
+      lyricsOffset: 0,
       wifiOn: true,
       ssid: 'OPPUNG TOBA-5G',
       wifiPass: 'ArchLinux#2026',
@@ -2634,9 +2697,9 @@
       const card = document.getElementById('island-card');
       const compact = document.getElementById('sim-compact');
       const notifOpen = simState.notifCountdown > 0;
-      card.classList.remove('size-controls', 'size-music', 'size-lyrics', 'size-tasks', 'size-kuliah', 'size-clip');
+      card.classList.remove('size-controls', 'size-music', 'size-lyrics', 'size-lyrics-max', 'size-tasks', 'size-kuliah', 'size-clip');
       if (simState.tab === 'music') {
-        card.classList.add(simState.lyricsOpen ? 'size-lyrics' : 'size-music');
+        card.classList.add(simState.lyricsOpen ? (simState.lyricsMax ? 'size-lyrics-max' : 'size-lyrics') : 'size-music');
       } else {
         card.classList.add('size-' + simState.tab);
       }
@@ -2648,6 +2711,7 @@
       simState.tab = tabName;
       if (tabName !== 'music') {
         simState.lyricsOpen = false;
+        simState.lyricsMax = false;
         document.getElementById('ms-player').style.display = 'block';
         document.getElementById('ms-lyrics').style.display = 'none';
       }
@@ -3285,7 +3349,10 @@
     function renderLyricsLines(forceScroll) {
       const tr = TRACKS[simState.trackIdx];
       let activeIdx = 0;
-      tr.lyrics.forEach((l, i) => { if (l.t <= simState.posSec) activeIdx = i; });
+      const effPos = Math.max(0, simState.posSec + simState.lyricsOffset);
+      tr.lyrics.forEach((l, i) => { if (l.t <= effPos) activeIdx = i; });
+      const bgLayer = document.getElementById('lyrics-bg-layer');
+      if (bgLayer) bgLayer.style.background = tr.bg;
       const list = document.getElementById('lyrics-list');
 
       if (lastLyricsTrackIdx !== simState.trackIdx) {
@@ -3313,10 +3380,45 @@
     }
     function toggleLyrics(open) {
       simState.lyricsOpen = open;
+      if (!open) simState.lyricsMax = false;
+      const maxBtn = document.getElementById('btn-lyr-max');
+      if (maxBtn) {
+        maxBtn.textContent = simState.lyricsMax ? '⤡' : '⛶';
+        maxBtn.title = simState.lyricsMax ? t('lyrMinTip') : t('lyrMaxTip');
+      }
       document.getElementById('ms-player').style.display = open ? 'none' : 'block';
-      document.getElementById('ms-lyrics').style.display = open ? 'flex' : 'none';
+      document.getElementById('ms-lyrics').style.display = open ? 'block' : 'none';
       syncCardSize();
       if (open) renderLyricsLines(true);
+    }
+    function toggleLyricsMax() {
+      simState.lyricsMax = !simState.lyricsMax;
+      const maxBtn = document.getElementById('btn-lyr-max');
+      if (maxBtn) {
+        maxBtn.textContent = simState.lyricsMax ? '⤡' : '⛶';
+        maxBtn.title = simState.lyricsMax ? t('lyrMinTip') : t('lyrMaxTip');
+      }
+      syncCardSize();
+      renderLyricsLines(true);
+    }
+    function onLyricsBack() {
+      if (simState.lyricsMax) {
+        toggleLyricsMax();
+      } else {
+        toggleLyrics(false);
+      }
+    }
+    function nudgeLyricsOffset(delta) {
+      simState.lyricsOffset = Math.max(-10, Math.min(10, Math.round((simState.lyricsOffset + delta) * 10) / 10));
+      const lbl = document.getElementById('lyr-offset-lbl');
+      if (lbl) lbl.textContent = simState.lyricsOffset === 0 ? '0.0s' : `${simState.lyricsOffset > 0 ? '+' : ''}${simState.lyricsOffset.toFixed(1)}s`;
+      renderLyricsLines(true);
+    }
+    function resetLyricsOffset() {
+      simState.lyricsOffset = 0;
+      const lbl = document.getElementById('lyr-offset-lbl');
+      if (lbl) lbl.textContent = '0.0s';
+      renderLyricsLines(true);
     }
     function togglePlay() {
       simState.playing = !simState.playing;

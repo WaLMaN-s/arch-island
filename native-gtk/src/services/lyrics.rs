@@ -18,6 +18,8 @@ struct LrcLibResponse {
     synced_lyrics: Option<String>,
     #[serde(rename = "plainLyrics")]
     plain_lyrics: Option<String>,
+    #[serde(default)]
+    duration: Option<f64>,
 }
 
 fn strip_parens(s: &str) -> String {
@@ -83,6 +85,7 @@ fn clean_title_and_artist(title: &str, artist: &str) -> (String, String) {
 }
 
 pub fn parse_lrc(lrc_text: &str) -> Vec<LyricLine> {
+    let mut offset_sec = 0.0f64;
     let mut result = Vec::new();
     for line in lrc_text.lines() {
         let trimmed = line.trim();
@@ -92,7 +95,16 @@ pub fn parse_lrc(lrc_text: &str) -> Vec<LyricLine> {
         let Some(end_bracket) = trimmed.find(']') else {
             continue;
         };
-        let ts = &trimmed[1..end_bracket];
+        let ts = trimmed[1..end_bracket].trim();
+        if let Some(ms_str) = ts
+            .strip_prefix("offset:")
+            .or_else(|| ts.strip_prefix("OFFSET:"))
+        {
+            if let Ok(ms) = ms_str.trim().parse::<f64>() {
+                offset_sec = ms / 1000.0;
+            }
+            continue;
+        }
         let text = trimmed[end_bracket + 1..].trim();
         if text.is_empty() {
             continue;
@@ -107,15 +119,21 @@ pub fn parse_lrc(lrc_text: &str) -> Vec<LyricLine> {
             continue;
         };
         result.push(LyricLine {
-            time: mins * 60.0 + secs,
+            time: (mins * 60.0 + secs).max(0.0),
             text: text.to_string(),
         });
+    }
+    if offset_sec.abs() > 0.001 {
+        for line in &mut result {
+            // Standard LRC [offset:+ms] shifts timestamps earlier by offset_ms.
+            line.time = (line.time - offset_sec).max(0.0);
+        }
     }
     result.sort_by(|a, b| a.time.partial_cmp(&b.time).unwrap_or(std::cmp::Ordering::Equal));
     result
 }
 
-pub fn fetch_lyrics(title: &str, artist: &str) -> Option<LyricsResult> {
+pub fn fetch_lyrics(title: &str, artist: &str, duration_sec: f64) -> Option<LyricsResult> {
     let (clean_title, clean_artist) = clean_title_and_artist(title, artist);
     if clean_title.is_empty() {
         return None;
@@ -126,12 +144,14 @@ pub fn fetch_lyrics(title: &str, artist: &str) -> Option<LyricsResult> {
         .build();
 
     if !clean_artist.is_empty() && clean_artist != "USB / Local Audio" {
-        if let Ok(resp) = agent
+        let mut req = agent
             .get("https://lrclib.net/api/get")
             .query("track_name", &clean_title)
-            .query("artist_name", &clean_artist)
-            .call()
-        {
+            .query("artist_name", &clean_artist);
+        if duration_sec > 5.0 {
+            req = req.query("duration", &format!("{}", duration_sec.round() as i64));
+        }
+        if let Ok(resp) = req.call() {
             if let Ok(data) = resp.into_json::<LrcLibResponse>() {
                 if data.synced_lyrics.is_some() || data.plain_lyrics.is_some() {
                     return Some(LyricsResult {
@@ -155,10 +175,20 @@ pub fn fetch_lyrics(title: &str, artist: &str) -> Option<LyricsResult> {
         .call()
     {
         if let Ok(list) = resp.into_json::<Vec<LrcLibResponse>>() {
-            let best = list
-                .iter()
-                .find(|item| item.synced_lyrics.is_some())
-                .or_else(|| list.iter().find(|item| item.plain_lyrics.is_some()));
+            let best = if duration_sec > 5.0 {
+                list.iter()
+                    .filter(|item| item.synced_lyrics.is_some())
+                    .min_by(|a, b| {
+                        let da = a.duration.map(|d| (d - duration_sec).abs()).unwrap_or(9999.0);
+                        let db = b.duration.map(|d| (d - duration_sec).abs()).unwrap_or(9999.0);
+                        da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+                    })
+                    .or_else(|| list.iter().find(|item| item.plain_lyrics.is_some()))
+            } else {
+                list.iter()
+                    .find(|item| item.synced_lyrics.is_some())
+                    .or_else(|| list.iter().find(|item| item.plain_lyrics.is_some()))
+            };
             if let Some(item) = best {
                 return Some(LyricsResult {
                     synced: item.synced_lyrics.as_deref().map(parse_lrc).unwrap_or_default(),
