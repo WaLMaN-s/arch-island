@@ -94,6 +94,7 @@ pub fn set_caffeine(enabled: bool) {
 
         let stop = Arc::new(AtomicBool::new(false));
         let stop_bg = stop.clone();
+        x11::set_keep_awake(true);
         std::thread::spawn(move || {
             x11::reset_screensaver();
             while !stop_bg.load(Ordering::Relaxed) {
@@ -122,6 +123,7 @@ pub fn set_caffeine(enabled: bool) {
             }
         }
         cleanup_orphan_inhibitors();
+        x11::set_keep_awake(false);
     }
 }
 

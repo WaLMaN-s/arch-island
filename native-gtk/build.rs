@@ -7,4 +7,5 @@ fn main() {
     println!("cargo:rustc-link-lib=xcb");
     println!("cargo:rustc-link-lib=xcb-ewmh");
     println!("cargo:rustc-link-lib=xcb-icccm");
+    println!("cargo:rustc-link-lib=xcb-dpms");
 }
