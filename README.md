@@ -13,6 +13,8 @@
 
 ## ⚡ Cara Download & Pasang (Tanpa Perlu Install Rust)
 
+![Arch Island Windows — Install Guide](windows-tauri/docs/install-guide-windows.jpg)
+
 1. Buka tab **Actions** di repo GitHub ini → pilih workflow **Windows Build (Tauri v2)**.
 2. Klik build terbaru bertanda hijau ✅ pada branch **`feat/windows`**.
 3. Scroll ke bawah ke bagian **Artifacts** → download **`arch-island-windows`**.

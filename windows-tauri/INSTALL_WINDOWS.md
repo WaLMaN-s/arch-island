@@ -2,6 +2,15 @@
 
 Panduan praktis langkah demi langkah untuk memasang **Arch Island (`feat/windows`)** di **Windows 10 / 11**, mengizinkan peringatan keamanan Windows, menyembunyikan taskbar bawaan dengan aman, dan menjadikannya aktif otomatis saat Windows menyala.
 
+![Arch Island Windows — Install Guide](docs/install-guide-windows.jpg)
+
+```mermaid
+flowchart LR
+  A["1. Download\narch-island-windows.zip"] --> B["2. Allow & Install\nMore info -> Run anyway"]
+  B --> C["3. Launch & Auto\nCheck 'Run Arch Island'"]
+  C --> D["4. Ready at Top\nNotch y=0 + Auto-hide taskbar"]
+```
+
 ---
 
 ## 1. Download File dari GitHub Actions
