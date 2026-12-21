@@ -284,6 +284,39 @@ $obj | ConvertTo-Json -Compress
             .creation_flags(CREATE_NO_WINDOW)
             .spawn();
     }
+
+    const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+    const APP_VAL: &str = "ArchIsland";
+
+    pub fn get_autostart() -> bool {
+        Command::new("reg")
+            .args(["query", RUN_KEY, "/v", APP_VAL])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
+    }
+
+    pub fn set_autostart(enabled: bool) -> Result<(), String> {
+        if enabled {
+            let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+            let val = format!("\"{}\"", exe.to_string_lossy());
+            let out = Command::new("reg")
+                .args(["add", RUN_KEY, "/v", APP_VAL, "/t", "REG_SZ", "/d", &val, "/f"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output()
+                .map_err(|e| e.to_string())?;
+            if !out.status.success() {
+                return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+            }
+        } else {
+            let _ = Command::new("reg")
+                .args(["delete", RUN_KEY, "/v", APP_VAL, "/f"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output();
+        }
+        Ok(())
+    }
 }
 
 pub fn set_caffeine(enabled: bool) {
@@ -395,4 +428,25 @@ pub fn open_settings(page: &str) {
     win::open_settings(page);
     #[cfg(not(target_os = "windows"))]
     let _ = page;
+}
+
+pub fn get_autostart() -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        return win::get_autostart();
+    }
+    #[cfg(not(target_os = "windows"))]
+    false
+}
+
+pub fn set_autostart(enabled: bool) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        return win::set_autostart(enabled);
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = enabled;
+        Ok(())
+    }
 }

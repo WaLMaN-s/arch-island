@@ -68,6 +68,16 @@ fn open_settings(page: String) {
 }
 
 #[tauri::command]
+fn get_autostart() -> bool {
+    win_sys::get_autostart()
+}
+
+#[tauri::command]
+fn set_autostart(enabled: bool) -> Result<(), String> {
+    win_sys::set_autostart(enabled)
+}
+
+#[tauri::command]
 fn fetch_lyrics(title: String, artist: String, duration_sec: f64) -> Option<lyrics::LyricsResult> {
     lyrics::fetch_lyrics(&title, &artist, duration_sec)
 }
@@ -107,6 +117,8 @@ fn main() {
             set_caffeine,
             power_action,
             open_settings,
+            get_autostart,
+            set_autostart,
             fetch_lyrics,
             get_clipboard_text,
             set_clipboard_text,

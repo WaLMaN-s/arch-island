@@ -32,10 +32,11 @@ cargo tauri build
 1. Double-click **`arch-island-windows.exe`**.
 2. Tidak ada proses install dan tidak mengubah pengaturan Windows apa pun.
 
-### Opsi B — Mode Installer (Permanen)
-1. Double-click **`Arch Island_0.2.0_x64-setup.exe`** (atau file `.msi`).
-2. Ikuti wizard: **Next → Install → Finish**.
-3. Aplikasi akan muncul di **Start Menu** sebagai **Arch Island**.
+### Opsi B — Mode Installer (Permanen, Tanpa Ribet & Tanpa Admin)
+1. Double-click **`Arch Island_0.2.0_x64-setup.exe`** (installer NSIS memakai mode `currentUser`, jadi **tidak meminta izin Admin/UAC**).
+2. Ikuti wizard: **Next → Install**.
+3. Di halaman **Finish**, centang **`Run Arch Island`** (sudah tercentang otomatis ✅) lalu klik **Finish** — aplikasi langsung jalan di tengah atas layar!
+4. Aplikasi juga muncul di **Start Menu** sebagai **Arch Island**.
 
 ### Jika Muncul Peringatan Windows
 - **Layar Biru SmartScreen (*"Windows protected your PC"*):**
@@ -98,19 +99,21 @@ public class Taskbar {
 
 ---
 
-## 4. Cara Menjadikan Arch Island Aktif Otomatis Saat Windows Nyala (Default Startup)
+## 4. Cara Menjadikan Arch Island Aktif Otomatis Saat Windows Nyala (1-Klik Tanpa Config!)
 
-Arch Island **tidak** otomatis aktif saat boot demi keamanan pengguna. Untuk mengaktifkannya otomatis setiap kali kamu login Windows:
+Arch Island **tidak** memaksa autostart sebelum kamu mengizinkannya. Ada **2 cara**:
 
-1. Tekan **`Win + R`** di keyboard.
-2. Ketik **`shell:startup`** lalu tekan **Enter**.
-3. Klik kanan **`arch-island-windows.exe`** (atau ikon Arch Island di Start Menu) → **Create shortcut**.
-4. Pindahkan **shortcut** tersebut ke folder **`Startup`** yang baru terbuka.
-5. Restart atau logout/login Windows untuk menguji — Arch Island akan langsung muncul di tengah atas layar (`y = 0`).
+### Cara A — 1-Klik di Dalam Aplikasi (Paling Mudah)
+1. Buka notch Arch Island → tab **Controls**.
+2. Klik tombol **`🚀 Auto`** di samping DND.
+3. Selesai! Arch Island otomatis mendaftarkan dirinya ke `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (khusus user kamu, **tanpa Admin**) dan langsung aktif setiap kali Windows login. Klik lagi untuk mematikannya.
+
+### Cara B — Manual via Folder Startup
+1. Tekan **`Win + R`** di keyboard → ketik **`shell:startup`** → **Enter**.
+2. Pindahkan shortcut `arch-island-windows.exe` ke folder `Startup` tersebut.
 
 ### Opsional: Otomatis Sembunyikan Taskbar Saat Login
-1. Pastikan kamu memakai **Auto-Hide Taskbar** (Cara 1 di atas) — pengaturan itu otomatis permanen setelah restart tanpa perlu script tambahan!
-2. Jika suatu saat ingin membatalkan autostart, cukup hapus shortcut `arch-island-windows` dari folder **`shell:startup`**.
+Aktifkan **Auto-Hide Taskbar** (Bagian 3, Cara 1) — pengaturan itu permanen setelah restart tanpa perlu script tambahan.
 
 ---
 

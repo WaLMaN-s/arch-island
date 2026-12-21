@@ -248,7 +248,7 @@
     .qs-title { font-size: 11px; font-weight: 700; line-height: 1.2; }
     .qs-sub { font-size: 9.5px; color: rgba(203, 213, 225, 0.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px; }
 
-    .mini-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; align-items: center; }
+    .mini-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 5px; align-items: center; }
     .mini-chip {
       background: rgba(255, 255, 255, 0.055); border: none; border-radius: 99px;
       padding: 6px 8px; font-size: 10.5px; font-weight: 700; color: #cbd5e1; cursor: pointer;
@@ -451,6 +451,7 @@
         <div class="mini-row">
           <button class="mini-chip" id="btn-caf" onclick="toggleCaffeine()">☕ Caffeine</button>
           <button class="mini-chip" id="btn-dnd" onclick="toggleDnd()">🔕 DND</button>
+          <button class="mini-chip" id="btn-auto" onclick="toggleAutostart()" title="Aktif otomatis saat Windows nyala">🚀 Auto</button>
           <button class="theme-dot" id="btn-theme" onclick="toggleTheme()" title="Toggle Arch Glass / Mac Black"></button>
         </div>
 
@@ -570,6 +571,7 @@
       macTheme: false,
       caffeine: false,
       dnd: false,
+      autostart: false,
       selectedDay: 'Senin',
       tasks: [{ id: 1, text: 'Coba Arch Island di Windows 11', done: false }],
       schedule: { Senin: [{ title: 'Contoh Kuliah', time: '08:30', room: 'R.301' }] },
@@ -679,6 +681,13 @@
       document.getElementById('btn-dnd').classList.toggle('active-purple', state.dnd);
       document.getElementById('sc-dnd').classList.toggle('on', state.dnd);
       toast(state.dnd ? '🔕 DND aktif' : '🔔 DND mati');
+    }
+
+    async function toggleAutostart() {
+      state.autostart = !state.autostart;
+      document.getElementById('btn-auto').classList.toggle('active-amber', state.autostart);
+      await inv('set_autostart', { enabled: state.autostart });
+      toast(state.autostart ? '🚀 Autostart aktif (otomatis jalan saat login Windows)' : '🚀 Autostart dimatikan');
     }
 
     function openWinSettings(page) {
@@ -924,6 +933,11 @@
       }
       const sz = await inv('get_screen_size');
       if (sz && sz.length === 2) { state.monW = sz[0]; state.monH = sz[1]; }
+      const auto = await inv('get_autostart');
+      if (typeof auto === 'boolean') {
+        state.autostart = auto;
+        document.getElementById('btn-auto').classList.toggle('active-amber', auto);
+      }
       document.getElementById('off-lbl').textContent = state.lyricsOffset === 0 ? '0.0s' : `${state.lyricsOffset > 0 ? '+' : ''}${state.lyricsOffset.toFixed(1)}s`;
       tickClock();
       renderMedia();
