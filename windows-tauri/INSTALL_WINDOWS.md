@@ -47,11 +47,17 @@ cargo tauri build
 3. Di halaman **Finish**, centang **`Run Arch Island`** (sudah tercentang otomatis ✅) lalu klik **Finish** — aplikasi langsung jalan di tengah atas layar!
 4. Aplikasi juga muncul di **Start Menu** sebagai **Arch Island**.
 
+![Ilustrasi halaman akhir installer Arch Island Setup](docs/02-installer-finish-illustration.jpg)
+*Ilustrasi UI Windows 11 — centang `Run Arch Island` lalu klik `Finish`.*
+
 ### Jika Muncul Peringatan Windows
 - **Layar Biru SmartScreen (*"Windows protected your PC"*):**
   1. Klik **`More info`** (Info selengkapnya).
   2. Klik **`Run anyway`** (Tetap jalankan).
   > Ini normal untuk aplikasi open-source dari GitHub Actions yang belum memakai sertifikat *code signing* berbayar.
+
+![Ilustrasi dialog Windows SmartScreen](docs/01-smartscreen-illustration.jpg)
+*Ilustrasi UI Windows — klik `(1) More info` lalu `(2) Run anyway`.*
 - **Popup UAC (*"Do you want to allow this app to make changes"*):** Klik **Yes** saat memasang installer.
 - **Windows Defender / Antivirus memberi warning:** Laporkan pesannya (backend MVP saat ini masih memanggil PowerShell untuk membaca lagu SMTC & clipboard — jika ada antivirus sensitif, jangan matikan antivirus permanen di laptop teman).
 - **App langsung tertutup / tidak muncul:** Install/update **Microsoft Edge WebView2 Runtime** dari situs resmi Microsoft:
@@ -72,6 +78,9 @@ Taskbar otomatis menghilang saat kamu bekerja/nonton dan hanya muncul kalau kurs
 - **Windows 10:**
   1. Klik kanan area kosong taskbar → **Taskbar settings**.
   2. Aktifkan **Automatically hide the taskbar in desktop mode**.
+
+![Ilustrasi pengaturan Auto-Hide Taskbar Windows 11](docs/03-taskbar-autohide-illustration.jpg)
+*Ilustrasi UI Windows 11 — aktifkan `Automatically hide the taskbar`, sementara Arch Island menempel di tengah atas (`y = 0`).*
 
 ### Cara 2 — Sembunyikan Taskbar Tanpa Mematikan `explorer.exe` (Win32 `SW_HIDE`)
 Gunakan cara ini hanya jika ingin taskbar **benar-benar tidak terlihat** sama sekali (bisa dikembalikan kapan saja dalam 1 detik).
