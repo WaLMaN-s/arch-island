@@ -70,7 +70,44 @@ Hasil build ada di:
 
 ---
 
-## Tutorial 3 — Autostart Saat Windows Menyalakan Laptop
+## Tutorial 3 — Cara Penggunaan Sehari-hari
+
+### 1. Membuka & Menutup Notch
+- Saat tertutup (**Compact Notch**), Arch Island muncul tipis di tengah atas layar (`y = 0`) menampilkan logo Arch, tanggal, jam live, baterai, dan badge **`☕`** (Caffeine) / **`🔕`** (DND).
+- **Klik notch** untuk membuka menu utama. Klik tombol **`✕`** atau tekan **`Esc`** untuk menutup kembali.
+
+### 2. Menggunakan Setiap Tab
+- **⚙ Controls:**
+  - Lihat **CPU %**, **RAM %**, dan **Baterai %** secara langsung.
+  - Klik **Wi-Fi**, **Bluetooth**, **Display**, atau **Audio Output** untuk info cepat & membuka Windows Settings terkait (`ms-settings:`).
+  - Klik **`☕ Caffeine`** untuk mencegah layar mati/sleep saat menonton film (otomatis dilepas saat klik Sleep).
+  - Klik **`●` (tombol bulat di samping DND)** untuk beralih antara tema **Arch Glass** dan **Mac Dynamic Island (hitam)**.
+  - Gunakan tombol **`🔉 -`**, **`🔇 Mute`**, **`🔊 +`** untuk kontrol volume cepat.
+- **♫ Music + Lirik Blur (`ytm-rs`):**
+  - Otomatis membaca lagu yang sedang diputar di Spotify, Chrome/Edge (YouTube Music), Firefox, atau VLC via Windows SMTC.
+  - **Klik cover album** untuk membuka lirik sinkron berlatar blur.
+  - Klik **`⛶`** di pojok kanan atas lirik untuk **mode setengah layar** (menyembunyikan bar menu atas, tombol **`← Kembali`** tetap ada). Klik **`← Kembali`** atau tekan **`Esc`** untuk kembali ke ukuran normal.
+  - Jika lirik terasa terlalu cepat/lambat, klik **`−`** (mundurkan `0.5s`) atau **`+`** (majukan `0.5s`); klik angka offset untuk reset ke **`0.0s`**.
+- **☑ Tasks:** Ketik tugas → tekan **Enter** atau **`+ Tambah`**. Klik tugas untuk menandai selesai, klik **`✕`** untuk hapus.
+- **🎓 Kuliah:** Pilih hari (**Senin–Sabtu**), masukkan nama mata kuliah & jam, lalu klik **`+`**.
+- **📋 Clip:** Klik item riwayat clipboard mana pun untuk langsung disalin ulang (`Ctrl+V`).
+- **⏻ Power Menu:** Memakai konfirmasi **2-klik aman** (klik pertama berubah menjadi `Yakin ...?`, klik kedua mengeksekusi): `Lock Screen`, `Sleep`, `Restart`, dan `Power Off`.
+
+### 3. Shortcut Keyboard
+- **`←` / `→`** : Pindah tab (`Controls ↔ Music ↔ Tasks ↔ Kuliah ↔ Clip`)
+- **`P`** : Buka Power Menu
+- **`Esc`** : Keluar lirik setengah layar / tutup notch
+
+### 4. Keamanan & Taskbar Windows
+- **Aman:** Tidak mengubah file sistem Windows, tidak mematikan `explorer.exe`, dan data hanya disimpan di `%APPDATA%\arch-island\windows_state.json`.
+- **Taskbar tetap utuh:** Berjalan dengan `skipTaskbar: true` di tepi atas (`y = 0`).
+- **Tips Auto-Hide Taskbar (opsional):**
+  - **Windows 11:** Klik kanan taskbar → **Taskbar settings** → **Taskbar behaviors** → centang **Automatically hide the taskbar**.
+  - **Windows 10:** Klik kanan taskbar → **Taskbar settings** → aktifkan **Automatically hide the taskbar in desktop mode**.
+
+---
+
+## Tutorial 4 — Autostart Saat Windows Menyalakan Laptop
 
 1. Tekan **`Win + R`** di keyboard.
 2. Ketik **`shell:startup`** lalu tekan **Enter**.
@@ -79,7 +116,7 @@ Hasil build ada di:
 
 ---
 
-## Tutorial 4 — Preview UI di Linux (Tanpa Reboot ke Windows)
+## Tutorial 5 — Preview UI di Linux (Tanpa Reboot ke Windows)
 
 Karena frontend di `windows-tauri/dist/` adalah HTML/CSS/JS murni (tanpa bundler npm), kamu bisa langsung preview tampilannya di browser Linux:
 
@@ -92,7 +129,7 @@ Lalu buka `http://localhost:8080` di browser. Aplikasi otomatis mendeteksi mode 
 
 ---
 
-## Tutorial 5 — Menguji `.exe` dari Arch Linux Memakai VM Windows 11
+## Tutorial 6 — Menguji `.exe` dari Arch Linux Memakai VM Windows 11
 
 Jika tidak punya PC Windows kedua:
 
