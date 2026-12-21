@@ -1,0 +1,138 @@
+# Panduan Lengkap Install, Autostart & Sembunyikan Taskbar — Arch Island Windows
+
+Panduan praktis langkah demi langkah untuk memasang **Arch Island (`feat/windows`)** di **Windows 10 / 11**, mengizinkan peringatan keamanan Windows, menyembunyikan taskbar bawaan dengan aman, dan menjadikannya aktif otomatis saat Windows menyala.
+
+---
+
+## 1. Download File dari GitHub Actions
+
+> Pastikan workflow **`Windows Build (Tauri v2)`** di tab **Actions** sudah berstatus hijau ✅ sebelum mengunduh.
+
+1. Buka repository **GitHub** → tab **Actions**.
+2. Klik workflow **Windows Build (Tauri v2)** → pilih run terbaru di branch **`feat/windows`**.
+3. Scroll ke bagian **Artifacts** → download **`arch-island-windows`**.
+4. Ekstrak file **`arch-island-windows.zip`**. Di dalamnya ada 2 pilihan:
+   - **Portable (disarankan untuk uji coba di laptop teman):** `arch-island-windows.exe`
+   - **Installer (untuk pemakaian permanen):** `Arch Island_0.2.0_x64-setup.exe` (NSIS) atau `Arch Island_0.2.0_x64_en-US.msi`
+
+### Alternatif: Build Sendiri dari Source Code
+```powershell
+git clone -b feat/windows https://github.com/WaLMaN-s/arch-island.git
+cd arch-island\windows-tauri
+cargo install tauri-cli --version "^2"
+cargo tauri build
+```
+*(Membutuhkan **WebView2 Runtime**, **Visual Studio Build Tools — Desktop development with C++**, dan **Rust `rustup`**.)*
+
+---
+
+## 2. Cara Install & Melewati Notifikasi Izin Windows
+
+### Opsi A — Mode Portable (Tanpa Install)
+1. Double-click **`arch-island-windows.exe`**.
+2. Tidak ada proses install dan tidak mengubah pengaturan Windows apa pun.
+
+### Opsi B — Mode Installer (Permanen)
+1. Double-click **`Arch Island_0.2.0_x64-setup.exe`** (atau file `.msi`).
+2. Ikuti wizard: **Next → Install → Finish**.
+3. Aplikasi akan muncul di **Start Menu** sebagai **Arch Island**.
+
+### Jika Muncul Peringatan Windows
+- **Layar Biru SmartScreen (*"Windows protected your PC"*):**
+  1. Klik **`More info`** (Info selengkapnya).
+  2. Klik **`Run anyway`** (Tetap jalankan).
+  > Ini normal untuk aplikasi open-source dari GitHub Actions yang belum memakai sertifikat *code signing* berbayar.
+- **Popup UAC (*"Do you want to allow this app to make changes"*):** Klik **Yes** saat memasang installer.
+- **Windows Defender / Antivirus memberi warning:** Laporkan pesannya (backend MVP saat ini masih memanggil PowerShell untuk membaca lagu SMTC & clipboard — jika ada antivirus sensitif, jangan matikan antivirus permanen di laptop teman).
+- **App langsung tertutup / tidak muncul:** Install/update **Microsoft Edge WebView2 Runtime** dari situs resmi Microsoft:
+  https://developer.microsoft.com/en-us/microsoft-edge/webview2/
+
+---
+
+## 3. Cara Menyembunyikan / Menonaktifkan Taskbar Windows (Aman)
+
+> **PERINGATAN:** **JANGAN** mematikan taskbar dengan `taskkill /f /im explorer.exe`, karena perintah itu ikut mematikan **Desktop, ikon, wallpaper, File Explorer, dan tombol Windows**.
+
+### Cara 1 — Auto-Hide Bawaan Windows (**Paling Aman & Direkomendasikan**)
+Taskbar otomatis menghilang saat kamu bekerja/nonton dan hanya muncul kalau kursor diarahkan ke tepi bawah layar.
+- **Windows 11:**
+  1. Klik kanan area kosong taskbar → **Taskbar settings**.
+  2. Buka **Taskbar behaviors**.
+  3. Centang **Automatically hide the taskbar**.
+- **Windows 10:**
+  1. Klik kanan area kosong taskbar → **Taskbar settings**.
+  2. Aktifkan **Automatically hide the taskbar in desktop mode**.
+
+### Cara 2 — Sembunyikan Taskbar Tanpa Mematikan `explorer.exe` (Win32 `SW_HIDE`)
+Gunakan cara ini hanya jika ingin taskbar **benar-benar tidak terlihat** sama sekali (bisa dikembalikan kapan saja dalam 1 detik).
+
+Buka **PowerShell** dan jalankan:
+
+**Untuk menyembunyikan taskbar:**
+```powershell
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class Taskbar {
+  [DllImport("user32.dll")] public static extern IntPtr FindWindow(string cls, string name);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd, int cmd);
+}
+"@
+[Taskbar]::ShowWindow([Taskbar]::FindWindow("Shell_TrayWnd", $null), 0)
+```
+
+**Untuk menampilkan kembali taskbar:**
+```powershell
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class Taskbar {
+  [DllImport("user32.dll")] public static extern IntPtr FindWindow(string cls, string name);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd, int cmd);
+}
+"@
+[Taskbar]::ShowWindow([Taskbar]::FindWindow("Shell_TrayWnd", $null), 5)
+```
+
+> Catatan penting: Sebelum menyembunyikan taskbar permanen, ingat bahwa versi **Windows MVP** saat ini belum memiliki System Tray, daftar jendela aktif, atau toggle Wi-Fi/Bluetooth langsung (masih membuka `ms-settings:`). Gunakan tombol **`Win`**, **`Win + A`** (Quick Settings), dan **`Alt + Tab`** saat membutuhkannya.
+
+---
+
+## 4. Cara Menjadikan Arch Island Aktif Otomatis Saat Windows Nyala (Default Startup)
+
+Arch Island **tidak** otomatis aktif saat boot demi keamanan pengguna. Untuk mengaktifkannya otomatis setiap kali kamu login Windows:
+
+1. Tekan **`Win + R`** di keyboard.
+2. Ketik **`shell:startup`** lalu tekan **Enter**.
+3. Klik kanan **`arch-island-windows.exe`** (atau ikon Arch Island di Start Menu) → **Create shortcut**.
+4. Pindahkan **shortcut** tersebut ke folder **`Startup`** yang baru terbuka.
+5. Restart atau logout/login Windows untuk menguji — Arch Island akan langsung muncul di tengah atas layar (`y = 0`).
+
+### Opsional: Otomatis Sembunyikan Taskbar Saat Login
+1. Pastikan kamu memakai **Auto-Hide Taskbar** (Cara 1 di atas) — pengaturan itu otomatis permanen setelah restart tanpa perlu script tambahan!
+2. Jika suatu saat ingin membatalkan autostart, cukup hapus shortcut `arch-island-windows` dari folder **`shell:startup`**.
+
+---
+
+## 5. Cara Mengembalikan Semua ke Default & Uninstall Bersih
+
+1. **Tutup Arch Island:** Buka **Task Manager (`Ctrl + Shift + Esc`)** → cari **Arch Island / `arch-island-windows.exe`** → klik **End task**.
+2. **Hapus Autostart (jika pernah dipasang):** Tekan `Win + R` → `shell:startup` → hapus shortcut Arch Island.
+3. **Kembalikan Taskbar Windows:**
+   - Jika pakai **Auto-Hide**: matikan kembali centang **Automatically hide the taskbar** di Taskbar settings.
+   - Jika pakai **PowerShell `SW_HIDE`**: jalankan perintah `SW_SHOW` (`5`) di bagian 3, atau restart **Windows Explorer** dari Task Manager.
+4. **Hapus Aplikasi & Data:**
+   - **Portable:** hapus file `arch-island-windows.exe`.
+   - **Installer:** **Settings → Apps → Installed apps → Arch Island → Uninstall**.
+   - **Data tersimpan (opsional):** tekan `Win + R` → ketik `%APPDATA%\arch-island` → hapus folder tersebut.
+
+---
+
+## 6. Checklist Cepat Saat Tes di Laptop Teman
+
+- [ ] Jalankan versi **Portable (`arch-island-windows.exe`)** dulu (tidak perlu install).
+- [ ] Pastikan notch muncul rata di tengah atas layar (`y = 0`) & taskbar bawah tetap normal.
+- [ ] Coba klik notch → cek tab **Controls** (CPU/RAM/Baterai/Wi-Fi, **Caffeine**, **DND**, dan **tombol bulat tema `●`**).
+- [ ] Putar lagu di Spotify / Chrome YouTube Music → buka tab **Music** → klik cover album (**lirik blur**) → coba **`⛶` setengah layar** & **`← Kembali`**.
+- [ ] Coba tab **Tasks**, **Kuliah**, **Clip**, dan **Power Menu (`⏻`)** (coba **Lock Screen** saja dulu agar aman).
+- [ ] Setelah selesai, tutup lewat **Task Manager** dan hapus file `.exe` + `%APPDATA%\arch-island\` agar laptop teman bersih kembali.

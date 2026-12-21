@@ -21,7 +21,8 @@
    - **Installer:** `Arch Island_0.2.0_x64-setup.exe` (NSIS) atau `.msi`
 5. Jika muncul peringatan biru **Windows SmartScreen** (*"Windows protected your PC"*), klik **More info** → **Run anyway** (wajar untuk app open-source tanpa sertifikat berbayar).
 
-> Ingin build sendiri dari source code di Windows atau preview UI di browser Linux? Lihat panduan lengkapnya di **[windows-tauri/README.md](windows-tauri/README.md)**.
+> Ingin panduan install lengkap, melewati SmartScreen, menyembunyikan taskbar Windows secara aman, dan autostart default? Baca **[windows-tauri/INSTALL_WINDOWS.md](windows-tauri/INSTALL_WINDOWS.md)**.
+> Ingin build sendiri dari source code di Windows atau preview UI di browser Linux? Lihat **[windows-tauri/README.md](windows-tauri/README.md)**.
 
 ---
 

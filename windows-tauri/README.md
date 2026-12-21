@@ -3,6 +3,8 @@
 Versi **Windows MVP** dari **Arch Island / Arch-dinamic** dibangun menggunakan **Tauri v2 + WebView2** (sudah bawaan Windows 10/11) dengan backend Rust + Win32 API.
 
 > Branch `feat/native-gtk` (Arch Linux + i3wm) tetap terpisah dan tidak tersentuh.
+>
+> **Panduan khusus install, izin SmartScreen, menyembunyikan taskbar Windows & autostart default:** lihat **[INSTALL_WINDOWS.md](INSTALL_WINDOWS.md)**.
 
 ---
 
