@@ -279,6 +279,66 @@
       border-color: rgba(56, 189, 248, 0.45);
       transform: translateY(-2px);
     }
+    .btn-win {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      background: rgba(0, 120, 212, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #dbeafe;
+      font-size: 15px;
+      font-weight: 700;
+      padding: 13px 22px;
+      border-radius: 14px;
+      text-decoration: none;
+      transition: all 0.2s ease;
+    }
+    .btn-win:hover {
+      background: rgba(0, 120, 212, 0.34);
+      border-color: #38bdf8;
+      color: #fff;
+      transform: translateY(-2px);
+    }
+    .win-dl-card {
+      max-width: 960px;
+      margin: 0 auto 28px;
+      background: linear-gradient(135deg, rgba(0, 120, 212, 0.14), rgba(14, 20, 36, 0.92));
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      border-radius: 20px;
+      padding: 22px 24px;
+      text-align: left;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+    }
+    .win-dl-info { flex: 1 1 320px; min-width: 0; }
+    .win-dl-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-family: var(--mono); font-size: 11px; font-weight: 700;
+      color: #7dd3fc; background: rgba(0, 120, 212, 0.22);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      padding: 2px 9px; border-radius: 99px; margin-bottom: 8px;
+    }
+    .win-dl-info h3 { font-size: 19px; font-weight: 800; color: #f8fafc; margin-bottom: 5px; }
+    .win-dl-info p { font-size: 13.5px; color: var(--mist); line-height: 1.5; }
+    .win-dl-info code {
+      font-family: var(--mono); font-size: 11.5px; color: #7dd3fc;
+      background: rgba(23, 147, 209, 0.14); padding: 1px 5px; border-radius: 5px;
+    }
+    .win-dl-actions { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+    .win-dl-btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 10px 16px; border-radius: 11px;
+      font-size: 13.5px; font-weight: 700; text-decoration: none;
+      transition: all 0.16s ease; white-space: nowrap;
+    }
+    .win-dl-btn.primary { background: linear-gradient(135deg, #0078d4, #0284c7); color: #fff; box-shadow: 0 6px 20px rgba(0, 120, 212, 0.35); }
+    .win-dl-btn.primary:hover { transform: translateY(-1px); box-shadow: 0 9px 24px rgba(0, 120, 212, 0.5); }
+    .win-dl-btn.sub { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); color: #e2e8f0; }
+    .win-dl-btn.sub:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
     .cta-sub {
       font-size: 12.5px;
       color: var(--mist);
@@ -1377,7 +1437,10 @@
       .hero .lede { font-size: 15px; line-height: 1.56; margin-top: 16px; }
       .cta { margin-top: 24px; }
       .cta-row { width: 100%; flex-direction: column; gap: 10px; }
-      .btn-download, .btn-ghost { width: 100%; justify-content: center; font-size: 14px; padding: 12px 18px; }
+      .btn-download, .btn-win, .btn-ghost { width: 100%; justify-content: center; font-size: 14px; padding: 12px 18px; }
+      .win-dl-card { padding: 16px; }
+      .win-dl-actions { width: 100%; flex-direction: column; align-items: stretch; }
+      .win-dl-btn { justify-content: center; width: 100%; }
       .cta-sub { font-size: 11px; line-height: 1.45; }
 
       .mockup-container { padding: 20px 0 54px; }
@@ -1547,11 +1610,15 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             <span data-i18n="ctaDownload">Download Native GTK4 di GitHub</span>
           </a>
+          <a href="https://github.com/WaLMaN-s/arch-island/releases/download/windows-latest/arch-island-setup.exe" class="btn-win">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 3.5l8.8-1.2v8.4H2V3.5zm9.9-1.4L22 .6v10.1H11.9V2.1zM2 11.8h8.8v8.4L2 19v-7.2zm9.9 0H22V22l-10.1-1.5v-8.7z"/></svg>
+            <span data-i18n="ctaDownloadWin">Download Windows (.exe)</span>
+          </a>
           <a href="#preview" class="btn-ghost">
             <span data-i18n="ctaSim">▶ Coba Simulator Interaktif</span>
           </a>
         </div>
-        <span class="cta-sub" data-i18n="ctaSub">Gratis • Open Source (MIT) • 94% Lebih Hemat RAM dari WebKit/Electron</span>
+        <span class="cta-sub" data-i18n="ctaSub">Gratis • Open Source (MIT) • Arch Linux (Native GTK4) &amp; Windows 10/11 (Tauri v2)</span>
       </div>
     </section>
 
@@ -2128,7 +2195,21 @@
     <!-- INSTALL & COMPATIBILITY SECTION -->
     <section id="install" class="wrap install-sec">
       <h2 class="sec-title" data-i18n="instTitle">Pasang di Arch Linux (i3wm)</h2>
-      <p class="sec-lede" data-i18n-html="instLede">Dirancang khusus untuk <b>Arch Linux + i3wm (X11)</b>. Ikuti 3 langkah di bawah untuk kompilasi native GTK4 dan memasang otomatis ke <code>~/.local/bin/arch-island</code>.</p>
+      <p class="sec-lede" data-i18n-html="instLede">Dirancang khusus untuk <b>Arch Linux + i3wm (X11)</b>. Tersedia juga preview langsung <b>.exe</b> untuk <b>Windows 10/11 (Tauri v2 + WebView2)</b> di bawah ini.</p>
+
+      <!-- Direct Windows .exe Download Banner -->
+      <div class="win-dl-card">
+        <div class="win-dl-info">
+          <span class="win-dl-badge" data-i18n="winBadge">🪟 Windows 10/11 • Preview (feat/windows)</span>
+          <h3 data-i18n="winTitle">Download Langsung Arch Island untuk Windows (.exe)</h3>
+          <p data-i18n-html="winDesc">Versi installer <b>tanpa izin Admin/UAC</b> (otomatis ada ceklis <code>Run Arch Island</code> di Finish + tombol <code>🚀 Auto</code> di notch). Jika muncul biru <b>Windows SmartScreen</b>, klik <b>More info → Run anyway</b>.</p>
+        </div>
+        <div class="win-dl-actions">
+          <a href="https://github.com/WaLMaN-s/arch-island/releases/download/windows-latest/arch-island-setup.exe" class="win-dl-btn primary" data-i18n="winBtnSetup">⬇ Installer (.exe)</a>
+          <a href="https://github.com/WaLMaN-s/arch-island/releases/download/windows-latest/arch-island-windows.exe" class="win-dl-btn sub" data-i18n="winBtnPortable">⬇ Portable (.exe)</a>
+          <a href="https://github.com/WaLMaN-s/arch-island/blob/feat/windows/windows-tauri/INSTALL_WINDOWS.md" target="_blank" rel="noopener" class="win-dl-btn sub" data-i18n="winBtnGuide">📖 Panduan</a>
+        </div>
+      </div>
 
       <!-- WM / VM Compatibility Cards -->
       <div class="compat-grid">
@@ -2251,8 +2332,9 @@
         heroH1: 'Tepi atas layarmu, <span class="gradient-text">hidup &amp; native.</span>',
         heroLede: '<b>Arch-dinamic</b> kini hadir dalam arsitektur <b>Native Rust + GTK4 + Cairo</b> super ringan untuk Arch Linux &amp; i3wm. Menempel rata di atas layar gaya <b>NotchNook</b> dengan concave ears, dual tema <b>Arch Glass &amp; Mac Dynamic Island</b>, Quick Settings gaya Fedora, <b>Audio Switcher</b>, <b>Night Light, Caffeine &amp; Auto-DND</b>, <b>Power Mode</b>, <b>Rekam Layar MP4</b>, <b>Share/Scan QR Wi-Fi</b>, <b>Musik + Synced Lyrics</b>, <b>Tasks</b>, <b>Kuliah</b>, hingga tab <b>📋 Clip</b>.',
         ctaDownload: 'Download Native GTK4 di GitHub',
+        ctaDownloadWin: 'Download Windows (.exe)',
         ctaSim: '▶ Coba Simulator Interaktif',
-        ctaSub: 'Gratis • Open Source (MIT) • 94% Lebih Hemat RAM dari WebKit/Electron',
+        ctaSub: 'Gratis • Open Source (MIT) • Arch Linux (Native GTK4) & Windows 10/11 (Tauri v2)',
         frameHint: 'arch-island native simulator • Coba panah ←/→, tombol P, tema Mac (●), Night Light, Power Mode, Rekam Layar, & tab Clip!',
         btnSimWa: '💬 Simulasi Notif WA',
         projPlug: '📽 Colok Proyektor',
@@ -2359,7 +2441,13 @@
         ramV2: 'Arch-dinamic v2 (Native Rust + GTK4 + Cairo)',
         ramV1: 'Arsitektur v1 (Tauri + WebKitGTK WebView)',
         instTitle: 'Pasang di Arch Linux (i3wm)',
-        instLede: 'Dirancang khusus untuk <b>Arch Linux + i3wm (X11)</b>. Ikuti 3 langkah di bawah untuk kompilasi native GTK4 dan memasang otomatis ke <code>~/.local/bin/arch-island</code>.',
+        instLede: 'Dirancang khusus untuk <b>Arch Linux + i3wm (X11)</b>. Tersedia juga preview langsung <b>.exe</b> untuk <b>Windows 10/11 (Tauri v2 + WebView2)</b> di bawah ini.',
+        winBadge: '🪟 Windows 10/11 • Preview (feat/windows)',
+        winTitle: 'Download Langsung Arch Island untuk Windows (.exe)',
+        winDesc: 'Versi installer <b>tanpa izin Admin/UAC</b> (otomatis ada ceklis <code>Run Arch Island</code> di Finish + tombol <code>🚀 Auto</code> di notch). Jika muncul biru <b>Windows SmartScreen</b>, klik <b>More info → Run anyway</b>.',
+        winBtnSetup: '⬇ Installer (.exe)',
+        winBtnPortable: '⬇ Portable (.exe)',
+        winBtnGuide: '📖 Panduan',
         cmpOkBadge: '✓ Didukung Penuh',
         cmpOkTitle: 'Arch Linux + i3wm (X11)',
         cmpOkDesc: 'Dibuat khusus untuk <b>i3wm</b> (posisi notch <code>y = 0</code>, auto-resize, fokus jendela click-to-tab via <code>i3-msg</code>, serta reset screensaver &amp; <code>xrandr</code> X11). Cocok juga di EndeavourOS, CachyOS, &amp; Garuda dengan i3wm.',
@@ -2490,8 +2578,9 @@
         heroH1: 'The top of your screen, <span class="gradient-text">alive &amp; native.</span>',
         heroLede: '<b>Arch-dinamic</b> now runs on an ultra-lightweight <b>Native Rust + GTK4 + Cairo</b> architecture for Arch Linux &amp; i3wm. Featuring a top-flush <b>NotchNook</b> silhouette with concave ears, dual <b>Arch Glass &amp; Mac Dynamic Island</b> themes, Fedora-style Quick Settings, <b>Audio Output Switcher</b>, <b>Night Light, Caffeine &amp; Auto-DND</b>, <b>Power Mode</b>, <b>MP4 Screen Recorder</b>, <b>Wi-Fi QR Share/Scan</b>, <b>Music + Synced Lyrics</b>, <b>Tasks</b>, <b>Classes</b>, and a dedicated <b>📋 Clip</b> tab.',
         ctaDownload: 'Download Native GTK4 on GitHub',
+        ctaDownloadWin: 'Download Windows (.exe)',
         ctaSim: '▶ Try Interactive Simulator',
-        ctaSub: 'Free • Open Source (MIT) • 94% Lower RAM vs WebKit/Electron',
+        ctaSub: 'Free • Open Source (MIT) • Arch Linux (Native GTK4) & Windows 10/11 (Tauri v2)',
         frameHint: 'arch-island native simulator • Try ←/→ arrows, P key, Mac theme (●), Night Light, Power Mode, Recorder & Clip tab!',
         btnSimWa: '💬 Simulate WA Notif',
         projPlug: '📽 Plug Projector',
@@ -2598,7 +2687,13 @@
         ramV2: 'Arch-dinamic v2 (Native Rust + GTK4 + Cairo)',
         ramV1: 'v1 Architecture (Tauri + WebKitGTK WebView)',
         instTitle: 'Install on Arch Linux (i3wm)',
-        instLede: 'Purpose-built for <b>Arch Linux + i3wm (X11)</b>. Follow the 3 steps below to compile native GTK4 and install automatically to <code>~/.local/bin/arch-island</code>.',
+        instLede: 'Purpose-built for <b>Arch Linux + i3wm (X11)</b>. A direct <b>.exe</b> preview for <b>Windows 10/11 (Tauri v2 + WebView2)</b> is also available below.',
+        winBadge: '🪟 Windows 10/11 • Preview (feat/windows)',
+        winTitle: 'Direct Download Arch Island for Windows (.exe)',
+        winDesc: '<b>No Admin/UAC</b> NSIS installer (includes the <code>Run Arch Island</code> Finish checkbox + <code>🚀 Auto</code> startup toggle). On blue <b>Windows SmartScreen</b>, click <b>More info → Run anyway</b>.',
+        winBtnSetup: '⬇ Installer (.exe)',
+        winBtnPortable: '⬇ Portable (.exe)',
+        winBtnGuide: '📖 Guide',
         cmpOkBadge: '✓ Fully Supported',
         cmpOkTitle: 'Arch Linux + i3wm (X11)',
         cmpOkDesc: 'Built specifically for <b>i3wm</b> (top-flush <code>y = 0</code> notch placement, auto-resize, click-to-tab focus via <code>i3-msg</code>, X11 screensaver reset &amp; <code>xrandr</code>). Also works on EndeavourOS, CachyOS &amp; Garuda running i3wm.',
