@@ -1,6 +1,6 @@
-# Panduan Lengkap Install, Autostart & Sembunyikan Taskbar — Arch Island Windows
+# Panduan Lengkap Install, Autostart & Sembunyikan Taskbar — Island Windows
 
-Panduan praktis langkah demi langkah untuk memasang **Arch Island (`feat/windows`)** di **Windows 10 / 11**, mengizinkan peringatan keamanan Windows, menyembunyikan taskbar bawaan dengan aman, dan menjadikannya aktif otomatis saat Windows menyala.
+Panduan praktis langkah demi langkah untuk memasang **Island (`feat/windows`)** di **Windows 10 / 11**, mengizinkan peringatan keamanan Windows, menyembunyikan taskbar bawaan dengan aman, dan menjadikannya aktif otomatis saat Windows menyala.
 
 ![Arch Island Windows — Install Guide](docs/install-guide-windows.jpg)
 
@@ -44,8 +44,8 @@ cargo tauri build
 ### Opsi B — Mode Installer (Permanen, Tanpa Ribet & Tanpa Admin)
 1. Double-click **`Arch Island_0.2.0_x64-setup.exe`** (installer NSIS memakai mode `currentUser`, jadi **tidak meminta izin Admin/UAC**).
 2. Ikuti wizard: **Next → Install**.
-3. Di halaman **Finish**, centang **`Run Arch Island`** (sudah tercentang otomatis ✅) lalu klik **Finish** — aplikasi langsung jalan di tengah atas layar!
-4. Aplikasi juga muncul di **Start Menu** sebagai **Arch Island**.
+3. Di halaman **Finish**, centang **`Run Island`** (sudah tercentang otomatis ✅) lalu klik **Finish** — aplikasi langsung jalan di tengah atas layar!
+4. Aplikasi juga muncul di **Start Menu** sebagai **Island**.
 
 ![Ilustrasi halaman akhir installer Arch Island Setup](docs/02-installer-finish-illustration.jpg)
 *Ilustrasi UI Windows 11 — centang `Run Arch Island` lalu klik `Finish`.*
@@ -117,14 +117,14 @@ public class Taskbar {
 
 ---
 
-## 4. Cara Menjadikan Arch Island Aktif Otomatis Saat Windows Nyala (1-Klik Tanpa Config!)
+## 4. Cara Menjadikan Island Aktif Otomatis Saat Windows Nyala (1-Klik Tanpa Config!)
 
-Arch Island **tidak** memaksa autostart sebelum kamu mengizinkannya. Ada **2 cara**:
+Island **tidak** memaksa autostart sebelum kamu mengizinkannya. Ada **2 cara**:
 
 ### Cara A — 1-Klik di Dalam Aplikasi (Paling Mudah)
-1. Buka notch Arch Island → tab **Controls**.
+1. Buka notch Island → tab **Controls**.
 2. Klik tombol **`🚀 Auto`** di samping DND.
-3. Selesai! Arch Island otomatis mendaftarkan dirinya ke `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (khusus user kamu, **tanpa Admin**) dan langsung aktif setiap kali Windows login. Klik lagi untuk mematikannya.
+3. Selesai! Island otomatis mendaftarkan dirinya ke `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (khusus user kamu, **tanpa Admin**) dan langsung aktif setiap kali Windows login. Klik lagi untuk mematikannya.
 
 ### Cara B — Manual via Folder Startup
 1. Tekan **`Win + R`** di keyboard → ketik **`shell:startup`** → **Enter**.
@@ -137,15 +137,15 @@ Aktifkan **Auto-Hide Taskbar** (Bagian 3, Cara 1) — pengaturan itu permanen se
 
 ## 5. Cara Mengembalikan Semua ke Default & Uninstall Bersih
 
-1. **Tutup Arch Island:** Buka **Task Manager (`Ctrl + Shift + Esc`)** → cari **Arch Island / `arch-island-windows.exe`** → klik **End task**.
-2. **Hapus Autostart (jika pernah dipasang):** Tekan `Win + R` → `shell:startup` → hapus shortcut Arch Island.
+1. **Tutup Island:** Buka **Task Manager (`Ctrl + Shift + Esc`)** → cari **Island / `arch-island-windows.exe`** → klik **End task**.
+2. **Hapus Autostart (jika pernah dipasang):** Tekan `Win + R` → `shell:startup` → hapus shortcut Island.
 3. **Kembalikan Taskbar Windows:**
    - Jika pakai **Auto-Hide**: matikan kembali centang **Automatically hide the taskbar** di Taskbar settings.
    - Jika pakai **PowerShell `SW_HIDE`**: jalankan perintah `SW_SHOW` (`5`) di bagian 3, atau restart **Windows Explorer** dari Task Manager.
 4. **Hapus Aplikasi & Data:**
    - **Portable:** hapus file `arch-island-windows.exe`.
-   - **Installer:** **Settings → Apps → Installed apps → Arch Island → Uninstall**.
-   - **Data tersimpan (opsional):** tekan `Win + R` → ketik `%APPDATA%\arch-island` → hapus folder tersebut.
+   - **Installer:** **Settings → Apps → Installed apps → Island → Uninstall**.
+   - **Data tersimpan (opsional):** tekan `Win + R` → ketik `%APPDATA%\island` → hapus folder tersebut.
 
 ---
 
@@ -156,4 +156,4 @@ Aktifkan **Auto-Hide Taskbar** (Bagian 3, Cara 1) — pengaturan itu permanen se
 - [ ] Coba klik notch → cek tab **Controls** (CPU/RAM/Baterai/Wi-Fi, **Caffeine**, **DND**, dan **tombol bulat tema `●`**).
 - [ ] Putar lagu di Spotify / Chrome YouTube Music → buka tab **Music** → klik cover album (**lirik blur**) → coba **`⛶` setengah layar** & **`← Kembali`**.
 - [ ] Coba tab **Tasks**, **Kuliah**, **Clip**, dan **Power Menu (`⏻`)** (coba **Lock Screen** saja dulu agar aman).
-- [ ] Setelah selesai, tutup lewat **Task Manager** dan hapus file `.exe` + `%APPDATA%\arch-island\` agar laptop teman bersih kembali.
+- [ ] Setelah selesai, tutup lewat **Task Manager** dan hapus file `.exe` + `%APPDATA%\island\` agar laptop teman bersih kembali.

@@ -2,7 +2,7 @@
 name = "arch-island-windows"
 version = "0.2.0"
 edition = "2021"
-description = "Arch Island / NotchNook Dynamic Island for Windows 10/11 (Tauri v2 + WebView2)"
+description = "Island — Dynamic Island for Windows 10/11 (Tauri v2 + WebView2)"
 
 [[bin]]
 name = "arch-island-windows"

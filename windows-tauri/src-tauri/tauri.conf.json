@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Arch Island",
+  "productName": "Island",
   "version": "0.2.0",
-  "identifier": "com.archisland.windows",
+  "identifier": "com.island.windows",
   "build": {
     "frontendDist": "../dist"
   },
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Arch Island",
+        "title": "Island",
         "width": 320,
         "height": 58,
         "resizable": false,

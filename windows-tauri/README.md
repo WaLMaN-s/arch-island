@@ -1,4 +1,4 @@
-# Arch Island untuk Windows 10/11 (Branch `feat/windows`)
+# Island untuk Windows 10/11 (Branch `feat/windows`)
 
 Versi **Windows MVP** dari **Arch Island / Arch-dinamic** dibangun menggunakan **Tauri v2 + WebView2** (sudah bawaan Windows 10/11) dengan backend Rust + Win32 API.
 
@@ -12,13 +12,13 @@ Versi **Windows MVP** dari **Arch Island / Arch-dinamic** dibangun menggunakan *
 
 | Fitur | Implementasi Windows |
 |---|---|
-| **NotchNook Top-Flush & Dual Tema** | Always-on-top di `y = 0`, transparan, concave ears, dual tema **Arch Glass** & **Mac Dynamic Island (`#000000`)** |
+| **NotchNook Top-Flush & Dual Tema** | Always-on-top di `y = 0`, transparan, concave ears, dual tema **Glass** & **Dynamic Island (`#000000`)** |
 | **Controls (CPU / RAM / Battery / Wi-Fi)** | `sysinfo` + Win32 `GetSystemPowerStatus` + `netsh wlan show interfaces` + shortcut cepat ke Windows Settings (`ms-settings:`) |
 | **Caffeine (Keep Awake)** | Win32 `SetThreadExecutionState(ES_CONTINUOUS \| ES_SYSTEM_REQUIRED \| ES_DISPLAY_REQUIRED)` |
 | **Volume & Media Control** | Win32 `keybd_event` (Play/Pause, Next, Prev, Mute, Vol +/-) |
 | **Now Playing & Lirik Blur ala `ytm-rs`** | WinRT SMTC (`GlobalSystemMediaTransportControls`) + LRCLIB (duration-matched + `[offset]`) + **mode setengah layar (`⛶`)** + offset **`− / + 0.5s`** |
 | **Power Menu (2-klik aman)** | `LockWorkStation`, `SetSuspendState` (otomatis lepas Caffeine dulu), `shutdown /r`, `shutdown /s` |
-| **Tasks, Jadwal Kuliah & Clipboard History** | Simpan offline otomatis di `%APPDATA%\arch-island\windows_state.json` + PowerShell Clipboard bridge |
+| **Tasks, Jadwal Kuliah & Clipboard History** | Simpan offline otomatis di `%APPDATA%\island\windows_state.json` + Win32 Clipboard native |
 
 ---
 
@@ -75,7 +75,7 @@ Hasil build ada di:
 ## Tutorial 3 — Cara Penggunaan Sehari-hari
 
 ### 1. Membuka & Menutup Notch
-- Saat tertutup (**Compact Notch**), Arch Island muncul tipis di tengah atas layar (`y = 0`) menampilkan logo Arch, tanggal, jam live, baterai, dan badge **`☕`** (Caffeine) / **`🔕`** (DND).
+- Saat tertutup (**Compact Notch**), Island muncul tipis di tengah atas layar (`y = 0`) menampilkan ikon Island, tanggal, jam live, baterai, dan badge **`☕`** (Caffeine) / **`🔕`** (DND).
 - **Klik notch** untuk membuka menu utama. Klik tombol **`✕`** atau tekan **`Esc`** untuk menutup kembali.
 
 ### 2. Menggunakan Setiap Tab
@@ -83,7 +83,7 @@ Hasil build ada di:
   - Lihat **CPU %**, **RAM %**, dan **Baterai %** secara langsung.
   - Klik **Wi-Fi**, **Bluetooth**, **Display**, atau **Audio Output** untuk info cepat & membuka Windows Settings terkait (`ms-settings:`).
   - Klik **`☕ Caffeine`** untuk mencegah layar mati/sleep saat menonton film (otomatis dilepas saat klik Sleep).
-  - Klik **`●` (tombol bulat di samping DND)** untuk beralih antara tema **Arch Glass** dan **Mac Dynamic Island (hitam)**.
+  - Klik **`●` (tombol bulat di samping DND)** untuk beralih antara tema **Glass** dan **Dynamic Island (hitam)**.
   - Gunakan tombol **`🔉 -`**, **`🔇 Mute`**, **`🔊 +`** untuk kontrol volume cepat.
 - **♫ Music + Lirik Blur (`ytm-rs`):**
   - Otomatis membaca lagu yang sedang diputar di Spotify, Chrome/Edge (YouTube Music), Firefox, atau VLC via Windows SMTC.
@@ -101,7 +101,7 @@ Hasil build ada di:
 - **`Esc`** : Keluar lirik setengah layar / tutup notch
 
 ### 4. Keamanan & Taskbar Windows
-- **Aman:** Tidak mengubah file sistem Windows, tidak mematikan `explorer.exe`, dan data hanya disimpan di `%APPDATA%\arch-island\windows_state.json`.
+- **Aman:** Tidak mengubah file sistem Windows, tidak mematikan `explorer.exe`, dan data hanya disimpan di `%APPDATA%\island\windows_state.json`.
 - **Taskbar tetap utuh:** Berjalan dengan `skipTaskbar: true` di tepi atas (`y = 0`).
 - **Tips Auto-Hide Taskbar (opsional):**
   - **Windows 11:** Klik kanan taskbar → **Taskbar settings** → **Taskbar behaviors** → centang **Automatically hide the taskbar**.
@@ -149,7 +149,7 @@ Jika tidak punya PC Windows kedua:
 - **Judul musik tidak muncul:** Pastikan player (Spotify, Chrome/Edge YouTube Music, VLC) sedang memutar lagu dan menampilkan popup kontrol media bawaan Windows (tekan tombol volume untuk mengecek apakah kotak media SMTC Windows muncul).
 - **Lirik terlalu cepat / lambat:** Buka lirik (klik gambar album) lalu tekan tombol **`−`** atau **`+`** di bar kiri bawah untuk mengatur offset **`0.5s`**. Nilai otomatis tersimpan.
 - **Sleep tidak jalan:** Arch Island otomatis mematikan Caffeine saat kamu klik konfirmasi Sleep. Pastikan tidak ada aplikasi lain (game / download manager) yang menahan sleep di Windows (`powercfg /requests`).
-- **Ingin menghapus data tersimpan:** Hapus folder `%APPDATA%\arch-island\`.
+- **Ingin menghapus data tersimpan:** Hapus folder `%APPDATA%\island\`.
 
 ---
 

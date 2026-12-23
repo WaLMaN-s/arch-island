@@ -175,5 +175,5 @@ fn main() {
             save_prefs
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Arch Island for Windows");
+        .expect("error while running Island for Windows");
 }

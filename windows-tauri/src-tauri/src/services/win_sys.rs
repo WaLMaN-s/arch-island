@@ -373,7 +373,7 @@ try {
     }
 
     const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
-    const APP_VAL: &str = "ArchIsland";
+    const APP_VAL: &str = "Island";
 
     pub fn get_autostart() -> bool {
         Command::new("reg")

@@ -63,14 +63,14 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: windows-latest
-          name: Arch Island for Windows (Latest Preview)
+          name: Island for Windows (Latest Preview)
           prerelease: true
           make_latest: "false"
           body: |
-            Build otomatis **Arch Island untuk Windows 10/11** (branch `feat/windows`, Tauri v2 + WebView2).
+            Build otomatis **Island untuk Windows 10/11** (branch `feat/windows`, Tauri v2 + WebView2).
 
             ### Pilihan File Download
-            - **`arch-island-setup.exe`** — Installer NSIS (**tanpa izin Admin/UAC**, otomatis ada ceklis **`Run Arch Island`** di akhir)
+            - **`arch-island-setup.exe`** — Installer NSIS (**tanpa izin Admin/UAC**, otomatis ada ceklis **`Run Island`** di akhir)
             - **`arch-island-windows.exe`** — Versi **Portable** (tanpa install, cocok untuk uji coba cepat)
             - **`arch-island-windows.msi`** — Installer MSI
 

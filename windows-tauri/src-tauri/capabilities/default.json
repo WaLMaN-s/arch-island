@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Default capability for Arch Island Windows",
+  "description": "Default capability for Island Windows",
   "windows": ["main"],
   "permissions": [
     "core:default"

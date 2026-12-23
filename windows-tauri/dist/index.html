@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Arch Island for Windows</title>
+  <title>Island for Windows</title>
   <style>
     :root {
       color-scheme: dark;
@@ -366,8 +366,10 @@
     <!-- Compact Top-Flush Notch -->
     <div class="notch" id="compact" onclick="expand()">
       <div class="sc-left">
-        <svg width="13" height="13" viewBox="0 0 256 256" fill="#1793d1" aria-hidden="true">
-          <path d="m127.98 12.07c-10.316 25.309-16.543 41.855-28.031 66.41 7.043 7.4609 15.691 16.156 29.734 25.977-15.098-6.207-25.395-12.445-33.094-18.918-14.703 30.68-37.742 74.391-84.492 158.39 36.746-21.219 65.23-34.293 91.773-39.289-1.1406-4.8945-1.7852-10.195-1.7422-15.734l0.042969-1.1719c0.58203-23.551 12.828-41.645 27.336-40.418 14.508 1.2266 25.781 21.316 25.199 44.867-0.10938 4.4219-0.60938 8.6914-1.4805 12.641 26.258 5.1328 54.438 18.18 90.684 39.105-7.1484-13.156-13.527-25.016-19.621-36.316-9.5938-7.4336-19.605-17.117-40.023-27.594 14.035 3.6406 24.082 7.8516 31.914 12.555-61.941-115.32-66.957-130.66-88.199-180.5z" fill-rule="evenodd"/>
+        <svg width="16" height="12" viewBox="0 0 24 16" fill="none" aria-hidden="true">
+          <rect x="1" y="2" width="22" height="12" rx="6" fill="#05070e" stroke="#38bdf8" stroke-width="1.8"/>
+          <circle cx="7.5" cy="8" r="2" fill="#e2e8f0"/>
+          <circle cx="16.5" cy="8" r="2" fill="#38bdf8"/>
         </svg>
       </div>
       <div class="sc-center">
@@ -452,7 +454,7 @@
           <button class="mini-chip" id="btn-caf" onclick="toggleCaffeine()">☕ Caffeine</button>
           <button class="mini-chip" id="btn-dnd" onclick="toggleDnd()">🔕 DND</button>
           <button class="mini-chip" id="btn-auto" onclick="toggleAutostart()" title="Aktif otomatis saat Windows nyala">🚀 Auto</button>
-          <button class="theme-dot" id="btn-theme" onclick="toggleTheme()" title="Toggle Arch Glass / Mac Black"></button>
+          <button class="theme-dot" id="btn-theme" onclick="toggleTheme()" title="Toggle Glass / Black"></button>
         </div>
 
         <div class="media-strip">
@@ -544,7 +546,7 @@
     </div>
   </div>
 
-  <div class="preview-banner">Arch Island Windows • Browser Preview Mode (di Windows berjalan sebagai notch transparan via Tauri v2)</div>
+  <div class="preview-banner">Island Windows • Browser Preview Mode (di Windows berjalan sebagai notch transparan via Tauri v2)</div>
   <div class="toast" id="toast"></div>
 
   <script>
@@ -573,7 +575,7 @@
       dnd: false,
       autostart: false,
       selectedDay: 'Senin',
-      tasks: [{ id: 1, text: 'Coba Arch Island di Windows 11', done: false }],
+      tasks: [{ id: 1, text: 'Coba Island di Windows 11', done: false }],
       schedule: { Senin: [{ title: 'Contoh Kuliah', time: '08:30', room: 'R.301' }] },
       clips: [],
       media: { player: 'Preview', status: 'Playing', title: 'Midnight City', artist: 'M83', position_sec: 14, duration_sec: 243 },
@@ -657,7 +659,7 @@
         tasks: state.tasks,
         schedule: state.schedule
       };
-      try { localStorage.setItem('arch_island_win', JSON.stringify(payload)); } catch (_) {}
+      try { localStorage.setItem('island_win', JSON.stringify(payload)); } catch (_) {}
       inv('save_prefs', { prefs: payload });
     }
 
@@ -665,7 +667,7 @@
       state.macTheme = !state.macTheme;
       applyCardClasses();
       persist();
-      toast(state.macTheme ? '● Mac Dynamic Island (Hitam)' : '● Arch Glass');
+      toast(state.macTheme ? '● Dynamic Island (Hitam)' : '● Glass');
     }
 
     function toggleCaffeine() {
@@ -944,7 +946,7 @@
 
     async function boot() {
       let saved = null;
-      try { saved = JSON.parse(localStorage.getItem('arch_island_win') || 'null'); } catch (_) {}
+      try { saved = JSON.parse(localStorage.getItem('island_win') || 'null'); } catch (_) {}
       const disk = await inv('load_prefs');
       const src = (disk && (disk.tasks?.length || Object.keys(disk.schedule || {}).length || disk.mac_theme || disk.lyrics_offset)) ? disk : saved;
       if (src) {

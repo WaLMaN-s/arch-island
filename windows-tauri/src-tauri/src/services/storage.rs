@@ -28,13 +28,13 @@ pub fn config_dir() -> PathBuf {
     #[cfg(target_os = "windows")]
     {
         if let Ok(appdata) = std::env::var("APPDATA") {
-            return PathBuf::from(appdata).join("arch-island");
+            return PathBuf::from(appdata).join("island");
         }
     }
     let home = std::env::var("HOME")
         .or_else(|_| std::env::var("USERPROFILE"))
         .unwrap_or_else(|_| ".".to_string());
-    PathBuf::from(home).join(".config").join("arch-island")
+    PathBuf::from(home).join(".config").join("island")
 }
 
 fn prefs_path() -> PathBuf {
