@@ -1257,6 +1257,46 @@
 
     /* Install & WM/VM Compatibility */
     .install-sec { text-align: center; margin-bottom: 84px; }
+    .os-tabs {
+      display: inline-flex;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 5px;
+      border-radius: 99px;
+      margin: 0 auto 28px;
+      max-width: 100%;
+    }
+    .os-tab {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: transparent;
+      border: none;
+      border-radius: 99px;
+      padding: 10px 22px;
+      font-family: var(--font);
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--mist);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .os-tab:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+    .os-tab.active.arch {
+      background: linear-gradient(135deg, rgba(23, 147, 209, 0.34), rgba(56, 189, 248, 0.2));
+      color: #7dd3fc;
+      box-shadow: 0 0 18px rgba(23, 147, 209, 0.26);
+    }
+    .os-tab.active.win {
+      background: linear-gradient(135deg, rgba(0, 120, 212, 0.38), rgba(56, 189, 248, 0.22));
+      color: #dbeafe;
+      box-shadow: 0 0 18px rgba(0, 120, 212, 0.28);
+    }
+    .os-pane { display: none; animation: fadeIn 0.2s ease; }
+    .os-pane.active { display: block; }
     .compat-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -1523,6 +1563,8 @@
       .ram-meta { flex-wrap: wrap; gap: 4px; font-size: 12px; }
 
       .install-sec { margin-bottom: 56px; }
+      .os-tabs { width: 100%; display: grid; grid-template-columns: 1fr 1fr; border-radius: 14px; padding: 4px; margin-bottom: 18px; }
+      .os-tab { padding: 9px 10px; font-size: 12.5px; border-radius: 10px; }
       .compat-grid { grid-template-columns: 1fr; gap: 10px; margin-bottom: 20px; }
       .compat-card { padding: 14px 15px; }
       .step-card { padding: 14px; }
@@ -2192,82 +2234,121 @@
       </div>
     </section>
 
-    <!-- INSTALL & COMPATIBILITY SECTION -->
+    <!-- INSTALL & COMPATIBILITY SECTION (SPLIT TABS: ARCH LINUX | WINDOWS) -->
     <section id="install" class="wrap install-sec">
-      <h2 class="sec-title" data-i18n="instTitle">Pasang di Arch Linux (i3wm)</h2>
-      <p class="sec-lede" data-i18n-html="instLede">Dirancang khusus untuk <b>Arch Linux + i3wm (X11)</b>. Tersedia juga preview langsung <b>.exe</b> untuk <b>Windows 10/11 (Tauri v2 + WebView2)</b> di bawah ini.</p>
+      <h2 class="sec-title" data-i18n="instTitle">Pasang Arch-dinamic</h2>
+      <p class="sec-lede" data-i18n="instLede">Pilih sistem operasimu di bawah — Arch Linux + i3wm (Native GTK4) atau Windows 10/11 (Tauri v2 Preview).</p>
 
-      <!-- Direct Windows .exe Download Banner -->
-      <div class="win-dl-card">
-        <div class="win-dl-info">
-          <span class="win-dl-badge" data-i18n="winBadge">🪟 Windows 10/11 • Preview (feat/windows)</span>
-          <h3 data-i18n="winTitle">Download Langsung Arch Island untuk Windows (.exe)</h3>
-          <p data-i18n-html="winDesc">Versi installer <b>tanpa izin Admin/UAC</b> (otomatis ada ceklis <code>Run Arch Island</code> di Finish + tombol <code>🚀 Auto</code> di notch). Jika muncul biru <b>Windows SmartScreen</b>, klik <b>More info → Run anyway</b>.</p>
+      <div class="os-tabs" role="tablist" aria-label="Operating system install tabs">
+        <button class="os-tab arch active" id="os-tab-arch" role="tab" aria-selected="true" onclick="switchInstallOs('arch')" data-i18n="osTabArch">🐧 Arch Linux (i3wm)</button>
+        <button class="os-tab win" id="os-tab-win" role="tab" aria-selected="false" onclick="switchInstallOs('win')" data-i18n="osTabWin">🪟 Windows 10/11</button>
+      </div>
+
+      <!-- TAB 1: ARCH LINUX (i3wm) -->
+      <div class="os-pane active" id="os-pane-arch" role="tabpanel">
+        <div class="compat-grid">
+          <div class="compat-card ok">
+            <span class="compat-badge" data-i18n="cmpOkBadge">✓ Didukung Penuh</span>
+            <h3 data-i18n="cmpOkTitle">Arch Linux + i3wm (X11)</h3>
+            <p data-i18n-html="cmpOkDesc">Dibuat khusus untuk <b>i3wm</b> (posisi notch <code>y = 0</code>, auto-resize, fokus jendela click-to-tab via <code>i3-msg</code>, serta reset screensaver &amp; <code>xrandr</code> X11). Cocok juga di EndeavourOS, CachyOS, &amp; Garuda dengan i3wm.</p>
+          </div>
+
+          <div class="compat-card warn">
+            <span class="compat-badge" data-i18n="cmpWarnBadge">⚠ Sebagian / Uji Coba</span>
+            <h3 data-i18n="cmpWarnTitle">VM (VirtualBox/QEMU) &amp; WM X11 Lain</h3>
+            <p data-i18n-html="cmpWarnDesc">Bisa dicoba di <b>Virtual Machine</b> selama memakai sesi <b>X11 + i3wm</b>, tapi fitur hardware (Bluetooth, kecerahan, kamera QR, Sleep) mungkin tidak aktif di VM. Di WM X11 lain (bspwm/Openbox/AwesomeWM), penempatan otomatis <code>i3-msg</code> tidak berjalan.</p>
+          </div>
+
+          <div class="compat-card no">
+            <span class="compat-badge" data-i18n="cmpNoBadge">✕ Belum Didukung</span>
+            <h3 data-i18n="cmpNoTitle">Wayland (Hyprland / Sway / GNOME)</h3>
+            <p data-i18n-html="cmpNoDesc">Saat ini mengandalkan <b>X11 + XCB + <code>i3-msg</code> + <code>xrandr</code></b>, sehingga belum berjalan native di compositor Wayland maupun Desktop Environment seperti GNOME/KDE Wayland.</p>
+          </div>
         </div>
-        <div class="win-dl-actions">
-          <a href="https://github.com/WaLMaN-s/arch-island/releases/download/windows-latest/arch-island-setup.exe" class="win-dl-btn primary" data-i18n="winBtnSetup">⬇ Installer (.exe)</a>
-          <a href="https://github.com/WaLMaN-s/arch-island/releases/download/windows-latest/arch-island-windows.exe" class="win-dl-btn sub" data-i18n="winBtnPortable">⬇ Portable (.exe)</a>
-          <a href="https://github.com/WaLMaN-s/arch-island/blob/feat/windows/windows-tauri/INSTALL_WINDOWS.md" target="_blank" rel="noopener" class="win-dl-btn sub" data-i18n="winBtnGuide">📖 Panduan</a>
+
+        <div class="install-steps">
+          <div class="step-card">
+            <div class="step-head">
+              <span class="step-num">1</span>
+              <h3 data-i18n="step1Title">Install Dependensi Pacman (Wajib + Fitur Lengkap)</h3>
+            </div>
+            <div class="term-box">
+              <div class="term-cmd" id="cmd-step-1">sudo pacman -S --needed base-devel rust cargo gtk4 pkgconf libxcb xcb-util-wm networkmanager bluez-utils power-profiles-daemon brightnessctl playerctl dunst xorg-xrandr qrencode ffmpeg maim slop xclip</div>
+              <button class="term-copy" onclick="copyStep('cmd-step-1', this)" data-i18n="copyBtn">Salin</button>
+            </div>
+            <p class="step-note" data-i18n-html="step1Note">Catatan: <code>base-devel</code>, <code>pkgconf</code>, <code>libxcb</code>, &amp; <code>xcb-util-wm</code> wajib untuk compile helper X11/XCB. Untuk Power Mode aktif, jalankan juga <code>sudo systemctl enable --now power-profiles-daemon</code>. Untuk Lock Screen di i3wm, pastikan <code>xss-lock</code> &amp; <code>i3lock</code> terpasang.</p>
+          </div>
+
+          <div class="step-card">
+            <div class="step-head">
+              <span class="step-num">2</span>
+              <h3 data-i18n="step2Title">Clone Repo, Build Native GTK4 &amp; Jalankan</h3>
+            </div>
+            <div class="term-box">
+              <div class="term-cmd" id="cmd-step-2">git clone -b feat/native-gtk https://github.com/WaLMaN-s/arch-island.git && cd arch-island && ./scripts/update-native.sh</div>
+              <button class="term-copy" onclick="copyStep('cmd-step-2', this)" data-i18n="copyBtn">Salin</button>
+            </div>
+            <p class="step-note" data-i18n-html="step2Note">Skrip <code>update-native.sh</code> otomatis mem-build binary release Rust (~3,7 MB), menyalin ke <code>~/.local/bin/arch-island</code>, dan langsung menjalankannya di i3wm.</p>
+          </div>
+
+          <div class="step-card">
+            <div class="step-head">
+              <span class="step-num">3</span>
+              <h3 data-i18n="step3Title">Tambahkan Autostart di ~/.config/i3/config</h3>
+            </div>
+            <div class="term-box">
+              <div class="term-cmd" id="cmd-step-3">exec_always --no-startup-id "pgrep -x arch-island >/dev/null || ~/.local/bin/arch-island"</div>
+              <button class="term-copy" onclick="copyStep('cmd-step-3', this)" data-i18n="copyBtn">Salin</button>
+            </div>
+            <p class="step-note" data-i18n-html="step3Note">Tempel di bagian bawah <code>~/.config/i3/config</code>, lalu tekan <code>Mod+Shift+R</code> untuk reload i3wm. Proteksi <i>single-instance lock</i> menjamin aplikasi tidak pernah jalan dobel.</p>
+          </div>
         </div>
       </div>
 
-      <!-- WM / VM Compatibility Cards -->
-      <div class="compat-grid">
-        <div class="compat-card ok">
-          <span class="compat-badge" data-i18n="cmpOkBadge">✓ Didukung Penuh</span>
-          <h3 data-i18n="cmpOkTitle">Arch Linux + i3wm (X11)</h3>
-          <p data-i18n-html="cmpOkDesc">Dibuat khusus untuk <b>i3wm</b> (posisi notch <code>y = 0</code>, auto-resize, fokus jendela click-to-tab via <code>i3-msg</code>, serta reset screensaver &amp; <code>xrandr</code> X11). Cocok juga di EndeavourOS, CachyOS, &amp; Garuda dengan i3wm.</p>
+      <!-- TAB 2: WINDOWS 10/11 (TAURI v2) -->
+      <div class="os-pane" id="os-pane-win" role="tabpanel">
+        <div class="win-dl-card">
+          <div class="win-dl-info">
+            <span class="win-dl-badge" data-i18n="winBadge">🪟 Windows 10/11 • Preview (feat/windows)</span>
+            <h3 data-i18n="winTitle">Download Langsung Arch Island untuk Windows (.exe)</h3>
+            <p data-i18n-html="winDesc">Versi installer <b>tanpa izin Admin/UAC</b> (otomatis ada ceklis <code>Run Arch Island</code> di Finish + tombol <code>🚀 Auto</code> di notch). Jika muncul biru <b>Windows SmartScreen</b>, klik <b>More info → Run anyway</b>.</p>
+          </div>
+          <div class="win-dl-actions">
+            <a href="https://github.com/WaLMaN-s/arch-island/releases/download/windows-latest/arch-island-setup.exe" class="win-dl-btn primary" data-i18n="winBtnSetup">⬇ Installer (.exe)</a>
+            <a href="https://github.com/WaLMaN-s/arch-island/releases/download/windows-latest/arch-island-windows.exe" class="win-dl-btn sub" data-i18n="winBtnPortable">⬇ Portable (.exe)</a>
+            <a href="https://github.com/WaLMaN-s/arch-island/releases/download/windows-latest/arch-island-windows.msi" class="win-dl-btn sub" data-i18n="winBtnMsi">⬇ MSI</a>
+            <a href="https://github.com/WaLMaN-s/arch-island/blob/feat/windows/windows-tauri/INSTALL_WINDOWS.md" target="_blank" rel="noopener" class="win-dl-btn sub" data-i18n="winBtnGuide">📖 Panduan</a>
+          </div>
         </div>
 
-        <div class="compat-card warn">
-          <span class="compat-badge" data-i18n="cmpWarnBadge">⚠ Sebagian / Uji Coba</span>
-          <h3 data-i18n="cmpWarnTitle">VM (VirtualBox/QEMU) &amp; WM X11 Lain</h3>
-          <p data-i18n-html="cmpWarnDesc">Bisa dicoba di <b>Virtual Machine</b> selama memakai sesi <b>X11 + i3wm</b>, tapi fitur hardware (Bluetooth, kecerahan, kamera QR, Sleep) mungkin tidak aktif di VM. Di WM X11 lain (bspwm/Openbox/AwesomeWM), penempatan otomatis <code>i3-msg</code> tidak berjalan.</p>
-        </div>
+        <div class="install-steps">
+          <div class="step-card">
+            <div class="step-head">
+              <span class="step-num">1</span>
+              <h3 data-i18n="winStep1Title">Download &amp; Jalankan Installer (Tanpa Admin/UAC)</h3>
+            </div>
+            <p class="step-note" data-i18n-html="winStep1Note">Klik <b>Installer (.exe)</b> di atas lalu jalankan <code>arch-island-setup.exe</code> (atau pilih <b>Portable</b> jika hanya uji coba). Bila layar biru <b>Windows SmartScreen</b> muncul, klik <b>More info → Run anyway</b>.</p>
+          </div>
 
-        <div class="compat-card no">
-          <span class="compat-badge" data-i18n="cmpNoBadge">✕ Belum Didukung</span>
-          <h3 data-i18n="cmpNoTitle">Wayland (Hyprland / Sway / GNOME)</h3>
-          <p data-i18n-html="cmpNoDesc">Saat ini mengandalkan <b>X11 + XCB + <code>i3-msg</code> + <code>xrandr</code></b>, sehingga belum berjalan native di compositor Wayland maupun Desktop Environment seperti GNOME/KDE Wayland.</p>
-        </div>
-      </div>
+          <div class="step-card">
+            <div class="step-head">
+              <span class="step-num">2</span>
+              <h3 data-i18n="winStep2Title">Centang "Run Arch Island" &amp; Aktifkan Autostart 1-Klik</h3>
+            </div>
+            <p class="step-note" data-i18n-html="winStep2Note">Pada halaman <b>Finish</b> installer, biarkan ceklis <code>Run Arch Island</code> aktif lalu klik <b>Finish</b>. Agar otomatis aktif setiap Windows nyala, cukup klik tombol <b><code>🚀 Auto</code></b> di tab <b>Controls</b> (tanpa ubah file config apa pun).</p>
+          </div>
 
-      <!-- 3-Step Installation Guide -->
-      <div class="install-steps">
-        <div class="step-card">
-          <div class="step-head">
-            <span class="step-num">1</span>
-            <h3 data-i18n="step1Title">Install Dependensi Pacman (Wajib + Fitur Lengkap)</h3>
+          <div class="step-card">
+            <div class="step-head">
+              <span class="step-num">3</span>
+              <h3 data-i18n="winStep3Title">Opsional: Sembunyikan Taskbar Bawaan atau Build Manual</h3>
+            </div>
+            <p class="step-note" data-i18n-html="winStep3Note">Klik kanan taskbar Windows → <b>Taskbar settings</b> → centang <b>Automatically hide the taskbar</b> agar tampilan makin bersih (taskbar asli tetap aman). Ingin build sendiri di PowerShell?</p>
+            <div class="term-box">
+              <div class="term-cmd" id="cmd-win-build">git clone -b feat/windows https://github.com/WaLMaN-s/arch-island.git && cd arch-island\windows-tauri && cargo tauri build</div>
+              <button class="term-copy" onclick="copyStep('cmd-win-build', this)" data-i18n="copyBtn">Salin</button>
+            </div>
           </div>
-          <div class="term-box">
-            <div class="term-cmd" id="cmd-step-1">sudo pacman -S --needed base-devel rust cargo gtk4 pkgconf libxcb xcb-util-wm networkmanager bluez-utils power-profiles-daemon brightnessctl playerctl dunst xorg-xrandr qrencode ffmpeg maim slop xclip</div>
-            <button class="term-copy" onclick="copyStep('cmd-step-1', this)" data-i18n="copyBtn">Salin</button>
-          </div>
-          <p class="step-note" data-i18n-html="step1Note">Catatan: <code>base-devel</code>, <code>pkgconf</code>, <code>libxcb</code>, &amp; <code>xcb-util-wm</code> wajib untuk compile helper X11/XCB. Untuk Power Mode aktif, jalankan juga <code>sudo systemctl enable --now power-profiles-daemon</code>. Untuk Lock Screen di i3wm, pastikan <code>xss-lock</code> &amp; <code>i3lock</code> terpasang.</p>
-        </div>
-
-        <div class="step-card">
-          <div class="step-head">
-            <span class="step-num">2</span>
-            <h3 data-i18n="step2Title">Clone Repo, Build Native GTK4 &amp; Jalankan</h3>
-          </div>
-          <div class="term-box">
-            <div class="term-cmd" id="cmd-step-2">git clone -b feat/native-gtk https://github.com/WaLMaN-s/arch-island.git && cd arch-island && ./scripts/update-native.sh</div>
-            <button class="term-copy" onclick="copyStep('cmd-step-2', this)" data-i18n="copyBtn">Salin</button>
-          </div>
-          <p class="step-note" data-i18n-html="step2Note">Skrip <code>update-native.sh</code> otomatis mem-build binary release Rust (~3,7 MB), menyalin ke <code>~/.local/bin/arch-island</code>, dan langsung menjalankannya di i3wm.</p>
-        </div>
-
-        <div class="step-card">
-          <div class="step-head">
-            <span class="step-num">3</span>
-            <h3 data-i18n="step3Title">Tambahkan Autostart di ~/.config/i3/config</h3>
-          </div>
-          <div class="term-box">
-            <div class="term-cmd" id="cmd-step-3">exec_always --no-startup-id "pgrep -x arch-island >/dev/null || ~/.local/bin/arch-island"</div>
-            <button class="term-copy" onclick="copyStep('cmd-step-3', this)" data-i18n="copyBtn">Salin</button>
-          </div>
-          <p class="step-note" data-i18n-html="step3Note">Tempel di bagian bawah <code>~/.config/i3/config</code>, lalu tekan <code>Mod+Shift+R</code> untuk reload i3wm. Proteksi <i>single-instance lock</i> menjamin aplikasi tidak pernah jalan dobel.</p>
         </div>
       </div>
     </section>
@@ -2440,14 +2521,23 @@
         spec4: 'Offline JSON Lokal',
         ramV2: 'Arch-dinamic v2 (Native Rust + GTK4 + Cairo)',
         ramV1: 'Arsitektur v1 (Tauri + WebKitGTK WebView)',
-        instTitle: 'Pasang di Arch Linux (i3wm)',
-        instLede: 'Dirancang khusus untuk <b>Arch Linux + i3wm (X11)</b>. Tersedia juga preview langsung <b>.exe</b> untuk <b>Windows 10/11 (Tauri v2 + WebView2)</b> di bawah ini.',
+        instTitle: 'Pasang Arch-dinamic',
+        instLede: 'Pilih sistem operasimu di bawah — Arch Linux + i3wm (Native GTK4) atau Windows 10/11 (Tauri v2 Preview).',
+        osTabArch: '🐧 Arch Linux (i3wm)',
+        osTabWin: '🪟 Windows 10/11',
         winBadge: '🪟 Windows 10/11 • Preview (feat/windows)',
         winTitle: 'Download Langsung Arch Island untuk Windows (.exe)',
         winDesc: 'Versi installer <b>tanpa izin Admin/UAC</b> (otomatis ada ceklis <code>Run Arch Island</code> di Finish + tombol <code>🚀 Auto</code> di notch). Jika muncul biru <b>Windows SmartScreen</b>, klik <b>More info → Run anyway</b>.',
         winBtnSetup: '⬇ Installer (.exe)',
         winBtnPortable: '⬇ Portable (.exe)',
+        winBtnMsi: '⬇ MSI',
         winBtnGuide: '📖 Panduan',
+        winStep1Title: 'Download & Jalankan Installer (Tanpa Admin/UAC)',
+        winStep1Note: 'Klik <b>Installer (.exe)</b> di atas lalu jalankan <code>arch-island-setup.exe</code> (atau pilih <b>Portable</b> jika hanya uji coba). Bila layar biru <b>Windows SmartScreen</b> muncul, klik <b>More info → Run anyway</b>.',
+        winStep2Title: 'Centang "Run Arch Island" & Aktifkan Autostart 1-Klik',
+        winStep2Note: 'Pada halaman <b>Finish</b> installer, biarkan ceklis <code>Run Arch Island</code> aktif lalu klik <b>Finish</b>. Agar otomatis aktif setiap Windows nyala, cukup klik tombol <b><code>🚀 Auto</code></b> di tab <b>Controls</b> (tanpa ubah file config apa pun).',
+        winStep3Title: 'Opsional: Sembunyikan Taskbar Bawaan atau Build Manual',
+        winStep3Note: 'Klik kanan taskbar Windows → <b>Taskbar settings</b> → centang <b>Automatically hide the taskbar</b> agar tampilan makin bersih (taskbar asli tetap aman). Ingin build sendiri di PowerShell?',
         cmpOkBadge: '✓ Didukung Penuh',
         cmpOkTitle: 'Arch Linux + i3wm (X11)',
         cmpOkDesc: 'Dibuat khusus untuk <b>i3wm</b> (posisi notch <code>y = 0</code>, auto-resize, fokus jendela click-to-tab via <code>i3-msg</code>, serta reset screensaver &amp; <code>xrandr</code> X11). Cocok juga di EndeavourOS, CachyOS, &amp; Garuda dengan i3wm.',
@@ -2686,14 +2776,23 @@
         spec4: 'Local Offline JSON',
         ramV2: 'Arch-dinamic v2 (Native Rust + GTK4 + Cairo)',
         ramV1: 'v1 Architecture (Tauri + WebKitGTK WebView)',
-        instTitle: 'Install on Arch Linux (i3wm)',
-        instLede: 'Purpose-built for <b>Arch Linux + i3wm (X11)</b>. A direct <b>.exe</b> preview for <b>Windows 10/11 (Tauri v2 + WebView2)</b> is also available below.',
+        instTitle: 'Install Arch-dinamic',
+        instLede: 'Pick your operating system below — Arch Linux + i3wm (Native GTK4) or Windows 10/11 (Tauri v2 Preview).',
+        osTabArch: '🐧 Arch Linux (i3wm)',
+        osTabWin: '🪟 Windows 10/11',
         winBadge: '🪟 Windows 10/11 • Preview (feat/windows)',
         winTitle: 'Direct Download Arch Island for Windows (.exe)',
         winDesc: '<b>No Admin/UAC</b> NSIS installer (includes the <code>Run Arch Island</code> Finish checkbox + <code>🚀 Auto</code> startup toggle). On blue <b>Windows SmartScreen</b>, click <b>More info → Run anyway</b>.',
         winBtnSetup: '⬇ Installer (.exe)',
         winBtnPortable: '⬇ Portable (.exe)',
+        winBtnMsi: '⬇ MSI',
         winBtnGuide: '📖 Guide',
+        winStep1Title: 'Download & Run Installer (No Admin/UAC)',
+        winStep1Note: 'Click <b>Installer (.exe)</b> above and run <code>arch-island-setup.exe</code> (or pick <b>Portable</b> for quick testing). If blue <b>Windows SmartScreen</b> appears, click <b>More info → Run anyway</b>.',
+        winStep2Title: 'Check "Run Arch Island" & Enable 1-Click Autostart',
+        winStep2Note: 'On the installer <b>Finish</b> page, keep <code>Run Arch Island</code> checked and click <b>Finish</b>. To start automatically on Windows login, simply toggle <b><code>🚀 Auto</code></b> in the <b>Controls</b> tab (no config files needed).',
+        winStep3Title: 'Optional: Auto-Hide Windows Taskbar or Build Manually',
+        winStep3Note: 'Right-click the Windows taskbar → <b>Taskbar settings</b> → enable <b>Automatically hide the taskbar</b> for a cleaner look (your taskbar stays intact). Want to build from PowerShell?',
         cmpOkBadge: '✓ Fully Supported',
         cmpOkTitle: 'Arch Linux + i3wm (X11)',
         cmpOkDesc: 'Built specifically for <b>i3wm</b> (top-flush <code>y = 0</code> notch placement, auto-resize, click-to-tab focus via <code>i3-msg</code>, X11 screensaver reset &amp; <code>xrandr</code>). Also works on EndeavourOS, CachyOS &amp; Garuda running i3wm.',
@@ -3903,6 +4002,19 @@
     function deleteSimClass(idx) {
       simState.schedule[simState.selectedDay].splice(idx, 1);
       renderKuliah();
+    }
+
+    /* Install OS Tab Switcher (Arch Linux <-> Windows) */
+    function switchInstallOs(os) {
+      const isWin = os === 'win';
+      const tabArch = document.getElementById('os-tab-arch');
+      const tabWin = document.getElementById('os-tab-win');
+      const paneArch = document.getElementById('os-pane-arch');
+      const paneWin = document.getElementById('os-pane-win');
+      if (tabArch) { tabArch.classList.toggle('active', !isWin); tabArch.setAttribute('aria-selected', String(!isWin)); }
+      if (tabWin) { tabWin.classList.toggle('active', isWin); tabWin.setAttribute('aria-selected', String(isWin)); }
+      if (paneArch) paneArch.classList.toggle('active', !isWin);
+      if (paneWin) paneWin.classList.toggle('active', isWin);
     }
 
     /* Install Step Copy Buttons */
