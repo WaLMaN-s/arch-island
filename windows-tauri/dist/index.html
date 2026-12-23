@@ -847,10 +847,16 @@
         </div>`).join('') || '<div class="sub-txt">Belum ada teks disalin</div>';
     }
     async function pollClip() {
-      const txt = await inv('get_clipboard_text');
-      if (txt && state.clips[0] !== txt) {
-        state.clips = [txt, ...state.clips.filter(x => x !== txt)].slice(0, 15);
-        renderClips();
+      if (clipBusy) return;
+      clipBusy = true;
+      try {
+        const txt = await inv('get_clipboard_text');
+        if (txt && state.clips[0] !== txt) {
+          state.clips = [txt, ...state.clips.filter(x => x !== txt)].slice(0, 15);
+          renderClips();
+        }
+      } finally {
+        clipBusy = false;
       }
     }
     function copyClip(i) {
@@ -873,37 +879,53 @@
       document.getElementById('cc-date').textContent = d;
     }
 
+    let sysBusy = false;
+    let mediaBusy = false;
+    let clipBusy = false;
+
     async function pollSys() {
-      const snap = await inv('get_sys_snapshot');
-      if (!snap) return;
-      document.getElementById('ch-cpu').textContent = `CPU ${snap.cpu_percent}%`;
-      document.getElementById('ch-ram').textContent = `RAM ${snap.ram_percent}%`;
-      if (snap.battery_percent !== null && snap.battery_percent !== undefined) {
-        const txt = `${snap.charging ? '⚡' : '🔋'} ${snap.battery_percent}%`;
-        document.getElementById('sc-bat').textContent = txt;
-        document.getElementById('ch-bat').textContent = txt;
+      if (sysBusy) return;
+      sysBusy = true;
+      try {
+        const snap = await inv('get_sys_snapshot');
+        if (!snap) return;
+        document.getElementById('ch-cpu').textContent = `CPU ${snap.cpu_percent}%`;
+        document.getElementById('ch-ram').textContent = `RAM ${snap.ram_percent}%`;
+        if (snap.battery_percent !== null && snap.battery_percent !== undefined) {
+          const txt = `${snap.charging ? '⚡' : '🔋'} ${snap.battery_percent}%`;
+          document.getElementById('sc-bat').textContent = txt;
+          document.getElementById('ch-bat').textContent = txt;
+        }
+        document.getElementById('wifi-sub').textContent = snap.wifi_ssid ? `${snap.wifi_ssid} (${snap.wifi_signal || 0}%)` : 'Disconnected';
+      } finally {
+        sysBusy = false;
       }
-      document.getElementById('wifi-sub').textContent = snap.wifi_ssid ? `${snap.wifi_ssid} (${snap.wifi_signal || 0}%)` : 'Disconnected';
     }
 
     async function pollMedia() {
-      const m = await inv('get_media');
-      if (!m) return;
-      state.media = m;
-      renderMedia();
-      const key = `${m.title}-${m.artist}`;
-      if (key !== state.lastTrackKey) {
-        state.lastTrackKey = key;
-        const lyr = await inv('fetch_lyrics', { title: m.title, artist: m.artist, durationSec: m.duration_sec || 0 });
-        if (lyr && lyr.synced && lyr.synced.length) {
-          state.lyrics = lyr.synced;
-          document.getElementById('lyr-status').textContent = '🎤 Real-time Synced (LRCLIB)';
-        } else {
-          state.lyrics = [{ time: 0, text: (lyr && lyr.plain) ? lyr.plain : 'Lirik belum tersedia' }];
-          document.getElementById('lyr-status').textContent = '📝 Plain / Tidak ditemukan';
+      if (mediaBusy) return;
+      mediaBusy = true;
+      try {
+        const m = await inv('get_media');
+        if (!m) return;
+        state.media = m;
+        renderMedia();
+        const key = `${m.title}-${m.artist}`;
+        if (key !== state.lastTrackKey) {
+          state.lastTrackKey = key;
+          const lyr = await inv('fetch_lyrics', { title: m.title, artist: m.artist, durationSec: m.duration_sec || 0 });
+          if (lyr && lyr.synced && lyr.synced.length) {
+            state.lyrics = lyr.synced;
+            document.getElementById('lyr-status').textContent = '🎤 Real-time Synced (LRCLIB)';
+          } else {
+            state.lyrics = [{ time: 0, text: (lyr && lyr.plain) ? lyr.plain : 'Lirik belum tersedia' }];
+            document.getElementById('lyr-status').textContent = '📝 Plain / Tidak ditemukan';
+          }
         }
+        if (state.lyricsOpen) renderLyrics();
+      } finally {
+        mediaBusy = false;
       }
-      if (state.lyricsOpen) renderLyrics();
     }
 
     window.addEventListener('keydown', (e) => {
@@ -954,11 +976,10 @@
         }
       }, 1000);
       if (IS_TAURI) {
-        pollSys();
-        pollMedia();
+        setTimeout(() => { pollSys(); pollMedia(); }, 300);
         setInterval(pollSys, 3000);
-        setInterval(pollMedia, 1000);
-        setInterval(pollClip, 2000);
+        setInterval(pollMedia, 2000);
+        setInterval(pollClip, 1500);
       }
     }
     boot();

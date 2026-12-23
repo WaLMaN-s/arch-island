@@ -5,6 +5,15 @@ mod services;
 use services::{lyrics, storage, win_sys};
 use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition};
 
+fn install_panic_logger() {
+    std::panic::set_hook(Box::new(|info| {
+        let dir = storage::config_dir();
+        let _ = std::fs::create_dir_all(&dir);
+        let msg = format!("{}\n", info);
+        let _ = std::fs::write(dir.join("crash.log"), msg);
+    }));
+}
+
 fn center_top(app: &AppHandle, logical_w: f64, logical_h: f64) {
     let Some(win) = app.get_webview_window("main") else {
         return;
@@ -17,6 +26,9 @@ fn center_top(app: &AppHandle, logical_w: f64, logical_h: f64) {
         let phys_w = (logical_w * scale).round() as i32;
         let x = mon_pos.x + ((mon_size.width as i32 - phys_w) / 2).max(0);
         let _ = win.set_position(PhysicalPosition::new(x, mon_pos.y));
+    }
+    if logical_h > 100.0 {
+        let _ = win.set_focus();
     }
 }
 
@@ -39,72 +51,109 @@ fn get_screen_size(app: AppHandle) -> (f64, f64) {
 
 #[tauri::command]
 fn get_sys_snapshot() -> win_sys::SysSnapshot {
+    // Instant cached read — updated on background thread every 3.5s
     win_sys::get_sys_snapshot()
 }
 
 #[tauri::command]
 fn get_media() -> Option<win_sys::MediaSnapshot> {
+    // Instant cached read — updated on background thread every 3s
     win_sys::get_media()
 }
 
 #[tauri::command]
-fn media_action(action: String) {
-    win_sys::media_action(&action);
+async fn media_action(action: String) {
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        win_sys::media_action(&action);
+    })
+    .await;
 }
 
 #[tauri::command]
-fn set_caffeine(enabled: bool) {
-    win_sys::set_caffeine(enabled);
+async fn set_caffeine(enabled: bool) {
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        win_sys::set_caffeine(enabled);
+    })
+    .await;
 }
 
 #[tauri::command]
-fn power_action(action: String) -> Result<(), String> {
-    win_sys::power_action(&action)
+async fn power_action(action: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || win_sys::power_action(&action))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn open_settings(page: String) {
-    win_sys::open_settings(&page);
+async fn open_settings(page: String) {
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        win_sys::open_settings(&page);
+    })
+    .await;
 }
 
 #[tauri::command]
-fn get_autostart() -> bool {
-    win_sys::get_autostart()
+async fn get_autostart() -> bool {
+    tauri::async_runtime::spawn_blocking(win_sys::get_autostart)
+        .await
+        .unwrap_or(false)
 }
 
 #[tauri::command]
-fn set_autostart(enabled: bool) -> Result<(), String> {
-    win_sys::set_autostart(enabled)
+async fn set_autostart(enabled: bool) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || win_sys::set_autostart(enabled))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn fetch_lyrics(title: String, artist: String, duration_sec: f64) -> Option<lyrics::LyricsResult> {
-    lyrics::fetch_lyrics(&title, &artist, duration_sec)
+async fn fetch_lyrics(
+    title: String,
+    artist: String,
+    duration_sec: f64,
+) -> Option<lyrics::LyricsResult> {
+    tauri::async_runtime::spawn_blocking(move || {
+        lyrics::fetch_lyrics(&title, &artist, duration_sec)
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 #[tauri::command]
-fn get_clipboard_text() -> Option<String> {
-    win_sys::get_clipboard_text()
+async fn get_clipboard_text() -> Option<String> {
+    tauri::async_runtime::spawn_blocking(win_sys::get_clipboard_text)
+        .await
+        .ok()
+        .flatten()
 }
 
 #[tauri::command]
-fn set_clipboard_text(text: String) -> Result<(), String> {
-    win_sys::set_clipboard_text(&text)
+async fn set_clipboard_text(text: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || win_sys::set_clipboard_text(&text))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn load_prefs() -> storage::AppPrefs {
-    storage::load_prefs()
+async fn load_prefs() -> storage::AppPrefs {
+    tauri::async_runtime::spawn_blocking(storage::load_prefs)
+        .await
+        .unwrap_or_default()
 }
 
 #[tauri::command]
-fn save_prefs(prefs: storage::AppPrefs) -> Result<(), String> {
-    storage::save_prefs(&prefs)
+async fn save_prefs(prefs: storage::AppPrefs) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || storage::save_prefs(&prefs))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 fn main() {
+    install_panic_logger();
     tauri::Builder::default()
         .setup(|app| {
+            win_sys::start_background_pollers();
             center_top(app.handle(), 320.0, 58.0);
             Ok(())
         })
