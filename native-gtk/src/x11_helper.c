@@ -14,6 +14,18 @@ static int16_t g_saved_ss_interval = 600;
 static uint8_t g_saved_ss_blanking = XCB_BLANKING_PREFERRED;
 static uint8_t g_saved_ss_exposures = XCB_EXPOSURES_ALLOWED;
 static uint8_t g_saved_dpms_state = 1;
+static uint16_t g_saved_dpms_standby = 600;
+static uint16_t g_saved_dpms_suspend = 600;
+static uint16_t g_saved_dpms_off = 600;
+
+static void apply_awake_state(xcb_connection_t *conn) {
+    // Re-assert ALL X11 keep-awake knobs so no resume/app can re-arm blanking or DPMS.
+    xcb_set_screen_saver(conn, 0, 0, XCB_BLANKING_NOT_PREFERRED, XCB_EXPOSURES_ALLOWED);
+    xcb_dpms_set_timeouts(conn, 0, 0, 0);
+    xcb_dpms_disable(conn);
+    xcb_dpms_force_level(conn, XCB_DPMS_DPMS_MODE_ON);
+    xcb_force_screen_saver(conn, XCB_SCREEN_SAVER_RESET);
+}
 
 void arch_island_set_skip_taskbar(uint32_t target_pid) {
     if (target_pid == 0) {
@@ -102,13 +114,17 @@ void arch_island_set_keep_awake(int enable) {
                 g_saved_dpms_state = dp_rep->state;
                 free(dp_rep);
             }
+            xcb_dpms_get_timeouts_cookie_t dt_ck = xcb_dpms_get_timeouts(conn);
+            xcb_dpms_get_timeouts_reply_t *dt_rep = xcb_dpms_get_timeouts_reply(conn, dt_ck, NULL);
+            if (dt_rep) {
+                g_saved_dpms_standby = dt_rep->standby_timeout;
+                g_saved_dpms_suspend = dt_rep->suspend_timeout;
+                g_saved_dpms_off = dt_rep->off_timeout;
+                free(dt_rep);
+            }
             g_saved_awake_valid = 1;
         }
-        // Disable X11 screen saver timeout (prevents xss-lock / blanking) & DPMS monitor off.
-        xcb_set_screen_saver(conn, 0, 0, XCB_BLANKING_NOT_PREFERRED, XCB_EXPOSURES_ALLOWED);
-        xcb_dpms_disable(conn);
-        xcb_dpms_force_level(conn, XCB_DPMS_DPMS_MODE_ON);
-        xcb_force_screen_saver(conn, XCB_SCREEN_SAVER_RESET);
+        apply_awake_state(conn);
     } else if (g_saved_awake_valid) {
         xcb_set_screen_saver(
             conn,
@@ -116,6 +132,12 @@ void arch_island_set_keep_awake(int enable) {
             g_saved_ss_interval,
             g_saved_ss_blanking,
             g_saved_ss_exposures
+        );
+        xcb_dpms_set_timeouts(
+            conn,
+            g_saved_dpms_standby,
+            g_saved_dpms_suspend,
+            g_saved_dpms_off
         );
         if (g_saved_dpms_state) {
             xcb_dpms_enable(conn);
@@ -134,9 +156,7 @@ void arch_island_reset_screensaver(void) {
     }
     xcb_connection_t *conn = xcb_connect(dpy, NULL);
     if (!conn || xcb_connection_has_error(conn)) return;
-    xcb_dpms_disable(conn);
-    xcb_dpms_force_level(conn, XCB_DPMS_DPMS_MODE_ON);
-    xcb_force_screen_saver(conn, XCB_SCREEN_SAVER_RESET);
+    apply_awake_state(conn);
     xcb_flush(conn);
     xcb_disconnect(conn);
 }
