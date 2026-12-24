@@ -81,6 +81,12 @@ fn classify_notification(p: &NotificationPayload) -> &'static str {
     }
 }
 
+fn half_screen_lyrics_size(data: &AppData) -> (i32, i32) {
+    let w = ((data.screen_width as f64) * 0.56).round() as i32;
+    let h = ((data.screen_height as f64) * 0.50).round() as i32;
+    (w.clamp(680, 1120), h.clamp(420, 620))
+}
+
 /// Target card size (inner visible glass card) per tab (Controls subpages, Tasks, Kuliah & Clip dynamically fit content!)
 fn card_dimensions_for(data: &AppData) -> (i32, i32) {
     match data.tab {
@@ -97,7 +103,9 @@ fn card_dimensions_for(data: &AppData) -> (i32, i32) {
         }
         ExpandedTab::Notification => (444, 296),
         ExpandedTab::Music => {
-            if data.is_lyrics_open {
+            if data.is_lyrics_open && data.is_lyrics_maximized {
+                half_screen_lyrics_size(data)
+            } else if data.is_lyrics_open {
                 (480, 412)
             } else {
                 (424, 210)
@@ -112,15 +120,40 @@ fn window_dimensions_for(data: &AppData) -> (i32, i32, bool) {
         IslandMode::Tucked => (180, 2, false),
         IslandMode::Compact => {
             if data.active_notification.is_some() {
-                (480, 108, false)
+                (508, 108, false)
             } else {
-                (384, 58, false)
+                let mut extra = 0;
+                if data.recorder.is_recording {
+                    extra += 56;
+                }
+                if data.is_dnd_active() {
+                    extra += 24;
+                }
+                if data.caffeine {
+                    extra += 24;
+                }
+                if data.power_profile == "power-saver" || data.power_profile == "performance" {
+                    extra += 24;
+                }
+                if !data.printers.is_empty() {
+                    extra += 24;
+                }
+                if data.bluetooth.connected_device.is_some() && data.bluetooth.battery_percent.is_some() {
+                    extra += 48;
+                }
+                ((312 + extra).clamp(312, 472), 54, false)
             }
         }
         IslandMode::Expanded => {
-            // Stable transparent canvas while expanded so 60fps card morphing has zero X11 jitter
-            // and deep box-shadow is never clipped!
-            (524, 468, true)
+            if data.tab == ExpandedTab::Music && data.is_lyrics_open && data.is_lyrics_maximized {
+                let (cw, ch) = half_screen_lyrics_size(data);
+                // Room for both 18px NotchNook concave ears + bottom drop shadow
+                (cw + 68, ch + 56, true)
+            } else {
+                // Stable transparent canvas while expanded so 60fps card morphing has zero X11 jitter
+                // and concave NotchNook ears + deep box-shadow are never clipped!
+                (548, 468, true)
+            }
         }
     }
 }
@@ -133,6 +166,8 @@ struct MorphAnim {
     cur_w: f64,
     cur_h: f64,
     started_at: Instant,
+    dur_secs: f64,
+    is_shrinking: bool,
     active: bool,
 }
 
@@ -147,9 +182,16 @@ pub fn build_ui(app: &Application) {
         );
     }
 
-    let screen_w = window_ops::get_primary_screen_width();
+    // Clean up any lingering Caffeine sleep inhibitor left over from an earlier killed instance
+    quick_extras::cleanup_orphan_inhibitors();
+
+    let initial_mac_theme = quick_extras::load_mac_theme_pref();
+    let ear_mac_flag = Rc::new(RefCell::new(initial_mac_theme));
+    let (screen_w, screen_h) = window_ops::get_primary_screen_size();
     let state = Rc::new(RefCell::new(AppData {
         screen_width: screen_w,
+        screen_height: screen_h,
+        mac_theme: initial_mac_theme,
         ..Default::default()
     }));
 
@@ -164,6 +206,9 @@ pub fn build_ui(app: &Application) {
 
     let root = GtkBox::new(Orientation::Vertical, 0);
     root.add_css_class("island-root");
+    if initial_mac_theme {
+        root.add_css_class("mac-theme");
+    }
     window.set_child(Some(&root));
 
     let mode_stack = Stack::new();
@@ -288,8 +333,11 @@ pub fn build_ui(app: &Application) {
 
     let expanded_revealer = Revealer::new();
     expanded_revealer.set_transition_type(RevealerTransitionType::SlideDown);
-    expanded_revealer.set_transition_duration(220);
+    expanded_revealer.set_transition_duration(0);
     expanded_revealer.set_reveal_child(false);
+
+    // Late-bound shrink-to-notch helper (enabled for BOTH Arch Glass & Mac Black themes!)
+    let shrink_holder: Rc<RefCell<Option<Rc<dyn Fn(IslandMode)>>>> = Rc::new(RefCell::new(None));
 
     let smooth_tuck_fn: Rc<dyn Fn()> = {
         let st = state.clone();
@@ -297,9 +345,17 @@ pub fn build_ui(app: &Application) {
         let crev = compact_revealer.clone();
         let erev = expanded_revealer.clone();
         let rt = retract_timer.clone();
+        let sh = shrink_holder.clone();
         Rc::new(move || {
             if let Some(old) = rt.borrow_mut().take() {
                 old.remove();
+            }
+            let is_exp = st.borrow().mode == IslandMode::Expanded;
+            if is_exp {
+                if let Some(ref f) = *sh.borrow() {
+                    f(IslandMode::Tucked);
+                    return;
+                }
             }
             crev.set_reveal_child(false);
             erev.set_reveal_child(false);
@@ -344,16 +400,28 @@ pub fn build_ui(app: &Application) {
         let ct = cancel_timers.clone();
         let tuck = smooth_tuck_fn.clone();
         let stop_sc = call_stop_scanners.clone();
+        let sh = shrink_holder.clone();
         Rc::new(move || {
             ct();
             stop_sc();
-            let hovered = {
+            let (hovered, was_exp) = {
                 let mut d = st.borrow_mut();
                 d.is_lyrics_open = false;
+                d.is_lyrics_maximized = false;
                 d.has_modal_open = false;
                 d.selected_notification = None;
-                d.is_hovered
+                (d.is_hovered, d.mode == IslandMode::Expanded)
             };
+            if was_exp {
+                if let Some(ref f) = *sh.borrow() {
+                    f(if hovered {
+                        IslandMode::Compact
+                    } else {
+                        IslandMode::Tucked
+                    });
+                    return;
+                }
+            }
             if hovered {
                 st.borrow_mut().mode = IslandMode::Compact;
                 sync();
@@ -410,6 +478,7 @@ pub fn build_ui(app: &Application) {
                         d.selected_notification = None;
                         d.is_hovered = false;
                         d.is_lyrics_open = false;
+                        d.is_lyrics_maximized = false;
                         d.has_modal_open = false;
                     }
                     tuck();
@@ -484,6 +553,7 @@ pub fn build_ui(app: &Application) {
                 if d.mode == IslandMode::Expanded {
                     d.mode = IslandMode::Compact;
                     d.is_lyrics_open = false;
+                    d.is_lyrics_maximized = false;
                     d.has_modal_open = false;
                 } else {
                     d.mode = IslandMode::Expanded;
@@ -506,16 +576,24 @@ pub fn build_ui(app: &Application) {
         })
     };
 
-    // === COMPACT WIDGET (inside SlideDown Revealer) ===
+    // === COMPACT WIDGET (with optional Mac NotchNook concave ears, inside SlideDown Revealer) ===
     let compact_widgets = Rc::new(CompactWidgets::new(CompactCallbacks {
         on_toggle_expand: toggle_expand_fn.clone(),
         on_open_notif: open_notification_fn.clone(),
         on_detail_notif: open_notif_detail_fn.clone(),
         on_dismiss_notif: dismiss_notif_fn.clone(),
     }));
-    compact_revealer.set_child(Some(&compact_widgets.root));
+    let compact_ear_l = crate::ui::make_notch_ear(true, 14, ear_mac_flag.clone(), false);
+    let compact_ear_r = crate::ui::make_notch_ear(false, 14, ear_mac_flag.clone(), false);
+    let compact_notch_wrap = GtkBox::new(Orientation::Horizontal, 0);
+    compact_notch_wrap.set_halign(Align::Center);
+    compact_notch_wrap.set_valign(Align::Start);
+    compact_notch_wrap.append(&compact_ear_l);
+    compact_notch_wrap.append(&compact_widgets.root);
+    compact_notch_wrap.append(&compact_ear_r);
+    compact_revealer.set_child(Some(&compact_notch_wrap));
 
-    // === EXPANDED CANVAS + SMOOTHLY MORPHING CARD ===
+    // === EXPANDED CANVAS + SMOOTHLY MORPHING CARD (with clip viewport & Mac concave ears!) ===
     let expanded_backdrop = GtkBox::new(Orientation::Vertical, 0);
     expanded_backdrop.set_hexpand(true);
     expanded_backdrop.set_vexpand(true);
@@ -526,6 +604,31 @@ pub fn build_ui(app: &Application) {
     expanded_card.add_css_class("expanded-card");
     expanded_card.set_halign(Align::Center);
     expanded_card.set_valign(Align::Start);
+
+    // Clip viewport allows GTK4 to shrink expanded_card smoothly down to compact notch size (254x30)!
+    let card_clip = ScrolledWindow::new();
+    card_clip.set_policy(gtk4::PolicyType::External, gtk4::PolicyType::External);
+    card_clip.set_min_content_width(0);
+    card_clip.set_min_content_height(0);
+    card_clip.set_propagate_natural_width(false);
+    card_clip.set_propagate_natural_height(false);
+    card_clip.set_hexpand(true);
+    card_clip.set_vexpand(true);
+    expanded_card.append(&card_clip);
+
+    let card_content = GtkBox::new(Orientation::Vertical, 0);
+    card_content.set_hexpand(true);
+    card_content.set_vexpand(true);
+    card_clip.set_child(Some(&card_content));
+
+    let exp_ear_l = crate::ui::make_notch_ear(true, 18, ear_mac_flag.clone(), true);
+    let exp_ear_r = crate::ui::make_notch_ear(false, 18, ear_mac_flag.clone(), true);
+    let expanded_notch_wrap = GtkBox::new(Orientation::Horizontal, 0);
+    expanded_notch_wrap.set_halign(Align::Center);
+    expanded_notch_wrap.set_valign(Align::Start);
+    expanded_notch_wrap.append(&exp_ear_l);
+    expanded_notch_wrap.append(&expanded_card);
+    expanded_notch_wrap.append(&exp_ear_r);
 
     // Click on transparent backdrop around card collapses immediately!
     let backdrop_click = GestureClick::new();
@@ -588,6 +691,9 @@ pub fn build_ui(app: &Application) {
     power_btn.set_tooltip_text(Some("Menu Daya (Panah → dari Clip / ← dari Controls / tombol P)"));
 
     let power_pop = Popover::new();
+    if initial_mac_theme {
+        power_pop.add_css_class("mac-theme");
+    }
     power_pop.set_parent(&power_btn);
     let power_col = GtkBox::new(Orientation::Vertical, 4);
     let pending_power: Rc<RefCell<Option<&'static str>>> = Rc::new(RefCell::new(None));
@@ -644,6 +750,7 @@ pub fn build_ui(app: &Application) {
         let sync_pf = sync_power_focus.clone();
         let pop = power_pop.clone();
         let col_fn = collapse_fn.clone();
+        let st_pow = state.clone();
         b.connect_clicked(move |btn| {
             *pfi.borrow_mut() = i;
             sync_pf();
@@ -653,6 +760,9 @@ pub fn build_ui(app: &Application) {
                 *pp.borrow_mut() = Some(key);
                 btn.set_label(confirm_lbl);
                 return;
+            }
+            if key == "suspend" {
+                st_pow.borrow_mut().caffeine = false;
             }
             reset();
             pop.popdown();
@@ -708,7 +818,7 @@ pub fn build_ui(app: &Application) {
     hdr_bar.append(&hdr_spacer);
     hdr_bar.append(&power_btn);
     hdr_bar.append(&close_btn);
-    expanded_card.append(&hdr_bar);
+    card_content.append(&hdr_bar);
 
     let tab_stack = Stack::new();
     tab_stack.set_hhomogeneous(false);
@@ -716,7 +826,7 @@ pub fn build_ui(app: &Application) {
     tab_stack.set_vexpand(true);
     tab_stack.set_transition_type(StackTransitionType::Crossfade);
     tab_stack.set_transition_duration(120);
-    expanded_card.append(&tab_stack);
+    card_content.append(&tab_stack);
 
     let clear_notifs_fn: Rc<dyn Fn()> = {
         let st = state.clone();
@@ -733,10 +843,11 @@ pub fn build_ui(app: &Application) {
         let sync = call_sync.clone();
         Rc::new(move || {
             quick_extras::reapply_night_light_if_needed();
-            let sw = window_ops::get_primary_screen_width();
+            let (sw, sh) = window_ops::get_primary_screen_size();
             {
                 let mut d = st.borrow_mut();
                 d.screen_width = sw;
+                d.screen_height = sh;
             }
             let (w, h, focus) = window_dimensions_for(&st.borrow());
             window_ops::i3_configure_window(w, h, focus, sw);
@@ -884,6 +995,38 @@ pub fn build_ui(app: &Application) {
                 sync();
             })
         },
+        on_toggle_mac_theme: {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            let r = root.clone();
+            let pop = power_pop.clone();
+            let emf = ear_mac_flag.clone();
+            let cel = compact_ear_l.clone();
+            let cer = compact_ear_r.clone();
+            let eel = exp_ear_l.clone();
+            let eer = exp_ear_r.clone();
+            Rc::new(move || {
+                let next = {
+                    let mut d = st.borrow_mut();
+                    d.mac_theme = !d.mac_theme;
+                    d.mac_theme
+                };
+                *emf.borrow_mut() = next;
+                if next {
+                    r.add_css_class("mac-theme");
+                    pop.add_css_class("mac-theme");
+                } else {
+                    r.remove_css_class("mac-theme");
+                    pop.remove_css_class("mac-theme");
+                }
+                cel.queue_draw();
+                cer.queue_draw();
+                eel.queue_draw();
+                eer.queue_draw();
+                quick_extras::save_mac_theme_pref(next);
+                sync();
+            })
+        },
         on_set_power_profile: {
             let st = state.clone();
             let sync = call_sync.clone();
@@ -930,7 +1073,27 @@ pub fn build_ui(app: &Application) {
             let st = state.clone();
             let sync = call_sync.clone();
             Rc::new(move |lyrics_open| {
-                st.borrow_mut().is_lyrics_open = lyrics_open;
+                {
+                    let mut d = st.borrow_mut();
+                    d.is_lyrics_open = lyrics_open;
+                    if !lyrics_open {
+                        d.is_lyrics_maximized = false;
+                    }
+                }
+                sync();
+            })
+        },
+        {
+            let st = state.clone();
+            let sync = call_sync.clone();
+            Rc::new(move |maximized| {
+                {
+                    let mut d = st.borrow_mut();
+                    d.is_lyrics_maximized = maximized;
+                    if maximized {
+                        d.is_lyrics_open = true;
+                    }
+                }
                 sync();
             })
         },
@@ -1122,6 +1285,7 @@ pub fn build_ui(app: &Application) {
                 d.selected_notification = None;
                 if tab != ExpandedTab::Music {
                     d.is_lyrics_open = false;
+                    d.is_lyrics_maximized = false;
                     mv.close_lyrics();
                 }
                 if tab != ExpandedTab::Controls {
@@ -1138,7 +1302,7 @@ pub fn build_ui(app: &Application) {
         });
     }
 
-    expanded_revealer.set_child(Some(&expanded_card));
+    expanded_revealer.set_child(Some(&expanded_notch_wrap));
     expanded_backdrop.append(&expanded_revealer);
 
     mode_stack.add_named(&tuck_box, Some("tucked"));
@@ -1146,7 +1310,11 @@ pub fn build_ui(app: &Application) {
     mode_stack.add_named(&expanded_backdrop, Some("expanded"));
     mode_stack.set_visible_child_name("tucked");
 
-    // === 60 FPS SMOOTH CUBIC EASE-OUT MORPH ANIMATOR FOR EXPANDED CARD ===
+    let last_win_geom: Rc<RefCell<(i32, i32, bool)>> = Rc::new(RefCell::new((0, 0, false)));
+    let pending_shrink_geom: Rc<RefCell<Option<(i32, i32, bool, i32)>>> =
+        Rc::new(RefCell::new(None));
+
+    // === 60 FPS TWO-WAY MORPH ANIMATOR (Grows out of top notch & shrinks smoothly back!) ===
     let morph = Rc::new(RefCell::new(MorphAnim {
         start_w: 400.0,
         start_h: 210.0,
@@ -1155,33 +1323,149 @@ pub fn build_ui(app: &Application) {
         cur_w: 400.0,
         cur_h: 210.0,
         started_at: Instant::now(),
+        dur_secs: 0.24,
+        is_shrinking: false,
         active: false,
     }));
 
     {
         let m = morph.clone();
         let ecard = expanded_card.clone();
+        let ccontent = card_content.clone();
+        let psg = pending_shrink_geom.clone();
+        let lg = last_win_geom.clone();
+        let st = state.clone();
+        let win = window.clone();
         expanded_card.add_tick_callback(move |_, _| {
             let mut anim = m.borrow_mut();
             if !anim.active {
                 return glib::ControlFlow::Continue;
             }
             let elapsed = anim.started_at.elapsed().as_secs_f64();
-            let dur = 0.23; // 230ms smooth ease-out morph
-            let t = (elapsed / dur).clamp(0.0, 1.0);
-            let ease = 1.0 - (1.0 - t).powi(3);
+            let t = (elapsed / anim.dur_secs).clamp(0.0, 1.0);
+            let ease = if anim.is_shrinking {
+                // Crisp ease-in-out shrink back into top notch
+                if t < 0.5 {
+                    4.0 * t * t * t
+                } else {
+                    1.0 - (-2.0 * t + 2.0).powi(3) / 2.0
+                }
+            } else {
+                // Snappy cubic ease-out expand from top notch
+                1.0 - (1.0 - t).powi(3)
+            };
             anim.cur_w = anim.start_w + (anim.target_w - anim.start_w) * ease;
             anim.cur_h = anim.start_h + (anim.target_h - anim.start_h) * ease;
             ecard.set_size_request(anim.cur_w.round() as i32, anim.cur_h.round() as i32);
+            let alpha = if anim.is_shrinking {
+                (1.0 - t * 1.5).clamp(0.0, 1.0)
+            } else {
+                ((t - 0.12) / 0.65).clamp(0.0, 1.0)
+            };
+            ccontent.set_opacity(alpha);
             if t >= 1.0 {
                 anim.active = false;
+                let was_shrinking = anim.is_shrinking;
+                if !was_shrinking {
+                    ccontent.set_opacity(1.0);
+                }
+                drop(anim);
+                // Now that expanded_card has reached its final smaller size, shrink & re-center
+                // the outer X11 window cleanly so i3wm never applies stale width/position hints.
+                if !was_shrinking {
+                    if let Some((pw, ph, pf, psw)) = psg.borrow_mut().take() {
+                        let cur_want = window_dimensions_for(&st.borrow());
+                        if cur_want == (pw, ph, pf) {
+                            *lg.borrow_mut() = (pw, ph, pf);
+                            win.set_default_size(pw, ph);
+                            win.queue_resize();
+                            let lg_guard = lg.clone();
+                            glib::idle_add_local_once(move || {
+                                window_ops::i3_configure_window(pw, ph, pf, psw);
+                                glib::timeout_add_local_once(
+                                    std::time::Duration::from_millis(60),
+                                    move || {
+                                        if *lg_guard.borrow() == (pw, ph, pf) {
+                                            window_ops::i3_configure_window(pw, ph, pf, psw);
+                                        }
+                                    },
+                                );
+                            });
+                        }
+                    }
+                }
             }
             glib::ControlFlow::Continue
         });
     }
 
+    // Bind smooth shrink-to-notch helper for Mac Dynamic Island theme
+    {
+        let st = state.clone();
+        let sync = call_sync.clone();
+        let m_anim = morph.clone();
+        let rt = retract_timer.clone();
+        let ccontent = card_content.clone();
+        *shrink_holder.borrow_mut() = Some(Rc::new(move |dest: IslandMode| {
+            if let Some(old) = rt.borrow_mut().take() {
+                old.remove();
+            }
+            {
+                let mut anim = m_anim.borrow_mut();
+                anim.start_w = anim.cur_w.max(248.0);
+                anim.start_h = anim.cur_h.max(30.0);
+                anim.target_w = if dest == IslandMode::Tucked {
+                    208.0
+                } else {
+                    254.0
+                };
+                anim.target_h = if dest == IslandMode::Tucked {
+                    10.0
+                } else {
+                    30.0
+                };
+                anim.started_at = Instant::now();
+                anim.dur_secs = 0.21;
+                anim.is_shrinking = true;
+                anim.active = true;
+            }
+            let st2 = st.clone();
+            let sync2 = sync.clone();
+            let rt2 = rt.clone();
+            let m2 = m_anim.clone();
+            let cc2 = ccontent.clone();
+            let id = glib::timeout_add_local_once(Duration::from_millis(220), move || {
+                rt2.borrow_mut().take();
+                {
+                    let mut anim = m2.borrow_mut();
+                    anim.active = false;
+                    anim.is_shrinking = false;
+                }
+                cc2.set_opacity(1.0);
+                let proceed = {
+                    let mut d = st2.borrow_mut();
+                    if dest == IslandMode::Compact {
+                        d.mode = IslandMode::Compact;
+                        true
+                    } else if !d.is_hovered && !d.has_modal_open && !d.is_lyrics_open {
+                        d.mode = IslandMode::Tucked;
+                        d.active_notification = None;
+                        d.active_hardware = None;
+                        d.selected_notification = None;
+                        true
+                    } else {
+                        false
+                    }
+                };
+                if proceed {
+                    sync2();
+                }
+            });
+            *rt.borrow_mut() = Some(id);
+        }));
+    }
+
     // === MASTER UI SYNC ===
-    let last_win_geom: Rc<RefCell<(i32, i32, bool)>> = Rc::new(RefCell::new((0, 0, false)));
     let last_mode: Rc<RefCell<IslandMode>> = Rc::new(RefCell::new(IslandMode::Tucked));
     {
         let st = state.clone();
@@ -1189,6 +1473,7 @@ pub fn build_ui(app: &Application) {
         let mstack = mode_stack.clone();
         let tstack = tab_stack.clone();
         let ecard = expanded_card.clone();
+        let hdr = hdr_bar.clone();
         let crev = compact_revealer.clone();
         let erev = expanded_revealer.clone();
         let cw = compact_widgets.clone();
@@ -1196,6 +1481,7 @@ pub fn build_ui(app: &Application) {
         let mv = music_view.clone();
         let clv = clipboard_view.clone();
         let lg = last_win_geom.clone();
+        let psg = pending_shrink_geom.clone();
         let lm = last_mode.clone();
         let rt_check = retract_timer.clone();
         let m_anim = morph.clone();
@@ -1223,23 +1509,52 @@ pub fn build_ui(app: &Application) {
             let prev_mode = *lm.borrow();
             *lm.borrow_mut() = data.mode;
 
+            let (prev_w, prev_h, _) = *lg.borrow();
+            let defer_shrink = data.mode == IslandMode::Expanded
+                && prev_mode == IslandMode::Expanded
+                && (w < prev_w || h < prev_h);
+
             if *lg.borrow() != (w, h, focus) {
-                *lg.borrow_mut() = (w, h, focus);
-                win.set_default_size(w, h);
-                win.queue_resize();
-                let sw = data.screen_width;
-                glib::idle_add_local_once(move || {
-                    window_ops::i3_configure_window(w, h, focus, sw);
-                });
+                if defer_shrink {
+                    // Keep the outer window large while expanded_card smoothly morphs down,
+                    // then shrink & re-center once at t >= 1.0 to avoid i3wm off-center drift!
+                    *psg.borrow_mut() = Some((w, h, focus, data.screen_width));
+                } else {
+                    *psg.borrow_mut() = None;
+                    *lg.borrow_mut() = (w, h, focus);
+                    win.set_default_size(w, h);
+                    win.queue_resize();
+                    let sw = data.screen_width;
+                    let lg_guard = lg.clone();
+                    glib::idle_add_local_once(move || {
+                        window_ops::i3_configure_window(w, h, focus, sw);
+                        glib::timeout_add_local_once(
+                            std::time::Duration::from_millis(60),
+                            move || {
+                                if *lg_guard.borrow() == (w, h, focus) {
+                                    window_ops::i3_configure_window(w, h, focus, sw);
+                                }
+                            },
+                        );
+                    });
+                }
+            } else {
+                *psg.borrow_mut() = None;
             }
 
             match data.mode {
                 IslandMode::Tucked => {
+                    hdr.set_visible(true);
+                    ecard.remove_css_class("lyrics-fullscreen");
+                    mv.exit_lyrics_maximize();
                     crev.set_reveal_child(false);
                     erev.set_reveal_child(false);
                     mstack.set_visible_child_name("tucked");
                 }
                 IslandMode::Compact => {
+                    hdr.set_visible(true);
+                    ecard.remove_css_class("lyrics-fullscreen");
+                    mv.exit_lyrics_maximize();
                     erev.set_reveal_child(false);
                     cw.update(&data);
                     mstack.set_visible_child_name("compact");
@@ -1259,15 +1574,24 @@ pub fn build_ui(app: &Application) {
                     let (tw, th) = card_dimensions_for(&data);
                     {
                         let mut anim = m_anim.borrow_mut();
-                        if prev_mode != IslandMode::Expanded {
-                            // Fresh expand: start slightly smaller and spring smoothly to target
-                            anim.start_w = (tw as f64) * 0.9;
-                            anim.start_h = (th as f64) * 0.85;
+                        if prev_mode != IslandMode::Expanded || anim.is_shrinking {
+                            // Fresh expand: grow right out of the top compact notch (BOTH themes!)
+                            if anim.is_shrinking {
+                                // Smoothly reverse direction from current mid-shrink size!
+                                anim.start_w = anim.cur_w;
+                                anim.start_h = anim.cur_h;
+                                anim.dur_secs = 0.22;
+                            } else {
+                                anim.start_w = 254.0;
+                                anim.start_h = 30.0;
+                                anim.dur_secs = 0.25;
+                            }
                             anim.cur_w = anim.start_w;
                             anim.cur_h = anim.start_h;
                             anim.target_w = tw as f64;
                             anim.target_h = th as f64;
                             anim.started_at = Instant::now();
+                            anim.is_shrinking = false;
                             anim.active = true;
                             ecard.set_size_request(anim.cur_w as i32, anim.cur_h as i32);
                         } else if (anim.target_w - tw as f64).abs() > 0.5
@@ -1279,19 +1603,27 @@ pub fn build_ui(app: &Application) {
                             anim.target_w = tw as f64;
                             anim.target_h = th as f64;
                             anim.started_at = Instant::now();
+                            anim.dur_secs = 0.22;
+                            anim.is_shrinking = false;
                             anim.active = true;
                         }
                     }
 
                     mstack.set_visible_child_name("expanded");
-                    if rt_check.borrow().is_none() {
-                        let erev2 = erev.clone();
-                        let rt2 = rt_check.clone();
-                        glib::idle_add_local_once(move || {
-                            if rt2.borrow().is_none() {
-                                erev2.set_reveal_child(true);
-                            }
-                        });
+                    erev.set_reveal_child(true);
+
+                    // Hide top Island menu bar when lyrics are maximized to half-screen
+                    let hide_hdr = data.tab == ExpandedTab::Music
+                        && data.is_lyrics_open
+                        && data.is_lyrics_maximized;
+                    hdr.set_visible(!hide_hdr);
+                    if hide_hdr {
+                        ecard.add_css_class("lyrics-fullscreen");
+                    } else {
+                        ecard.remove_css_class("lyrics-fullscreen");
+                        if !data.is_lyrics_open {
+                            mv.exit_lyrics_maximize();
+                        }
                     }
 
                     for (btn, tab) in [
@@ -1354,9 +1686,11 @@ pub fn build_ui(app: &Application) {
         let ct = cancel_timers.clone();
         let crev = compact_revealer.clone();
         let erev = expanded_revealer.clone();
+        let m_anim = morph.clone();
         Rc::new(move || {
             ct();
-            let mut changed = false;
+            let was_shrinking = m_anim.borrow().is_shrinking;
+            let mut changed = was_shrinking;
             let mode_now;
             {
                 let mut d = st.borrow_mut();
@@ -1558,6 +1892,8 @@ pub fn build_ui(app: &Application) {
         let pop = power_pop.clone();
         let open_pm = open_power_menu_fn.clone();
         let sw = switch_to_tab.clone();
+        let mv_key = music_view.clone();
+        let sync_key = call_sync.clone();
         const CYCLE_TABS: [ExpandedTab; 5] = [
             ExpandedTab::Controls,
             ExpandedTab::Music,
@@ -1573,6 +1909,10 @@ pub fn build_ui(app: &Application) {
             if key == gtk4::gdk::Key::Escape {
                 if pop.is_visible() {
                     pop.popdown();
+                } else if st.borrow().is_lyrics_maximized {
+                    st.borrow_mut().is_lyrics_maximized = false;
+                    mv_key.exit_lyrics_maximize();
+                    sync_key();
                 } else {
                     col();
                 }
@@ -1587,7 +1927,7 @@ pub fn build_ui(app: &Application) {
                         || fw.is::<gtk4::PasswordEntry>()
                 })
                 .unwrap_or(false);
-            if in_text_input {
+            if in_text_input || st.borrow().is_lyrics_maximized {
                 return glib::Propagation::Proceed;
             }
 

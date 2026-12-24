@@ -1,22 +1,28 @@
 use crate::services::notifications::{self, NotificationPayload};
 use std::process::Command;
 
-pub fn get_primary_screen_width() -> i32 {
+pub fn get_primary_screen_size() -> (i32, i32) {
     if let Ok(out) = Command::new("i3-msg").args(["-t", "get_outputs"]).output() {
         let s = String::from_utf8_lossy(&out.stdout);
         if let Ok(val) = serde_json::from_str::<serde_json::Value>(&s) {
             if let Some(arr) = val.as_array() {
                 for o in arr {
                     if o.get("active").and_then(|v| v.as_bool()) == Some(true) {
-                        if let Some(w) = o.pointer("/rect/width").and_then(|v| v.as_i64()) {
-                            return w as i32;
+                        let w = o.pointer("/rect/width").and_then(|v| v.as_i64());
+                        let h = o.pointer("/rect/height").and_then(|v| v.as_i64());
+                        if let (Some(w), Some(h)) = (w, h) {
+                            return (w as i32, h as i32);
                         }
                     }
                 }
             }
         }
     }
-    1920
+    (1920, 1080)
+}
+
+pub fn get_primary_screen_width() -> i32 {
+    get_primary_screen_size().0
 }
 
 pub fn i3_configure_window(width: i32, height: i32, focus: bool, screen_w: i32) {
@@ -41,22 +47,48 @@ pub fn send_desktop_notification(title: &str, body: &str, icon: Option<&str>) {
     notifications::run_detached(cmd);
 }
 
+fn run_power_cmd(label: &str, prog: &str, args: &[&str]) {
+    match Command::new(prog).args(args).output() {
+        Ok(out) if out.status.success() => {}
+        Ok(out) => {
+            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            let body = if err.is_empty() {
+                format!("Gagal menjalankan {} (exit {:?})", label, out.status.code())
+            } else {
+                err
+            };
+            send_desktop_notification(&format!("{} gagal", label), &body, Some("dialog-warning"));
+        }
+        Err(e) => {
+            send_desktop_notification(&format!("{} gagal", label), &e.to_string(), Some("dialog-warning"));
+        }
+    }
+}
+
 pub fn execute_power_action(action: &str) {
     let action_owned = action.to_string();
     std::thread::spawn(move || match action_owned.as_str() {
         "lock" => {
-            if Command::new("loginctl").arg("lock-session").status().is_err() {
-                let _ = Command::new("i3lock").status();
+            let ok = Command::new("loginctl")
+                .arg("lock-session")
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false);
+            if !ok {
+                run_power_cmd("Lock Screen", "i3lock", &["-c", "1a1b26"]);
             }
         }
         "suspend" => {
-            let _ = Command::new("systemctl").arg("suspend").status();
+            // Release Caffeine / any orphaned arch-island inhibitors so suspend is never blocked
+            crate::services::quick_extras::set_caffeine(false);
+            std::thread::sleep(std::time::Duration::from_millis(120));
+            run_power_cmd("Sleep", "systemctl", &["suspend"]);
         }
         "reboot" => {
-            let _ = Command::new("systemctl").arg("reboot").status();
+            run_power_cmd("Restart", "systemctl", &["reboot"]);
         }
         "shutdown" => {
-            let _ = Command::new("systemctl").arg("poweroff").status();
+            run_power_cmd("Power Off", "systemctl", &["poweroff"]);
         }
         _ => {}
     });

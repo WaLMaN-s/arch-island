@@ -57,9 +57,9 @@ impl CompactWidgets {
         stack.set_vhomogeneous(false);
         stack.set_hhomogeneous(false);
 
-        // === 1. DEFAULT COMPACT BAR ===
-        let default_row = GtkBox::new(Orientation::Horizontal, 8);
-        default_row.set_size_request(320, 34);
+        // === 1. DEFAULT COMPACT BAR (sleek compact notch width) ===
+        let default_row = GtkBox::new(Orientation::Horizontal, 6);
+        default_row.set_size_request(238, 30);
         default_row.set_valign(Align::Center);
         default_row.set_cursor_from_name(Some("pointer"));
 

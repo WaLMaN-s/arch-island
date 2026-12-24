@@ -6,6 +6,14 @@
 #include <xcb/xcb.h>
 #include <xcb/xcb_ewmh.h>
 #include <xcb/xcb_icccm.h>
+#include <xcb/dpms.h>
+
+static int g_saved_awake_valid = 0;
+static int16_t g_saved_ss_timeout = 600;
+static int16_t g_saved_ss_interval = 600;
+static uint8_t g_saved_ss_blanking = XCB_BLANKING_PREFERRED;
+static uint8_t g_saved_ss_exposures = XCB_EXPOSURES_ALLOWED;
+static uint8_t g_saved_dpms_state = 1;
 
 void arch_island_set_skip_taskbar(uint32_t target_pid) {
     if (target_pid == 0) {
@@ -69,6 +77,56 @@ void arch_island_set_skip_taskbar(uint32_t target_pid) {
     xcb_disconnect(conn);
 }
 
+void arch_island_set_keep_awake(int enable) {
+    const char *dpy = getenv("DISPLAY");
+    if (!dpy || dpy[0] == '\0') {
+        dpy = ":0";
+    }
+    xcb_connection_t *conn = xcb_connect(dpy, NULL);
+    if (!conn || xcb_connection_has_error(conn)) return;
+
+    if (enable) {
+        if (!g_saved_awake_valid) {
+            xcb_get_screen_saver_cookie_t ss_ck = xcb_get_screen_saver(conn);
+            xcb_get_screen_saver_reply_t *ss_rep = xcb_get_screen_saver_reply(conn, ss_ck, NULL);
+            if (ss_rep) {
+                g_saved_ss_timeout = (int16_t)ss_rep->timeout;
+                g_saved_ss_interval = (int16_t)ss_rep->interval;
+                g_saved_ss_blanking = ss_rep->prefer_blanking;
+                g_saved_ss_exposures = ss_rep->allow_exposures;
+                free(ss_rep);
+            }
+            xcb_dpms_info_cookie_t dp_ck = xcb_dpms_info(conn);
+            xcb_dpms_info_reply_t *dp_rep = xcb_dpms_info_reply(conn, dp_ck, NULL);
+            if (dp_rep) {
+                g_saved_dpms_state = dp_rep->state;
+                free(dp_rep);
+            }
+            g_saved_awake_valid = 1;
+        }
+        // Disable X11 screen saver timeout (prevents xss-lock / blanking) & DPMS monitor off.
+        xcb_set_screen_saver(conn, 0, 0, XCB_BLANKING_NOT_PREFERRED, XCB_EXPOSURES_ALLOWED);
+        xcb_dpms_disable(conn);
+        xcb_dpms_force_level(conn, XCB_DPMS_DPMS_MODE_ON);
+        xcb_force_screen_saver(conn, XCB_SCREEN_SAVER_RESET);
+    } else if (g_saved_awake_valid) {
+        xcb_set_screen_saver(
+            conn,
+            g_saved_ss_timeout,
+            g_saved_ss_interval,
+            g_saved_ss_blanking,
+            g_saved_ss_exposures
+        );
+        if (g_saved_dpms_state) {
+            xcb_dpms_enable(conn);
+        }
+        g_saved_awake_valid = 0;
+    }
+
+    xcb_flush(conn);
+    xcb_disconnect(conn);
+}
+
 void arch_island_reset_screensaver(void) {
     const char *dpy = getenv("DISPLAY");
     if (!dpy || dpy[0] == '\0') {
@@ -76,6 +134,8 @@ void arch_island_reset_screensaver(void) {
     }
     xcb_connection_t *conn = xcb_connect(dpy, NULL);
     if (!conn || xcb_connection_has_error(conn)) return;
+    xcb_dpms_disable(conn);
+    xcb_dpms_force_level(conn, XCB_DPMS_DPMS_MODE_ON);
     xcb_force_screen_saver(conn, XCB_SCREEN_SAVER_RESET);
     xcb_flush(conn);
     xcb_disconnect(conn);

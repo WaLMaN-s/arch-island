@@ -1,0 +1,79 @@
+name: Windows Build (Tauri v2)
+
+on:
+  push:
+    branches: [feat/windows]
+    paths:
+      - "windows-tauri/**"
+      - ".github/workflows/windows-build.yml"
+  pull_request:
+    branches: [feat/windows]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Arch Island Windows (.exe & Installer)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: windows-tauri/src-tauri -> target
+
+      - name: Install Tauri CLI
+        uses: taiki-e/install-action@v2
+        with:
+          tool: tauri-cli@2
+
+      - name: Build Tauri v2 Windows app & installers
+        working-directory: windows-tauri
+        run: cargo tauri build
+
+      - name: Prepare stable release asset filenames
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path windows-tauri/release-assets | Out-Null
+          Copy-Item "windows-tauri/src-tauri/target/release/arch-island-windows.exe" "windows-tauri/release-assets/arch-island-windows.exe" -Force
+          $nsis = Get-ChildItem "windows-tauri/src-tauri/target/release/bundle/nsis/*.exe" | Select-Object -First 1
+          if ($nsis) { Copy-Item $nsis.FullName "windows-tauri/release-assets/arch-island-setup.exe" -Force }
+          $msi = Get-ChildItem "windows-tauri/src-tauri/target/release/bundle/msi/*.msi" | Select-Object -First 1
+          if ($msi) { Copy-Item $msi.FullName "windows-tauri/release-assets/arch-island-windows.msi" -Force }
+          Get-ChildItem "windows-tauri/release-assets"
+
+      - name: Upload Windows executable & installers (Artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: arch-island-windows
+          path: windows-tauri/release-assets/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish public Windows Release (direct download)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feat/windows'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-latest
+          name: Island for Windows (Latest Preview)
+          prerelease: true
+          make_latest: "false"
+          body: |
+            Build otomatis **Island untuk Windows 10/11** (branch `feat/windows`, Tauri v2 + WebView2).
+
+            ### Pilihan File Download
+            - **`arch-island-setup.exe`** — Installer NSIS (**tanpa izin Admin/UAC**, otomatis ada ceklis **`Run Island`** di akhir)
+            - **`arch-island-windows.exe`** — Versi **Portable** (tanpa install, cocok untuk uji coba cepat)
+            - **`arch-island-windows.msi`** — Installer MSI
+
+            > Jika muncul peringatan biru **Windows SmartScreen**, klik **More info → Run anyway** (wajar untuk aplikasi open-source tanpa code signing berbayar).
+            > Panduan lengkap: [INSTALL_WINDOWS.md](https://github.com/WaLMaN-s/arch-island/blob/feat/windows/windows-tauri/INSTALL_WINDOWS.md)
+          files: windows-tauri/release-assets/*

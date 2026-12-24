@@ -1,7 +1,4 @@
-use crate::services::{display, window_ops, x11};
-use std::fs;
-use std::io::Write;
-use std::path::PathBuf;
+use crate::services::{display, x11};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -56,6 +53,16 @@ fn caffeine_lock() -> &'static Mutex<Option<CaffeineHandle>> {
     CAFFEINE.get_or_init(|| Mutex::new(None))
 }
 
+/// Kill any lingering Caffeine `systemd-inhibit` processes left over from previous
+/// `arch-island` runs (e.g. after `killall -9` or crash) so Sleep is never blocked.
+pub fn cleanup_orphan_inhibitors() {
+    let _ = Command::new("pkill")
+        .args(["-f", "systemd-inhibit --what=idle:sleep --who=arch-island"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+}
+
 pub fn set_caffeine(enabled: bool) {
     let Ok(mut guard) = caffeine_lock().lock() else {
         return;
@@ -65,13 +72,19 @@ pub fn set_caffeine(enabled: bool) {
         if guard.is_some() {
             return;
         }
+        cleanup_orphan_inhibitors();
+        let my_pid = std::process::id();
+        // Watch our own PID so even if arch-island is killed with SIGKILL (-9),
+        // systemd-inhibit exits within ~2s and releases the sleep:idle lock!
+        let watchdog = format!("while kill -0 {} 2>/dev/null; do sleep 2; done", my_pid);
         let child = Command::new("systemd-inhibit")
             .args([
                 "--what=idle:sleep",
                 "--who=arch-island",
                 "--why=Caffeine mode active",
-                "sleep",
-                "infinity",
+                "sh",
+                "-c",
+                &watchdog,
             ])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -81,6 +94,7 @@ pub fn set_caffeine(enabled: bool) {
 
         let stop = Arc::new(AtomicBool::new(false));
         let stop_bg = stop.clone();
+        x11::set_keep_awake(true);
         std::thread::spawn(move || {
             x11::reset_screensaver();
             while !stop_bg.load(Ordering::Relaxed) {
@@ -100,97 +114,17 @@ pub fn set_caffeine(enabled: bool) {
             inhibit_child: child,
             stop_flag: stop,
         });
-    } else if let Some(mut handle) = guard.take() {
-        handle.stop_flag.store(true, Ordering::Relaxed);
-        if let Some(ref mut c) = handle.inhibit_child {
-            let _ = c.kill();
-            let _ = c.wait();
+    } else {
+        if let Some(mut handle) = guard.take() {
+            handle.stop_flag.store(true, Ordering::Relaxed);
+            if let Some(ref mut c) = handle.inhibit_child {
+                let _ = c.kill();
+                let _ = c.wait();
+            }
         }
+        cleanup_orphan_inhibitors();
+        x11::set_keep_awake(false);
     }
-}
-
-// === QUICK SCREENSHOT (maim + xclip PNG clipboard + save to ~/Pictures/Screenshots) ===
-pub fn screenshots_dir() -> PathBuf {
-    let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".into());
-    let dir = PathBuf::from(home).join("Pictures").join("Screenshots");
-    let _ = fs::create_dir_all(&dir);
-    dir
-}
-
-pub fn copy_png_to_clipboard(png: &[u8]) {
-    if let Ok(mut child) = Command::new("xclip")
-        .args(["-selection", "clipboard", "-t", "image/png"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-    {
-        if let Some(mut stdin) = child.stdin.take() {
-            let _ = stdin.write_all(png);
-        }
-        // Keep xclip alive in background to serve X11 clipboard requests
-        std::thread::spawn(move || {
-            let _ = child.wait();
-        });
-    }
-}
-
-/// Capture either dragged area (`maim -s`) or full screen (`maim`), save PNG & copy to clipboard!
-pub fn take_screenshot(area: bool, delay_secs: u64) -> Result<String, String> {
-    if delay_secs > 0 {
-        std::thread::sleep(std::time::Duration::from_secs(delay_secs));
-    }
-
-    let mut args: Vec<&str> = vec!["--hidecursor", "--format=png"];
-    if area {
-        args.push("-s");
-    }
-
-    let out = Command::new("maim")
-        .args(&args)
-        .output()
-        .map_err(|e| format!("maim tidak tersedia: {}", e))?;
-
-    if !out.status.success() || out.stdout.is_empty() {
-        return Err("Screenshot dibatalkan".into());
-    }
-
-    let dir = screenshots_dir();
-    let ts = chrono::Local::now().format("%Y%m%d-%H%M%S");
-    let fname = format!("arch-ss-{}.png", ts);
-    let path = dir.join(&fname);
-    fs::write(&path, &out.stdout).map_err(|e| format!("Gagal menyimpan PNG: {}", e))?;
-
-    copy_png_to_clipboard(&out.stdout);
-
-    window_ops::send_desktop_notification(
-        "Screenshot Disalin & Tersimpan",
-        &format!("Tinggal Ctrl+V • ~/Pictures/Screenshots/{}", fname),
-        Some("camera-photo"),
-    );
-
-    Ok(path.to_string_lossy().to_string())
-}
-
-pub fn open_screenshots_folder() {
-    let dir = screenshots_dir();
-    std::thread::spawn(move || {
-        if Command::new("thunar")
-            .arg(&dir)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .is_err()
-        {
-            let _ = Command::new("xdg-open")
-                .arg(&dir)
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn();
-        }
-    });
 }
 
 // === POWER MODE (power-profiles-daemon via powerprofilesctl, zero sudo) ===
@@ -223,4 +157,34 @@ pub fn set_power_profile(profile: &str) -> Result<(), String> {
             err
         })
     }
+}
+
+// === THEME PREFERENCE (Arch Glass vs macOS Dynamic Island Black) ===
+fn theme_pref_path() -> std::path::PathBuf {
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".into());
+    std::path::PathBuf::from(home)
+        .join(".config")
+        .join("arch-island")
+        .join("theme.json")
+}
+
+pub fn load_mac_theme_pref() -> bool {
+    if let Ok(raw) = std::fs::read_to_string(theme_pref_path()) {
+        if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
+            return val
+                .get("mac_theme")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+        }
+    }
+    false
+}
+
+pub fn save_mac_theme_pref(enabled: bool) {
+    let path = theme_pref_path();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let json = serde_json::json!({ "mac_theme": enabled }).to_string();
+    let _ = std::fs::write(path, json);
 }

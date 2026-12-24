@@ -33,6 +33,62 @@ pub fn arch_logo_image(pixel_size: i32) -> gtk4::Image {
     img
 }
 
+/// Concave inverted rounded corner ("ear") rendered via Cairo so BOTH themes
+/// (Arch Glass & Mac Black) merge seamlessly into the top edge of the monitor (NotchNook style).
+pub fn make_notch_ear(
+    is_left: bool,
+    radius: i32,
+    is_mac: std::rc::Rc<std::cell::RefCell<bool>>,
+    is_expanded: bool,
+) -> gtk4::DrawingArea {
+    use gtk4::prelude::*;
+    let da = gtk4::DrawingArea::new();
+    da.set_content_width(radius);
+    da.set_content_height(radius);
+    da.set_size_request(radius, radius);
+    da.set_hexpand(false);
+    da.set_vexpand(false);
+    da.set_valign(gtk4::Align::Start);
+    da.set_halign(if is_left {
+        gtk4::Align::End
+    } else {
+        gtk4::Align::Start
+    });
+    da.set_can_target(false);
+    da.set_draw_func(move |_, cr, w, h| {
+        let r = (w.min(h)) as f64;
+        if *is_mac.borrow() {
+            cr.set_source_rgb(0.0, 0.0, 0.0);
+        } else if is_expanded {
+            // Exact match to .expanded-card top gradient stop
+            cr.set_source_rgba(19.0 / 255.0, 22.0 / 255.0, 35.0 / 255.0, 0.94);
+        } else {
+            // Exact match to .compact-notch top gradient stop
+            cr.set_source_rgba(18.0 / 255.0, 21.0 / 255.0, 33.0 / 255.0, 0.92);
+        }
+        if is_left {
+            cr.move_to(0.0, 0.0);
+            cr.line_to(r, 0.0);
+            cr.line_to(r, r);
+            cr.arc_negative(0.0, r, r, 0.0, -std::f64::consts::FRAC_PI_2);
+            cr.close_path();
+        } else {
+            cr.move_to(0.0, 0.0);
+            cr.line_to(r, 0.0);
+            cr.arc_negative(
+                r,
+                r,
+                r,
+                -std::f64::consts::FRAC_PI_2,
+                -std::f64::consts::PI,
+            );
+            cr.close_path();
+        }
+        let _ = cr.fill();
+    });
+    da
+}
+
 /// Remove GTK4 Scale's built-in wheel scroll controller so scrolling inside Control Center
 /// scrolls the page cleanly instead of accidentally changing volume/mic/brightness!
 pub fn disable_scale_scroll(scale: &gtk4::Scale) {
@@ -83,7 +139,9 @@ pub struct AppData {
     pub is_hovered: bool,
     pub has_modal_open: bool,
     pub is_lyrics_open: bool,
+    pub is_lyrics_maximized: bool,
     pub screen_width: i32,
+    pub screen_height: i32,
     pub controls_target_size: (i32, i32),
     pub tasks_target_h: i32,
     pub kuliah_target_h: i32,
@@ -104,6 +162,7 @@ pub struct AppData {
     pub auto_dnd: bool,
     pub night_light: bool,
     pub caffeine: bool,
+    pub mac_theme: bool,
     pub power_profile: String,
     pub clipboard_history: Vec<ClipboardItem>,
     pub usb_drives: Vec<UsbDriveInfo>,
@@ -124,7 +183,9 @@ impl Default for AppData {
             is_hovered: false,
             has_modal_open: false,
             is_lyrics_open: false,
+            is_lyrics_maximized: false,
             screen_width: 1920,
+            screen_height: 1080,
             controls_target_size: (450, 356),
             tasks_target_h: 220,
             kuliah_target_h: 240,
@@ -163,6 +224,7 @@ impl Default for AppData {
             auto_dnd: true,
             night_light: false,
             caffeine: false,
+            mac_theme: false,
             power_profile: "balanced".to_string(),
             clipboard_history: Vec::new(),
             usb_drives: Vec::new(),

@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Island for Windows</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --font: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+      --ear-compact: rgba(18, 21, 33, 0.94);
+      --ear-exp: rgba(19, 22, 35, 0.95);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+      font-family: var(--font);
+      color: #f8fafc;
+    }
+    /* When previewing directly in a normal browser (not Tauri), show subtle desktop backdrop */
+    body.browser-preview {
+      background:
+        radial-gradient(circle at 20% 80%, rgba(23, 147, 209, 0.22), transparent 46%),
+        radial-gradient(circle at 80% 70%, rgba(124, 58, 237, 0.18), transparent 48%),
+        linear-gradient(180deg, #070b17 0%, #03050c 100%);
+    }
+    .preview-banner {
+      display: none;
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 14px;
+      border-radius: 99px;
+      background: rgba(13, 17, 29, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #93c5fd;
+      font-size: 11.5px;
+      font-family: var(--mono);
+      z-index: 90;
+    }
+    body.browser-preview .preview-banner { display: block; }
+
+    .stage {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    /* ==================== COMPACT NOTCH (NotchNook Top-Flush) ==================== */
+    .notch {
+      --ear-c: var(--ear-compact);
+      --ear-s: 14px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 248px;
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 0 0 20px 20px;
+      background: linear-gradient(180deg, rgba(18, 21, 33, 0.94), rgba(11, 13, 21, 0.98));
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.72);
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .notch::before, .notch::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      width: var(--ear-s);
+      height: var(--ear-s);
+      pointer-events: none;
+    }
+    .notch::before {
+      left: calc(var(--ear-s) * -1);
+      background: radial-gradient(circle at 0 100%, transparent var(--ear-s), var(--ear-c) calc(var(--ear-s) + 0.5px));
+    }
+    .notch::after {
+      right: calc(var(--ear-s) * -1);
+      background: radial-gradient(circle at 100% 100%, transparent var(--ear-s), var(--ear-c) calc(var(--ear-s) + 0.5px));
+    }
+    .notch.hidden { display: none; }
+    .sc-left, .sc-right { display: flex; align-items: center; gap: 6px; }
+    .sc-center { display: flex; align-items: center; gap: 6px; font-size: 11.5px; }
+    .sc-date { color: rgba(255, 255, 255, 0.72); font-weight: 600; font-size: 10.5px; }
+    .sc-clock { font-family: var(--mono); font-weight: 800; font-size: 12px; color: #fff; }
+    .sc-bat { font-family: var(--mono); font-weight: 700; font-size: 11px; color: #34d399; }
+    .sc-pill {
+      display: none;
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 99px;
+      background: rgba(245, 158, 11, 0.24);
+      color: #fcd34d;
+    }
+    .sc-pill.on { display: inline-flex; }
+    .sc-pill.purple { background: rgba(168, 85, 247, 0.26); color: #e9d5ff; }
+
+    /* ==================== EXPANDED CARD (NotchNook Top-Flush) ==================== */
+    .card {
+      --ear-c: var(--ear-exp);
+      --ear-s: 18px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      width: 454px;
+      max-width: calc(100vw - 40px);
+      padding: 9px 14px 13px;
+      border-radius: 0 0 26px 26px;
+      background: linear-gradient(180deg, rgba(19, 22, 35, 0.95), rgba(11, 13, 21, 0.98));
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.85);
+      transform-origin: top center;
+      transition: width 0.26s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .card::before, .card::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      width: var(--ear-s);
+      height: var(--ear-s);
+      pointer-events: none;
+    }
+    .card::before {
+      left: calc(var(--ear-s) * -1);
+      background: radial-gradient(circle at 0 100%, transparent var(--ear-s), var(--ear-c) calc(var(--ear-s) + 0.5px));
+    }
+    .card::after {
+      right: calc(var(--ear-s) * -1);
+      background: radial-gradient(circle at 100% 100%, transparent var(--ear-s), var(--ear-c) calc(var(--ear-s) + 0.5px));
+    }
+    .card.hidden { display: none; }
+    .card.size-music { width: 432px; }
+    .card.size-lyrics { width: 484px; }
+    .card.size-lyrics-max { width: min(860px, calc(100vw - 44px)); padding: 6px 8px 8px; }
+    .card.size-lyrics-max .topbar { display: none; }
+    .card.size-tasks { width: 432px; }
+    .card.size-kuliah { width: 468px; }
+    .card.size-clip { width: 440px; }
+
+    /* Mac Dynamic Island Black Theme */
+    body.mac-theme .notch, body.mac-theme .card {
+      --ear-c: #000000;
+      background: #000000;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.96);
+    }
+    body.mac-theme .tab-pills { background: #141416; }
+    body.mac-theme .tab-btn.active { background: #2c2c2e; color: #fff; }
+    body.mac-theme .hdr-btn, body.mac-theme .qs-pill, body.mac-theme .mini-chip, body.mac-theme .flat-row { background: #1c1c1e; }
+    body.mac-theme .qs-pill.active-blue { background: rgba(10, 132, 255, 0.28); }
+    body.mac-theme .qs-pill.active-amber { background: rgba(255, 159, 10, 0.26); }
+    body.mac-theme .power-pop { background: #141416; border-color: rgba(255, 255, 255, 0.1); }
+
+    /* Top Tab Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 8px;
+    }
+    .tab-pills {
+      display: flex;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 99px;
+      padding: 2px;
+      gap: 2px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-radius: 99px;
+      color: #8892b0;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 4px 8.5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.07); }
+    .tab-btn.active { background: rgba(122, 162, 247, 0.24); color: #93c5fd; }
+    .hdr-actions { display: flex; align-items: center; gap: 5px; position: relative; }
+    .hdr-btn {
+      width: 24px; height: 24px; border-radius: 99px; border: none;
+      background: rgba(255, 255, 255, 0.07); color: #cbd5e1;
+      cursor: pointer; font-size: 11px; display: flex; align-items: center; justify-content: center;
+    }
+    .hdr-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+    .hdr-btn.danger:hover { background: rgba(239, 68, 68, 0.28); color: #fca5a5; }
+
+    /* Power Popover */
+    .power-pop {
+      display: none;
+      position: absolute;
+      top: 30px; right: 0; width: 152px;
+      background: rgba(14, 18, 30, 0.98);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 13px; padding: 6px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.8);
+      flex-direction: column; gap: 4px; z-index: 40;
+    }
+    .power-pop.open { display: flex; }
+    .pow-btn {
+      background: rgba(255, 255, 255, 0.05); border: none; border-radius: 8px;
+      padding: 6px 9px; color: #e2e8f0; font-size: 11px; font-weight: 600;
+      text-align: left; cursor: pointer;
+    }
+    .pow-btn:hover { background: rgba(255, 255, 255, 0.13); }
+    .pow-btn.danger { color: #fca5a5; background: rgba(239, 68, 68, 0.14); }
+    .pow-btn.confirm { background: rgba(239, 68, 68, 0.36); color: #fff; font-weight: 800; }
+
+    .pane { display: none; flex-direction: column; gap: 9px; }
+    .pane.active { display: flex; }
+
+    /* Controls */
+    .ctrl-top { display: flex; justify-content: space-between; align-items: center; }
+    .ctrl-clock { font-family: var(--mono); font-size: 21px; font-weight: 800; line-height: 1.05; }
+    .ctrl-date { font-size: 11px; color: #94a3b8; }
+    .chips { display: flex; gap: 5px; flex-wrap: wrap; }
+    .s-chip { font-family: var(--mono); font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: rgba(255, 255, 255, 0.06); color: #cbd5e1; }
+    .s-chip.cpu { color: #7dd3fc; background: rgba(56, 189, 248, 0.14); }
+    .s-chip.ram { color: #d8b4fe; background: rgba(168, 85, 247, 0.14); }
+    .s-chip.bat { color: #6ee7b7; background: rgba(16, 185, 129, 0.16); }
+
+    .qs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .qs-pill {
+      display: flex; align-items: center; gap: 9px;
+      background: rgba(255, 255, 255, 0.055);
+      border: none; border-radius: 13px; padding: 9px 11px;
+      text-align: left; color: #f8fafc; cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .qs-pill:hover { background: rgba(255, 255, 255, 0.11); }
+    .qs-pill.active-blue { background: rgba(23, 147, 209, 0.28); }
+    .qs-pill.active-amber { background: rgba(245, 158, 11, 0.24); }
+    .qs-ico { font-size: 15px; flex-shrink: 0; }
+    .qs-title { font-size: 11px; font-weight: 700; line-height: 1.2; }
+    .qs-sub { font-size: 9.5px; color: rgba(203, 213, 225, 0.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px; }
+
+    .mini-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 5px; align-items: center; }
+    .mini-chip {
+      background: rgba(255, 255, 255, 0.055); border: none; border-radius: 99px;
+      padding: 6px 8px; font-size: 10.5px; font-weight: 700; color: #cbd5e1; cursor: pointer;
+    }
+    .mini-chip:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+    .mini-chip.active-amber { background: rgba(245, 158, 11, 0.25); color: #fcd34d; }
+    .mini-chip.active-purple { background: rgba(168, 85, 247, 0.27); color: #e9d5ff; }
+    .theme-dot {
+      width: 24px; height: 24px; border-radius: 99px; padding: 0;
+      background: #050506; border: 2px solid rgba(255, 255, 255, 0.45);
+      cursor: pointer; transition: all 0.18s ease;
+    }
+    .theme-dot.mac-active {
+      background: linear-gradient(135deg, #1d4ed8, #38bdf8);
+      border-color: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.55);
+    }
+
+    .media-strip { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 2px; }
+    .pill-sm {
+      background: rgba(255, 255, 255, 0.07); border: none; border-radius: 8px;
+      padding: 4px 8px; font-size: 10.5px; font-weight: 700; color: #e2e8f0; cursor: pointer;
+    }
+    .pill-sm:hover { background: rgba(255, 255, 255, 0.15); color: #fff; }
+    .pill-sm.primary { background: rgba(23, 147, 209, 0.26); color: #7dd3fc; }
+    .pill-sm.danger { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+
+    /* Music & ytm-rs Blurred Lyrics */
+    .music-row { display: flex; align-items: center; gap: 12px; }
+    .album-box {
+      width: 96px; height: 96px; border-radius: 13px; flex-shrink: 0;
+      background: linear-gradient(135deg, #1d4ed8 0%, #7c3aed 55%, #0f172a 100%);
+      display: flex; align-items: center; justify-content: center;
+      position: relative; overflow: hidden; cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+    }
+    .album-hov {
+      position: absolute; inset: 0; background: rgba(8, 10, 18, 0.76);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; opacity: 0; transition: opacity 0.16s ease;
+    }
+    .album-box:hover .album-hov { opacity: 1; }
+    .m-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .m-title { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .m-artist { font-size: 11px; color: #c4b5fd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .m-ctrls { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 6px; }
+    .m-btn {
+      width: 28px; height: 28px; border-radius: 99px; border: none;
+      background: rgba(255, 255, 255, 0.08); color: #e2e8f0; cursor: pointer;
+    }
+    .m-btn.play { width: 34px; height: 34px; background: #fff; color: #05070e; font-weight: 800; }
+
+    .lyr-wrap {
+      position: relative; border-radius: 16px; overflow: hidden;
+      padding: 10px 12px 9px; border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .lyr-bg {
+      position: absolute; inset: -24px;
+      background: linear-gradient(135deg, #1d4ed8 0%, #7c3aed 55%, #0f172a 100%);
+      filter: blur(28px) saturate(1.42) brightness(0.62);
+      z-index: 0;
+    }
+    .lyr-scrim {
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(8,10,18,0.52) 0%, rgba(8,10,18,0.24) 45%, rgba(5,6,10,0.65) 100%);
+      z-index: 1;
+    }
+    .lyr-fg { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 7px; }
+    .lyr-hdr { display: flex; align-items: center; gap: 6px; }
+    .lyr-scroll { height: 215px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 6px 2px; scroll-behavior: smooth; }
+    .card.size-lyrics-max .lyr-scroll { height: 340px; }
+    .lyr-line {
+      background: transparent; border: none; border-left: 3px solid transparent;
+      border-radius: 8px; padding: 5px 10px; text-align: left; cursor: pointer;
+      font-size: 13.5px; color: rgba(255, 255, 255, 0.6);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+    }
+    .lyr-line.past { color: rgba(255, 255, 255, 0.38); }
+    .lyr-line.active {
+      background: rgba(255, 255, 255, 0.16); border-left-color: #fff;
+      font-size: 17px; font-weight: 800; color: #fff; padding: 7px 12px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+    }
+    .card.size-lyrics-max .lyr-line { font-size: 17px; }
+    .card.size-lyrics-max .lyr-line.active { font-size: 24px; padding: 10px 16px; }
+    .lyr-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; border-top: 1px solid rgba(255, 255, 255, 0.14); padding-top: 6px; }
+
+    /* Lists & Forms (Tasks / Kuliah / Clip) */
+    .in-row { display: flex; gap: 6px; }
+    .dark-in {
+      flex: 1; min-width: 0; background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 9px;
+      padding: 6px 9px; color: #fff; font-size: 11.5px; outline: none;
+    }
+    .flat-list { display: flex; flex-direction: column; gap: 5px; max-height: 210px; overflow-y: auto; }
+    .flat-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(255, 255, 255, 0.04); border-radius: 10px; padding: 7px 10px;
+      font-size: 11.5px;
+    }
+    .flat-row.done span { text-decoration: line-through; opacity: 0.5; }
+    .sub-txt { font-size: 10px; color: #94a3b8; }
+    .day-bar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
+    .toast {
+      position: fixed; bottom: 48px; left: 50%; transform: translateX(-50%);
+      padding: 5px 12px; border-radius: 99px; background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.4); font-size: 11px; color: #e2e8f0;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 99;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <!-- Compact Top-Flush Notch -->
+    <div class="notch" id="compact" onclick="expand()">
+      <div class="sc-left">
+        <svg width="16" height="12" viewBox="0 0 24 16" fill="none" aria-hidden="true">
+          <rect x="1" y="2" width="22" height="12" rx="6" fill="#05070e" stroke="#38bdf8" stroke-width="1.8"/>
+          <circle cx="7.5" cy="8" r="2" fill="#e2e8f0"/>
+          <circle cx="16.5" cy="8" r="2" fill="#38bdf8"/>
+        </svg>
+      </div>
+      <div class="sc-center">
+        <span class="sc-date" id="sc-date">Sen, 21 Des</span>
+        <span class="sc-clock" id="sc-clock">12:00</span>
+      </div>
+      <div class="sc-right">
+        <span class="sc-pill purple" id="sc-dnd">🔕</span>
+        <span class="sc-pill" id="sc-caf">☕</span>
+        <span class="sc-bat" id="sc-bat">⚡ 96%</span>
+      </div>
+    </div>
+
+    <!-- Expanded NotchNook Card -->
+    <div class="card hidden" id="card">
+      <div class="topbar">
+        <div class="tab-pills">
+          <button class="tab-btn active" data-tab="controls" onclick="setTab('controls')">⚙ Controls</button>
+          <button class="tab-btn" data-tab="music" onclick="setTab('music')">♫ Music</button>
+          <button class="tab-btn" data-tab="tasks" onclick="setTab('tasks')">☑ Tasks</button>
+          <button class="tab-btn" data-tab="kuliah" onclick="setTab('kuliah')">🎓 Kuliah</button>
+          <button class="tab-btn" data-tab="clip" onclick="setTab('clip')">📋 Clip</button>
+        </div>
+        <div class="hdr-actions">
+          <button class="hdr-btn" onclick="togglePowerPop(event)" title="Power Menu (P)">⏻</button>
+          <button class="hdr-btn danger" onclick="collapse()" title="Close (Esc)">✕</button>
+          <div class="power-pop" id="power-pop">
+            <button class="pow-btn" data-k="lock" onclick="clickPower(this)">🔒 Lock Screen</button>
+            <button class="pow-btn" data-k="suspend" onclick="clickPower(this)">🌙 Sleep</button>
+            <button class="pow-btn danger" data-k="reboot" onclick="clickPower(this)">↻ Restart</button>
+            <button class="pow-btn danger" data-k="shutdown" onclick="clickPower(this)">⏻ Power Off</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 1: CONTROLS -->
+      <div class="pane active" id="pv-controls">
+        <div class="ctrl-top">
+          <div>
+            <div class="ctrl-clock" id="cc-clock">12:00</div>
+            <div class="ctrl-date" id="cc-date">Senin, 21 Des</div>
+          </div>
+          <div class="chips">
+            <span class="s-chip cpu" id="ch-cpu">CPU 8%</span>
+            <span class="s-chip ram" id="ch-ram">RAM 34%</span>
+            <span class="s-chip bat" id="ch-bat">⚡ 96%</span>
+          </div>
+        </div>
+
+        <div class="qs-grid">
+          <button class="qs-pill active-blue" onclick="openWinSettings('wifi')">
+            <span class="qs-ico">📶</span>
+            <div>
+              <div class="qs-title">Wi-Fi</div>
+              <div class="qs-sub" id="wifi-sub">Connected</div>
+            </div>
+          </button>
+          <button class="qs-pill" onclick="openWinSettings('bluetooth')">
+            <span class="qs-ico">🎧</span>
+            <div>
+              <div class="qs-title">Bluetooth</div>
+              <div class="qs-sub">Buka Settings</div>
+            </div>
+          </button>
+          <button class="qs-pill" onclick="openWinSettings('display')">
+            <span class="qs-ico">🖥</span>
+            <div>
+              <div class="qs-title">Display</div>
+              <div class="qs-sub">Mirror / Extend</div>
+            </div>
+          </button>
+          <button class="qs-pill" onclick="openWinSettings('sound')">
+            <span class="qs-ico">🔊</span>
+            <div>
+              <div class="qs-title">Audio Output</div>
+              <div class="qs-sub">Speaker / Headset</div>
+            </div>
+          </button>
+        </div>
+
+        <div class="mini-row">
+          <button class="mini-chip" id="btn-caf" onclick="toggleCaffeine()">☕ Caffeine</button>
+          <button class="mini-chip" id="btn-dnd" onclick="toggleDnd()">🔕 DND</button>
+          <button class="mini-chip" id="btn-auto" onclick="toggleAutostart()" title="Aktif otomatis saat Windows nyala">🚀 Auto</button>
+          <button class="theme-dot" id="btn-theme" onclick="toggleTheme()" title="Toggle Glass / Black"></button>
+        </div>
+
+        <div class="media-strip">
+          <span class="sub-txt">Volume cepat:</span>
+          <div style="display:flex;gap:5px;">
+            <button class="pill-sm" onclick="mediaAct('vol_down')">🔉 -</button>
+            <button class="pill-sm" onclick="mediaAct('vol_mute')">🔇 Mute</button>
+            <button class="pill-sm" onclick="mediaAct('vol_up')">🔊 +</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: MUSIC + LYRICS -->
+      <div class="pane" id="pv-music">
+        <div id="ms-player" class="music-row">
+          <div class="album-box" onclick="setLyricsOpen(true)" title="Klik untuk buka lirik">
+            <span style="font-size:34px;">♫</span>
+            <div class="album-hov">🎤<br/>Lirik</div>
+          </div>
+          <div class="m-col">
+            <div class="sub-txt" id="m-player">Spotify • SMTC</div>
+            <div class="m-title" id="m-title">Midnight City</div>
+            <div class="m-artist" id="m-artist">M83</div>
+            <div class="m-ctrls">
+              <button class="m-btn" onclick="mediaAct('previous')">⏮</button>
+              <button class="m-btn play" id="m-play" onclick="mediaAct('play_pause')">⏸</button>
+              <button class="m-btn" onclick="mediaAct('next')">⏭</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="ms-lyrics" class="lyr-wrap" style="display:none;">
+          <div class="lyr-bg"></div>
+          <div class="lyr-scrim"></div>
+          <div class="lyr-fg">
+            <div class="lyr-hdr">
+              <button class="pill-sm" onclick="onLyricsBack()">← Kembali</button>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="lyr-title">Midnight City • M83</div>
+                <div class="sub-txt" style="color:rgba(255,255,255,0.75);" id="lyr-status">🎤 Synced Lyrics (LRCLIB)</div>
+              </div>
+              <button class="pill-sm" id="btn-max" onclick="toggleLyricsMax()" title="Setengah layar">⛶</button>
+            </div>
+            <div class="lyr-scroll" id="lyr-list"></div>
+            <div class="lyr-foot">
+              <div style="display:flex;align-items:center;gap:4px;">
+                <button class="pill-sm" onclick="nudgeOffset(-0.5)">−</button>
+                <button class="pill-sm" id="off-lbl" onclick="resetOffset()">0.0s</button>
+                <button class="pill-sm" onclick="nudgeOffset(0.5)">+</button>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <button class="m-btn" onclick="mediaAct('previous')">⏮</button>
+                <button class="m-btn play" id="l-play" onclick="mediaAct('play_pause')">⏸</button>
+                <button class="m-btn" onclick="mediaAct('next')">⏭</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: TASKS -->
+      <div class="pane" id="pv-tasks">
+        <div class="in-row">
+          <input class="dark-in" id="task-in" placeholder="Tambah tugas baru..." onkeydown="if(event.key==='Enter') addTask()" />
+          <button class="pill-sm primary" onclick="addTask()">+ Tambah</button>
+        </div>
+        <div class="flat-list" id="task-list"></div>
+      </div>
+
+      <!-- TAB 4: KULIAH -->
+      <div class="pane" id="pv-kuliah">
+        <div class="day-bar" id="day-bar"></div>
+        <div class="in-row">
+          <input class="dark-in" id="k-title" placeholder="Mata kuliah" />
+          <input class="dark-in" id="k-time" placeholder="08:30" style="max-width:74px;" />
+          <button class="pill-sm primary" onclick="addClass()">+</button>
+        </div>
+        <div class="flat-list" id="k-list"></div>
+      </div>
+
+      <!-- TAB 5: CLIP -->
+      <div class="pane" id="pv-clip">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span class="sub-txt">📋 Clipboard History (klik untuk salin ulang)</span>
+          <button class="pill-sm danger" onclick="clearClips()">Bersihkan</button>
+        </div>
+        <div class="flat-list" id="clip-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="preview-banner">Island Windows • Browser Preview Mode (di Windows berjalan sebagai notch transparan via Tauri v2)</div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const IS_TAURI = !!(window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke);
+    if (!IS_TAURI) document.body.classList.add('browser-preview');
+
+    async function inv(cmd, args) {
+      if (!IS_TAURI) return null;
+      try { return await window.__TAURI__.core.invoke(cmd, args || {}); }
+      catch (e) { console.warn(cmd, e); return null; }
+    }
+
+    const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const TABS = ['controls', 'music', 'tasks', 'kuliah', 'clip'];
+    const POW_DEF = { lock: '🔒 Lock Screen', suspend: '🌙 Sleep', reboot: '↻ Restart', shutdown: '⏻ Power Off' };
+    const POW_CNF = { lock: 'Yakin Lock?', suspend: 'Yakin Sleep?', reboot: 'Yakin Restart?', shutdown: 'Yakin Matikan?' };
+
+    const state = {
+      expanded: false,
+      tab: 'controls',
+      lyricsOpen: false,
+      lyricsMax: false,
+      lyricsOffset: 0,
+      macTheme: false,
+      caffeine: false,
+      dnd: false,
+      autostart: false,
+      selectedDay: 'Senin',
+      tasks: [{ id: 1, text: 'Coba Island di Windows 11', done: false }],
+      schedule: { Senin: [{ title: 'Contoh Kuliah', time: '08:30', room: 'R.301' }] },
+      clips: [],
+      media: { player: 'Preview', status: 'Playing', title: 'Midnight City', artist: 'M83', position_sec: 14, duration_sec: 243 },
+      lyrics: [
+        { time: 0, text: 'Waiting in a car' },
+        { time: 10, text: 'Waiting for a ride in the dark' },
+        { time: 18, text: 'The night city grows' },
+        { time: 28, text: 'Look at the horizon glow' }
+      ],
+      lastTrackKey: '',
+      monW: 1920,
+      monH: 1080
+    };
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    async function syncWindowSize() {
+      if (!IS_TAURI) return;
+      if (!state.expanded) {
+        await inv('set_window_mode', { width: 320, height: 58 });
+      } else if (state.tab === 'music' && state.lyricsOpen && state.lyricsMax) {
+        const w = Math.min(1120, Math.max(700, Math.round(state.monW * 0.56)));
+        const h = Math.min(620, Math.max(440, Math.round(state.monH * 0.50)));
+        await inv('set_window_mode', { width: w + 48, height: h + 40 });
+      } else {
+        await inv('set_window_mode', { width: 540, height: 460 });
+      }
+    }
+
+    function applyCardClasses() {
+      const card = document.getElementById('card');
+      card.classList.remove('size-music', 'size-lyrics', 'size-lyrics-max', 'size-tasks', 'size-kuliah', 'size-clip');
+      if (state.tab === 'music') {
+        if (state.lyricsOpen && state.lyricsMax) card.classList.add('size-lyrics-max');
+        else if (state.lyricsOpen) card.classList.add('size-lyrics');
+        else card.classList.add('size-music');
+      } else if (state.tab !== 'controls') {
+        card.classList.add('size-' + state.tab);
+      }
+      document.getElementById('compact').classList.toggle('hidden', state.expanded);
+      card.classList.toggle('hidden', !state.expanded);
+      document.body.classList.toggle('mac-theme', state.macTheme);
+      document.getElementById('btn-theme').classList.toggle('mac-active', state.macTheme);
+    }
+
+    function expand() {
+      state.expanded = true;
+      applyCardClasses();
+      syncWindowSize();
+      pollSys();
+    }
+
+    function collapse() {
+      state.expanded = false;
+      state.lyricsMax = false;
+      document.getElementById('power-pop').classList.remove('open');
+      applyCardClasses();
+      syncWindowSize();
+    }
+
+    function setTab(tab) {
+      state.tab = tab;
+      if (tab !== 'music') { state.lyricsOpen = false; state.lyricsMax = false; syncLyricsDom(); }
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === 'pv-' + tab));
+      applyCardClasses();
+      syncWindowSize();
+      if (tab === 'clip') pollClip();
+    }
+
+    function persist() {
+      const payload = {
+        mac_theme: state.macTheme,
+        lyrics_offset: state.lyricsOffset,
+        tasks: state.tasks,
+        schedule: state.schedule
+      };
+      try { localStorage.setItem('island_win', JSON.stringify(payload)); } catch (_) {}
+      inv('save_prefs', { prefs: payload });
+    }
+
+    function toggleTheme() {
+      state.macTheme = !state.macTheme;
+      applyCardClasses();
+      persist();
+      toast(state.macTheme ? '● Dynamic Island (Hitam)' : '● Glass');
+    }
+
+    function toggleCaffeine() {
+      state.caffeine = !state.caffeine;
+      document.getElementById('btn-caf').classList.toggle('active-amber', state.caffeine);
+      document.getElementById('sc-caf').classList.toggle('on', state.caffeine);
+      inv('set_caffeine', { enabled: state.caffeine });
+      toast(state.caffeine ? '☕ Caffeine aktif (layar tidak akan sleep)' : '☕ Caffeine dimatikan');
+    }
+
+    function toggleDnd() {
+      state.dnd = !state.dnd;
+      document.getElementById('btn-dnd').classList.toggle('active-purple', state.dnd);
+      document.getElementById('sc-dnd').classList.toggle('on', state.dnd);
+      toast(state.dnd ? '🔕 DND aktif' : '🔔 DND mati');
+    }
+
+    async function toggleAutostart() {
+      state.autostart = !state.autostart;
+      document.getElementById('btn-auto').classList.toggle('active-amber', state.autostart);
+      await inv('set_autostart', { enabled: state.autostart });
+      toast(state.autostart ? '🚀 Autostart aktif (otomatis jalan saat login Windows)' : '🚀 Autostart dimatikan');
+    }
+
+    function openWinSettings(page) {
+      inv('open_settings', { page });
+      if (!IS_TAURI) toast(`Preview: membuka Windows Settings → ${page}`);
+    }
+
+    function mediaAct(action) {
+      inv('media_action', { action });
+      if (!IS_TAURI && action === 'play_pause') {
+        state.media.status = state.media.status === 'Playing' ? 'Paused' : 'Playing';
+        renderMedia();
+      }
+    }
+
+    function togglePowerPop(e) {
+      e.stopPropagation();
+      const pop = document.getElementById('power-pop');
+      pop.classList.toggle('open');
+      resetPower();
+    }
+    function resetPower() {
+      document.querySelectorAll('.pow-btn').forEach(b => {
+        b.classList.remove('confirm');
+        b.textContent = POW_DEF[b.dataset.k];
+      });
+    }
+    function clickPower(btn) {
+      const k = btn.dataset.k;
+      if (!btn.classList.contains('confirm')) {
+        resetPower();
+        btn.classList.add('confirm');
+        btn.textContent = POW_CNF[k];
+        return;
+      }
+      document.getElementById('power-pop').classList.remove('open');
+      resetPower();
+      collapse();
+      inv('power_action', { action: k });
+      if (!IS_TAURI) toast(`Preview: aksi daya ${k}`);
+    }
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.hdr-actions')) {
+        document.getElementById('power-pop').classList.remove('open');
+        resetPower();
+      }
+    });
+
+    /* Music & Blurred Lyrics */
+    function syncLyricsDom() {
+      document.getElementById('ms-player').style.display = state.lyricsOpen ? 'none' : 'flex';
+      document.getElementById('ms-lyrics').style.display = state.lyricsOpen ? 'block' : 'none';
+      document.getElementById('btn-max').textContent = state.lyricsMax ? '⤡' : '⛶';
+    }
+    function setLyricsOpen(open) {
+      state.lyricsOpen = open;
+      if (!open) state.lyricsMax = false;
+      syncLyricsDom();
+      applyCardClasses();
+      syncWindowSize();
+      renderLyrics();
+    }
+    function toggleLyricsMax() {
+      state.lyricsMax = !state.lyricsMax;
+      syncLyricsDom();
+      applyCardClasses();
+      syncWindowSize();
+    }
+    function onLyricsBack() {
+      if (state.lyricsMax) toggleLyricsMax();
+      else setLyricsOpen(false);
+    }
+    function nudgeOffset(d) {
+      state.lyricsOffset = Math.max(-10, Math.min(10, Math.round((state.lyricsOffset + d) * 10) / 10));
+      document.getElementById('off-lbl').textContent = state.lyricsOffset === 0 ? '0.0s' : `${state.lyricsOffset > 0 ? '+' : ''}${state.lyricsOffset.toFixed(1)}s`;
+      persist();
+      renderLyrics();
+    }
+    function resetOffset() {
+      state.lyricsOffset = 0;
+      document.getElementById('off-lbl').textContent = '0.0s';
+      persist();
+      renderLyrics();
+    }
+    function renderMedia() {
+      const m = state.media;
+      document.getElementById('m-player').textContent = `${m.player} • SMTC`;
+      document.getElementById('m-title').textContent = m.title;
+      document.getElementById('m-artist').textContent = m.artist;
+      document.getElementById('lyr-title').textContent = `${m.title} • ${m.artist}`;
+      const ico = m.status === 'Playing' ? '⏸' : '▶';
+      document.getElementById('m-play').textContent = ico;
+      document.getElementById('l-play').textContent = ico;
+    }
+    function renderLyrics() {
+      const list = document.getElementById('lyr-list');
+      const eff = Math.max(0, state.media.position_sec + state.lyricsOffset);
+      let active = 0;
+      state.lyrics.forEach((l, i) => { if (l.time <= eff) active = i; });
+      list.innerHTML = state.lyrics.map((l, i) => {
+        const cls = i === active ? 'active' : (i < active ? 'past' : '');
+        return `<button class="lyr-line ${cls}">${l.text.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</button>`;
+      }).join('');
+    }
+
+    /* Tasks */
+    function renderTasks() {
+      document.getElementById('task-list').innerHTML = state.tasks.map((t, i) => `
+        <div class="flat-row ${t.done ? 'done' : ''}">
+          <span onclick="toggleTask(${i})" style="cursor:pointer;flex:1;">${t.done ? '☑' : '☐'} ${t.text.replace(/[&<>]/g, '')}</span>
+          <button class="pill-sm danger" onclick="delTask(${i})">✕</button>
+        </div>`).join('') || '<div class="sub-txt">Belum ada tugas</div>';
+    }
+    function addTask() {
+      const el = document.getElementById('task-in');
+      const txt = el.value.trim();
+      if (!txt) return;
+      state.tasks.unshift({ id: Date.now(), text: txt, done: false });
+      el.value = '';
+      renderTasks();
+      persist();
+    }
+    function toggleTask(i) { state.tasks[i].done = !state.tasks[i].done; renderTasks(); persist(); }
+    function delTask(i) { state.tasks.splice(i, 1); renderTasks(); persist(); }
+
+    /* Kuliah */
+    function renderKuliah() {
+      document.getElementById('day-bar').innerHTML = DAYS.map(d =>
+        `<button class="pill-sm ${d === state.selectedDay ? 'primary' : ''}" onclick="pickDay('${d}')">${d.slice(0, 3)}</button>`
+      ).join('');
+      const arr = state.schedule[state.selectedDay] || [];
+      document.getElementById('k-list').innerHTML = arr.map((c, i) => `
+        <div class="flat-row">
+          <div><b>${c.title}</b> <span class="sub-txt">• ${c.time}</span></div>
+          <button class="pill-sm danger" onclick="delClass(${i})">✕</button>
+        </div>`).join('') || `<div class="sub-txt">Tidak ada jadwal ${state.selectedDay}</div>`;
+    }
+    function pickDay(d) { state.selectedDay = d; renderKuliah(); }
+    function addClass() {
+      const t = document.getElementById('k-title').value.trim();
+      const tm = document.getElementById('k-time').value.trim() || '08:00';
+      if (!t) return;
+      if (!state.schedule[state.selectedDay]) state.schedule[state.selectedDay] = [];
+      state.schedule[state.selectedDay].push({ title: t, time: tm, room: '' });
+      document.getElementById('k-title').value = '';
+      renderKuliah();
+      persist();
+    }
+    function delClass(i) { state.schedule[state.selectedDay].splice(i, 1); renderKuliah(); persist(); }
+
+    /* Clipboard */
+    function renderClips() {
+      document.getElementById('clip-list').innerHTML = state.clips.map((c, i) => `
+        <div class="flat-row" style="cursor:pointer;" onclick="copyClip(${i})">
+          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.replace(/[&<>]/g, '')}</span>
+          <span class="sub-txt">Salin</span>
+        </div>`).join('') || '<div class="sub-txt">Belum ada teks disalin</div>';
+    }
+    async function pollClip() {
+      if (clipBusy) return;
+      clipBusy = true;
+      try {
+        const txt = await inv('get_clipboard_text');
+        if (txt && state.clips[0] !== txt) {
+          state.clips = [txt, ...state.clips.filter(x => x !== txt)].slice(0, 15);
+          renderClips();
+        }
+      } finally {
+        clipBusy = false;
+      }
+    }
+    function copyClip(i) {
+      const txt = state.clips[i];
+      if (!txt) return;
+      inv('set_clipboard_text', { text: txt });
+      if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+      toast('📋 Disalin ke clipboard');
+    }
+    function clearClips() { state.clips = []; renderClips(); }
+
+    /* Polling */
+    function tickClock() {
+      const now = new Date();
+      const hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      const d = now.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' });
+      document.getElementById('sc-clock').textContent = hm;
+      document.getElementById('cc-clock').textContent = hm;
+      document.getElementById('sc-date').textContent = d;
+      document.getElementById('cc-date').textContent = d;
+    }
+
+    let sysBusy = false;
+    let mediaBusy = false;
+    let clipBusy = false;
+
+    async function pollSys() {
+      if (sysBusy) return;
+      sysBusy = true;
+      try {
+        const snap = await inv('get_sys_snapshot');
+        if (!snap) return;
+        document.getElementById('ch-cpu').textContent = `CPU ${snap.cpu_percent}%`;
+        document.getElementById('ch-ram').textContent = `RAM ${snap.ram_percent}%`;
+        if (snap.battery_percent !== null && snap.battery_percent !== undefined) {
+          const txt = `${snap.charging ? '⚡' : '🔋'} ${snap.battery_percent}%`;
+          document.getElementById('sc-bat').textContent = txt;
+          document.getElementById('ch-bat').textContent = txt;
+        }
+        document.getElementById('wifi-sub').textContent = snap.wifi_ssid ? `${snap.wifi_ssid} (${snap.wifi_signal || 0}%)` : 'Disconnected';
+      } finally {
+        sysBusy = false;
+      }
+    }
+
+    async function pollMedia() {
+      if (mediaBusy) return;
+      mediaBusy = true;
+      try {
+        const m = await inv('get_media');
+        if (!m) return;
+        state.media = m;
+        renderMedia();
+        const key = `${m.title}-${m.artist}`;
+        if (key !== state.lastTrackKey) {
+          state.lastTrackKey = key;
+          const lyr = await inv('fetch_lyrics', { title: m.title, artist: m.artist, durationSec: m.duration_sec || 0 });
+          if (lyr && lyr.synced && lyr.synced.length) {
+            state.lyrics = lyr.synced;
+            document.getElementById('lyr-status').textContent = '🎤 Real-time Synced (LRCLIB)';
+          } else {
+            state.lyrics = [{ time: 0, text: (lyr && lyr.plain) ? lyr.plain : 'Lirik belum tersedia' }];
+            document.getElementById('lyr-status').textContent = '📝 Plain / Tidak ditemukan';
+          }
+        }
+        if (state.lyricsOpen) renderLyrics();
+      } finally {
+        mediaBusy = false;
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (e.key === 'Escape') {
+        if (state.lyricsMax) toggleLyricsMax();
+        else collapse();
+      } else if (state.expanded && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !state.lyricsMax) {
+        const i = TABS.indexOf(state.tab);
+        const next = e.key === 'ArrowRight' ? (i + 1) % TABS.length : (i - 1 + TABS.length) % TABS.length;
+        setTab(TABS[next]);
+      } else if (state.expanded && (e.key === 'p' || e.key === 'P')) {
+        togglePowerPop(e);
+      }
+    });
+
+    async function boot() {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem('island_win') || 'null'); } catch (_) {}
+      const disk = await inv('load_prefs');
+      const src = (disk && (disk.tasks?.length || Object.keys(disk.schedule || {}).length || disk.mac_theme || disk.lyrics_offset)) ? disk : saved;
+      if (src) {
+        state.macTheme = !!src.mac_theme;
+        state.lyricsOffset = Number(src.lyrics_offset || 0);
+        if (src.tasks) state.tasks = src.tasks;
+        if (src.schedule && Object.keys(src.schedule).length) state.schedule = src.schedule;
+      }
+      const sz = await inv('get_screen_size');
+      if (sz && sz.length === 2) { state.monW = sz[0]; state.monH = sz[1]; }
+      const auto = await inv('get_autostart');
+      if (typeof auto === 'boolean') {
+        state.autostart = auto;
+        document.getElementById('btn-auto').classList.toggle('active-amber', auto);
+      }
+      document.getElementById('off-lbl').textContent = state.lyricsOffset === 0 ? '0.0s' : `${state.lyricsOffset > 0 ? '+' : ''}${state.lyricsOffset.toFixed(1)}s`;
+      tickClock();
+      renderMedia();
+      renderTasks();
+      renderKuliah();
+      renderClips();
+      applyCardClasses();
+      if (!IS_TAURI) expand(); // Show expanded notch immediately when previewed in browser
+      setInterval(tickClock, 1000);
+      setInterval(() => {
+        if (!IS_TAURI && state.media.status === 'Playing') {
+          state.media.position_sec = (state.media.position_sec + 1) % 36;
+          if (state.lyricsOpen) renderLyrics();
+        }
+      }, 1000);
+      if (IS_TAURI) {
+        setTimeout(() => { pollSys(); pollMedia(); }, 300);
+        setInterval(pollSys, 3000);
+        setInterval(pollMedia, 2000);
+        setInterval(pollClip, 1500);
+      }
+    }
+    boot();
+  </script>
+</body>
+</html>

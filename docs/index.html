@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Arch-dinamic v2 — Native Rust + GTK4 Dynamic Island untuk Arch Linux & i3wm</title>
-  <meta name="description" content="Arch-dinamic mengubah tepi atas layar Arch Linux & i3wm menjadi Dynamic Island native Rust + GTK4 ultra-ringan (~22–40 MB RAM) dengan Control Center gaya Fedora, Audio Output Switcher, Night Light, Caffeine, Auto-DND, Power Mode, Capture (Screenshot + Rekam Layar MP4), Share/Scan QR Wi-Fi, Musik + Synced Lyrics, Tasks, Jadwal Kuliah, dan Tab Clip." />
+  <meta name="description" content="Arch-dinamic mengubah tepi atas layar Arch Linux & i3wm menjadi Dynamic Island native Rust + GTK4 ultra-ringan (~22–40 MB RAM) bergaya NotchNook top-flush dengan dual tema Arch Glass & Mac Dynamic Island, Control Center gaya Fedora, Audio Output Switcher, Night Light, Caffeine, Auto-DND, Power Mode, Rekam Layar MP4, Share/Scan QR Wi-Fi, Musik + Synced Lyrics, Tasks, Jadwal Kuliah, dan Tab Clip." />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -279,6 +279,66 @@
       border-color: rgba(56, 189, 248, 0.45);
       transform: translateY(-2px);
     }
+    .btn-win {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      background: rgba(0, 120, 212, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #dbeafe;
+      font-size: 15px;
+      font-weight: 700;
+      padding: 13px 22px;
+      border-radius: 14px;
+      text-decoration: none;
+      transition: all 0.2s ease;
+    }
+    .btn-win:hover {
+      background: rgba(0, 120, 212, 0.34);
+      border-color: #38bdf8;
+      color: #fff;
+      transform: translateY(-2px);
+    }
+    .win-dl-card {
+      max-width: 960px;
+      margin: 0 auto 28px;
+      background: linear-gradient(135deg, rgba(0, 120, 212, 0.14), rgba(14, 20, 36, 0.92));
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      border-radius: 20px;
+      padding: 22px 24px;
+      text-align: left;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+    }
+    .win-dl-info { flex: 1 1 320px; min-width: 0; }
+    .win-dl-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-family: var(--mono); font-size: 11px; font-weight: 700;
+      color: #7dd3fc; background: rgba(0, 120, 212, 0.22);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      padding: 2px 9px; border-radius: 99px; margin-bottom: 8px;
+    }
+    .win-dl-info h3 { font-size: 19px; font-weight: 800; color: #f8fafc; margin-bottom: 5px; }
+    .win-dl-info p { font-size: 13.5px; color: var(--mist); line-height: 1.5; }
+    .win-dl-info code {
+      font-family: var(--mono); font-size: 11.5px; color: #7dd3fc;
+      background: rgba(23, 147, 209, 0.14); padding: 1px 5px; border-radius: 5px;
+    }
+    .win-dl-actions { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+    .win-dl-btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 10px 16px; border-radius: 11px;
+      font-size: 13.5px; font-weight: 700; text-decoration: none;
+      transition: all 0.16s ease; white-space: nowrap;
+    }
+    .win-dl-btn.primary { background: linear-gradient(135deg, #0078d4, #0284c7); color: #fff; box-shadow: 0 6px 20px rgba(0, 120, 212, 0.35); }
+    .win-dl-btn.primary:hover { transform: translateY(-1px); box-shadow: 0 9px 24px rgba(0, 120, 212, 0.5); }
+    .win-dl-btn.sub { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); color: #e2e8f0; }
+    .win-dl-btn.sub:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
     .cta-sub {
       font-size: 12.5px;
       color: var(--mist);
@@ -364,16 +424,6 @@
     .desktop-stage.night-light-on {
       filter: sepia(0.24) saturate(1.12) hue-rotate(-8deg);
     }
-    .shutter-flash {
-      position: absolute;
-      inset: 0;
-      background: rgba(255, 255, 255, 0.72);
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.22s ease;
-      z-index: 45;
-    }
-    .shutter-flash.flash { opacity: 1; }
 
     /* Toast feedback at bottom of simulated desktop */
     .desktop-toast {
@@ -404,31 +454,50 @@
       transform: translateX(-50%) translateY(0);
     }
 
-    /* Compact Notch inside Desktop Stage */
+    /* Compact Notch inside Desktop Stage — NotchNook Top-Flush + Concave Ears */
     .sim-compact {
+      --ear-color: rgba(18, 21, 33, 0.92);
+      --ear-size: 14px;
+      position: relative;
       background: linear-gradient(180deg, rgba(18, 21, 33, 0.92), rgba(11, 13, 21, 0.97));
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-top: none;
-      border-radius: 0 0 18px 18px;
-      padding: 6px 14px;
-      min-width: 334px;
+      border: none;
+      border-radius: 0 0 20px 20px;
+      padding: 5px 12px;
+      min-width: 248px;
       max-width: 100%;
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.72);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       cursor: pointer;
-      transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: background 0.22s ease, box-shadow 0.22s ease, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
       user-select: none;
     }
+    .sim-compact::before,
+    .sim-compact::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      width: var(--ear-size);
+      height: var(--ear-size);
+      pointer-events: none;
+    }
+    .sim-compact::before {
+      left: calc(var(--ear-size) * -1);
+      background: radial-gradient(circle at 0 100%, transparent var(--ear-size), var(--ear-color) calc(var(--ear-size) + 0.5px));
+    }
+    .sim-compact::after {
+      right: calc(var(--ear-size) * -1);
+      background: radial-gradient(circle at 100% 100%, transparent var(--ear-size), var(--ear-color) calc(var(--ear-size) + 0.5px));
+    }
     .sim-compact:hover {
-      border-color: rgba(122, 162, 247, 0.45);
-      background: linear-gradient(180deg, rgba(24, 28, 44, 0.95), rgba(13, 16, 26, 0.98));
+      background: linear-gradient(180deg, rgba(18, 21, 33, 0.92), rgba(16, 20, 32, 0.98));
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.82);
     }
     .sim-compact.notif-mode {
       min-width: min(444px, 100%);
-      border-radius: 0 0 21px 21px;
+      border-radius: 0 0 22px 22px;
       padding: 10px 14px 10px;
       flex-direction: column;
       align-items: stretch;
@@ -495,30 +564,50 @@
     .sc-progress-fill { height: 100%; width: 100%; background: #25d366; transition: width 0.1s linear; }
     .sc-progress-fill.info { background: #38bdf8; }
 
-    /* Expanded Glass Card — Smooth 60fps Morphing Exact Match of Native GTK4 */
+    /* Expanded Glass Card — NotchNook Top-Flush + Concave Ears + 60fps Two-Way Morph */
     .island-shell {
-      margin-top: 14px;
+      margin-top: 0;
       width: 100%;
       display: flex;
       justify-content: center;
     }
     .interactive-card {
-      background: linear-gradient(180deg, rgba(19, 22, 35, 0.92), rgba(11, 13, 21, 0.97));
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 20px;
+      --ear-color: rgba(19, 22, 35, 0.94);
+      --ear-size: 18px;
+      background: linear-gradient(180deg, rgba(19, 22, 35, 0.94), rgba(11, 13, 21, 0.97));
+      border: none;
+      border-radius: 0 0 26px 26px;
       box-shadow: 0 22px 48px rgba(0, 0, 0, 0.8), 0 6px 16px rgba(0, 0, 0, 0.55);
       width: 454px;
-      max-width: 100%;
-      padding: 11px 14px 13px;
+      max-width: calc(100% - 36px);
+      padding: 9px 14px 13px;
       display: flex;
       flex-direction: column;
       gap: 9px;
       position: relative;
-      transition: width 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+      transform-origin: top center;
+      transition: width 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease, transform 0.26s cubic-bezier(0.16, 1, 0.3, 1), background 0.22s ease;
+    }
+    .interactive-card::before,
+    .interactive-card::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      width: var(--ear-size);
+      height: var(--ear-size);
+      pointer-events: none;
+    }
+    .interactive-card::before {
+      left: calc(var(--ear-size) * -1);
+      background: radial-gradient(circle at 0 100%, transparent var(--ear-size), var(--ear-color) calc(var(--ear-size) + 0.5px));
+    }
+    .interactive-card::after {
+      right: calc(var(--ear-size) * -1);
+      background: radial-gradient(circle at 100% 100%, transparent var(--ear-size), var(--ear-color) calc(var(--ear-size) + 0.5px));
     }
     .interactive-card.collapsed {
       opacity: 0;
-      transform: translateY(-16px) scale(0.94);
+      transform: scaleY(0.18) scaleX(0.56);
       pointer-events: none;
       position: absolute;
       visibility: hidden;
@@ -526,6 +615,8 @@
     .interactive-card.size-controls { width: 454px; }
     .interactive-card.size-music { width: 432px; }
     .interactive-card.size-lyrics { width: 484px; }
+    .interactive-card.size-lyrics-max { width: min(820px, calc(100% - 36px)); padding: 6px 8px 8px; }
+    .interactive-card.size-lyrics-max .card-topbar { display: none; }
     .interactive-card.size-tasks { width: 432px; }
     .interactive-card.size-kuliah { width: 468px; }
     .interactive-card.size-clip { width: 440px; }
@@ -673,8 +764,71 @@
     }
     .qs-chev:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
 
-    /* 3-Chip Mini Strip & 1-Line Power Mode Bar */
-    .mini-chips-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    /* 3-Chip Mini Strip + Theme Toggle Dot & 1-Line Power Mode Bar */
+    .mini-chips-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 6px; align-items: center; }
+    .theme-dot-btn {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border-radius: 99px;
+      background: #050506;
+      border: 2px solid rgba(255, 255, 255, 0.42);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      flex-shrink: 0;
+    }
+    .theme-dot-btn:hover {
+      border-color: rgba(255, 255, 255, 0.88);
+      background: #000000;
+      transform: scale(1.08);
+    }
+    .theme-dot-btn.mac-active {
+      background: linear-gradient(135deg, #1d4ed8, #38bdf8);
+      border: 2px solid rgba(255, 255, 255, 0.78);
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.55);
+    }
+    .theme-dot-btn.mac-active:hover { border-color: #ffffff; }
+
+    /* Mac Dynamic Island Pure-Black Theme */
+    .desktop-stage.mac-theme .sim-compact {
+      --ear-color: #000000;
+      background: #000000;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.92);
+      color: #ffffff;
+    }
+    .desktop-stage.mac-theme .sim-compact:hover {
+      background: #000000;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.96);
+    }
+    .desktop-stage.mac-theme .interactive-card {
+      --ear-color: #000000;
+      background: #000000;
+      border-radius: 0 0 28px 28px;
+      box-shadow: 0 24px 52px rgba(0, 0, 0, 0.96), 0 4px 16px rgba(0, 0, 0, 0.84);
+      color: #f5f5f7;
+    }
+    .desktop-stage.mac-theme .card-topbar { border-bottom-color: rgba(255, 255, 255, 0.08); }
+    .desktop-stage.mac-theme .tab-pills { background: #141416; }
+    .desktop-stage.mac-theme .t-btn { color: rgba(235, 235, 245, 0.56); }
+    .desktop-stage.mac-theme .t-btn:hover { background: #202024; color: #fff; }
+    .desktop-stage.mac-theme .t-btn.active { background: #2c2c2e; color: #fff; }
+    .desktop-stage.mac-theme .hdr-circle { background: #1c1c1e; color: #e5e5ea; }
+    .desktop-stage.mac-theme .hdr-circle:hover { background: #2c2c2e; color: #fff; }
+    .desktop-stage.mac-theme .qs-pill { background: #1c1c1e; }
+    .desktop-stage.mac-theme .qs-pill:hover { background: #27272a; }
+    .desktop-stage.mac-theme .qs-pill.active-blue { background: rgba(10, 132, 255, 0.28); }
+    .desktop-stage.mac-theme .qs-pill.active-amber { background: rgba(255, 159, 10, 0.26); }
+    .desktop-stage.mac-theme .qs-pill.active-red { background: rgba(255, 69, 58, 0.28); }
+    .desktop-stage.mac-theme .qs-pill.active-green { background: rgba(48, 209, 88, 0.24); }
+    .desktop-stage.mac-theme .mini-chip-btn { background: #1c1c1e; color: #e5e5ea; }
+    .desktop-stage.mac-theme .mini-chip-btn:hover { background: #2c2c2e; color: #fff; }
+    .desktop-stage.mac-theme .pwr-bar { background: #141416; }
+    .desktop-stage.mac-theme .power-pop { background: #141416; border-color: rgba(255, 255, 255, 0.1); }
+    .desktop-stage.mac-theme .flat-row { background: #141416; }
+    .desktop-stage.mac-theme .seg-bar { background: #141416; }
+    .desktop-stage.mac-theme .mode-btn { background: #1c1c1e; border-color: rgba(255, 255, 255, 0.08); }
+    .desktop-stage.mac-theme .notif-sec { border-top-color: rgba(255, 255, 255, 0.08); }
     .mini-chip-btn {
       background: rgba(255, 255, 255, 0.055);
       border: none;
@@ -902,29 +1056,66 @@
     .m-btn.play { width: 34px; height: 34px; background: #e2e8f0; color: #0b0d15; font-size: 13px; font-weight: 800; }
     .m-btn.play:hover { background: #fff; }
 
-    /* Synced Lyrics View */
+    /* Synced Lyrics View — ytm-rs Blurred Album Art Backdrop + Half-Screen Mode */
+    .lyrics-backdrop-sim {
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      padding: 10px 12px 9px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .lyrics-bg-layer {
+      position: absolute;
+      inset: -24px;
+      filter: blur(28px) saturate(1.45) brightness(0.62);
+      transform: scale(1.12);
+      z-index: 0;
+      pointer-events: none;
+      transition: background 0.35s ease;
+    }
+    .lyrics-bg-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(8, 10, 18, 0.50) 0%, rgba(8, 10, 18, 0.24) 45%, rgba(5, 6, 10, 0.64) 100%);
+      z-index: 1;
+      pointer-events: none;
+    }
+    .lyrics-fg {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
     .lyrics-scroll {
       height: 218px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;
       padding: 10px 4px; scroll-behavior: smooth;
     }
+    .interactive-card.size-lyrics-max .lyrics-scroll { height: 320px; }
     .lyric-line {
       background: transparent; border: none; border-left: 3px solid transparent;
       border-radius: 9px; padding: 5px 10px; text-align: left; cursor: pointer;
-      font-size: 13.5px; font-weight: 500; color: rgba(203, 213, 225, 0.45);
+      font-size: 13.5px; font-weight: 500; color: rgba(255, 255, 255, 0.58);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
       transition: all 0.2s ease;
     }
-    .lyric-line:hover { background: rgba(255, 255, 255, 0.06); color: rgba(226, 232, 240, 0.85); }
-    .lyric-line.past { color: rgba(203, 213, 225, 0.3); }
+    .lyric-line:hover { background: rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.92); }
+    .lyric-line.past { color: rgba(255, 255, 255, 0.38); }
     .lyric-line.active {
-      background: rgba(56, 189, 248, 0.16);
-      border-left-color: #38bdf8;
+      background: rgba(255, 255, 255, 0.16);
+      border-left-color: #ffffff;
       padding: 8px 12px;
       font-size: 17px; font-weight: 800; color: #fff;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
     }
+    .interactive-card.size-lyrics-max .lyric-line { font-size: 16.5px; padding: 7px 14px; }
+    .interactive-card.size-lyrics-max .lyric-line.active { font-size: 22px; padding: 10px 16px; }
     .lyrics-mini {
-      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
       padding-top: 7px; display: flex; flex-direction: column; gap: 5px;
     }
+    .lyr-sync-grp { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; }
+    .lyr-sync-grp .pill-sm { padding: 2px 6px; font-size: 10px; }
 
     /* ---- TASKS PANE ---- */
     .amber-banner {
@@ -1064,47 +1255,162 @@
     .ram-track { width: 100%; height: 10px; background: rgba(255, 255, 255, 0.06); border-radius: 99px; overflow: hidden; }
     .ram-bar { height: 100%; border-radius: 99px; }
 
-    /* Install Terminal Box */
+    /* Install & WM/VM Compatibility */
     .install-sec { text-align: center; margin-bottom: 84px; }
-    .install-tabs {
-      display: inline-flex; gap: 4px; background: rgba(255, 255, 255, 0.05);
-      padding: 4px; border-radius: 99px; margin-bottom: 16px;
+    .os-tabs {
+      display: inline-flex;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 5px;
+      border-radius: 99px;
+      margin: 0 auto 28px;
+      max-width: 100%;
     }
-    .inst-tab {
-      background: transparent; border: none; border-radius: 99px;
-      padding: 6px 14px; font-size: 12.5px; font-weight: 700; color: var(--mist); cursor: pointer;
+    .os-tab {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: transparent;
+      border: none;
+      border-radius: 99px;
+      padding: 10px 22px;
+      font-family: var(--font);
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--mist);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
     }
-    .inst-tab.active { background: rgba(23, 147, 209, 0.25); color: var(--cyan-bright); }
+    .os-tab:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+    .os-tab.active.arch {
+      background: linear-gradient(135deg, rgba(23, 147, 209, 0.34), rgba(56, 189, 248, 0.2));
+      color: #7dd3fc;
+      box-shadow: 0 0 18px rgba(23, 147, 209, 0.26);
+    }
+    .os-tab.active.win {
+      background: linear-gradient(135deg, rgba(0, 120, 212, 0.38), rgba(56, 189, 248, 0.22));
+      color: #dbeafe;
+      box-shadow: 0 0 18px rgba(0, 120, 212, 0.28);
+    }
+    .os-pane { display: none; animation: fadeIn 0.2s ease; }
+    .os-pane.active { display: block; }
+    .compat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      max-width: 960px;
+      margin: 0 auto 30px;
+      text-align: left;
+    }
+    .compat-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .compat-card.ok { border-color: rgba(74, 222, 128, 0.35); background: rgba(16, 185, 129, 0.06); }
+    .compat-card.warn { border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.055); }
+    .compat-card.no { border-color: rgba(248, 113, 113, 0.32); background: rgba(239, 68, 68, 0.055); }
+    .compat-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      font-family: var(--mono);
+    }
+    .compat-card.ok .compat-badge { color: #86efac; }
+    .compat-card.warn .compat-badge { color: #fcd34d; }
+    .compat-card.no .compat-badge { color: #fca5a5; }
+    .compat-card h3 { font-size: 15.5px; font-weight: 800; color: #f8fafc; }
+    .compat-card p { font-size: 13px; color: var(--mist); line-height: 1.5; }
+    .compat-card code {
+      font-family: var(--mono); font-size: 11.5px; color: #7dd3fc;
+      background: rgba(23, 147, 209, 0.14); padding: 1px 5px; border-radius: 5px;
+    }
+
+    .install-steps {
+      max-width: 860px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-align: left;
+    }
+    .step-card {
+      background: rgba(12, 16, 28, 0.88);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .step-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .step-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 99px;
+      background: linear-gradient(135deg, #1793d1, #38bdf8);
+      color: #fff;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .step-head h3 { font-size: 15px; font-weight: 700; color: #f8fafc; }
+    .step-note { font-size: 12.5px; color: var(--mist); line-height: 1.5; }
+    .step-note code {
+      font-family: var(--mono); font-size: 11.5px; color: #7dd3fc;
+      background: rgba(23, 147, 209, 0.12); padding: 1px 5px; border-radius: 5px;
+    }
     .term-box {
       background: #05070e;
-      border: 1px solid rgba(56, 189, 248, 0.26);
-      border-radius: 14px;
-      padding: 16px 20px;
-      max-width: 780px;
-      margin: 0 auto;
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      border-radius: 12px;
+      padding: 12px 14px;
+      width: 100%;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.62);
+      gap: 12px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
     }
     .term-cmd {
       font-family: var(--mono);
-      font-size: 13px;
+      font-size: 12.5px;
       color: var(--cyan-bright);
       text-align: left;
       overflow-x: auto;
       white-space: nowrap;
       padding-bottom: 2px;
+      flex: 1;
+      min-width: 0;
+      -webkit-overflow-scrolling: touch;
     }
     .term-copy {
       background: rgba(23, 147, 209, 0.22);
       border: 1px solid rgba(56, 189, 248, 0.42);
       color: #fff;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 700;
-      padding: 7px 14px;
-      border-radius: 9px;
+      padding: 6px 13px;
+      border-radius: 8px;
       cursor: pointer;
       flex-shrink: 0;
       transition: all 0.15s;
@@ -1155,16 +1461,136 @@
     }
 
     @media (max-width: 760px) {
-      .bar { padding: 12px 16px; }
+      .wrap { padding: 0 16px; }
+      .bar { padding: 10px 14px; gap: 10px; }
+      .brand { font-size: 16px; gap: 7px; }
+      .brand svg { width: 22px; height: 22px; }
+      .brand-ver { font-size: 9.5px; padding: 1px 6px; }
       .mascot-notch { display: none; }
-      .nav-links { gap: 14px; }
-      .nav-links a:not(:last-child) { display: none; }
-      .qs-grid { grid-template-columns: 1fr; }
+      .nav-links { gap: 10px; }
+      .nav-links a { display: none; }
+      .nav-links a.gh-link { display: inline-flex; font-size: 12.5px; white-space: nowrap; }
+
+      .hero { padding: 44px 0 24px; }
+      .hero-badge { font-size: 11.5px; padding: 5px 12px; margin-bottom: 16px; }
+      .hero h1 { font-size: clamp(32px, 9.2vw, 48px); line-height: 1.04; }
+      .hero .lede { font-size: 15px; line-height: 1.56; margin-top: 16px; }
+      .cta { margin-top: 24px; }
+      .cta-row { width: 100%; flex-direction: column; gap: 10px; }
+      .btn-download, .btn-win, .btn-ghost { width: 100%; justify-content: center; font-size: 14px; padding: 12px 18px; }
+      .win-dl-card { padding: 16px; }
+      .win-dl-actions { width: 100%; flex-direction: column; align-items: stretch; }
+      .win-dl-btn { justify-content: center; width: 100%; }
+      .cta-sub { font-size: 11px; line-height: 1.45; }
+
+      .mockup-container { padding: 20px 0 54px; }
+      .mockup-frame { border-radius: 18px; }
+      .frame-bar { flex-direction: column; align-items: stretch; padding: 10px 12px; gap: 8px; }
+      .frame-left { flex-wrap: wrap; gap: 8px; }
+      .frame-hint { font-size: 10.5px; line-height: 1.4; }
+      .sim-triggers { gap: 5px; }
+      .sim-trig-btn { font-size: 10.5px; padding: 5px 9px; flex: 1 1 auto; text-align: center; }
+
+      .desktop-stage { min-height: 450px; padding: 0 8px 34px; overflow-x: hidden; }
+      .sim-compact {
+        --ear-size: 11px;
+        min-width: 0;
+        width: min(262px, calc(100% - 26px));
+        padding: 5px 10px;
+        gap: 6px;
+        border-radius: 0 0 16px 16px;
+      }
+      .sim-compact.notif-mode {
+        min-width: 0;
+        width: calc(100% - 24px);
+      }
+      .sc-date { display: none; }
+      .sc-dot { display: none; }
+      .sc-clock { font-size: 11.5px; }
+      .sc-bat { font-size: 10.5px; }
+
+      .interactive-card,
+      .interactive-card.size-controls,
+      .interactive-card.size-music,
+      .interactive-card.size-lyrics,
+      .interactive-card.size-tasks,
+      .interactive-card.size-kuliah,
+      .interactive-card.size-clip {
+        --ear-size: 11px;
+        width: calc(100% - 24px);
+        max-width: calc(100% - 24px);
+        padding: 8px 10px 11px;
+        border-radius: 0 0 20px 20px;
+      }
+      .interactive-card.size-lyrics-max {
+        width: calc(100% - 14px);
+        max-width: calc(100% - 14px);
+      }
+      .card-topbar { gap: 6px; }
+      .tab-pills {
+        flex: 1;
+        min-width: 0;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+      }
+      .tab-pills::-webkit-scrollbar { display: none; }
+      .t-btn { font-size: 10px; padding: 4px 7px; }
+      .qs-grid { grid-template-columns: 1fr; gap: 6px; }
+      .mini-chips-row { gap: 4px; }
+      .mini-chip-btn { font-size: 9.5px; padding: 5px 5px; }
+      .ctrl-clock { font-size: 18px; }
+      .stat-chips { flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+      .s-chip { font-size: 9.5px; padding: 2px 6px; }
+      .day-pills { grid-template-columns: repeat(3, 1fr); }
       .qr-share-box { flex-direction: column; text-align: center; }
       .qr-chip { align-self: center; }
-      .light-section { padding: 26px 18px; }
-      .term-box { flex-direction: column; align-items: stretch; }
-      .term-copy { width: 100%; }
+      .mode-grid { grid-template-columns: 1fr; }
+      .seg-bar { grid-template-columns: repeat(2, 1fr); }
+
+      .sec-title { font-size: clamp(24px, 6.8vw, 34px); }
+      .sec-lede { font-size: 14.5px; margin: 10px auto 28px; }
+      .features-grid { grid-template-columns: 1fr; gap: 12px; margin-bottom: 56px; }
+      .f-card { padding: 18px; border-radius: 16px; }
+      .f-card h3 { font-size: 16px; }
+      .f-card p { font-size: 13.5px; }
+
+      .light-section { padding: 24px 16px; margin-bottom: 56px; border-radius: 18px; }
+      .specs-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 20px; }
+      .spec-item { padding: 14px 10px; }
+      .spec-val { font-size: 22px; }
+      .spec-label { font-size: 11.5px; }
+      .ram-compare { padding: 14px; }
+      .ram-meta { flex-wrap: wrap; gap: 4px; font-size: 12px; }
+
+      .install-sec { margin-bottom: 56px; }
+      .os-tabs { width: 100%; display: grid; grid-template-columns: 1fr 1fr; border-radius: 14px; padding: 4px; margin-bottom: 18px; }
+      .os-tab { padding: 9px 10px; font-size: 12.5px; border-radius: 10px; }
+      .compat-grid { grid-template-columns: 1fr; gap: 10px; margin-bottom: 20px; }
+      .compat-card { padding: 14px 15px; }
+      .step-card { padding: 14px; }
+      .step-head h3 { font-size: 14px; }
+      .term-box { flex-direction: column; align-items: stretch; gap: 8px; padding: 11px 12px; }
+      .term-cmd { font-size: 11.5px; }
+      .term-copy { width: 100%; padding: 8px; }
+
+      .faq-list { margin-bottom: 56px; }
+      details { padding: 13px 15px; }
+      summary { font-size: 14px; }
+      details p { font-size: 13.5px; }
+      footer { padding: 28px 0; font-size: 12.5px; }
+    }
+
+    @media (max-width: 480px) {
+      .music-row { gap: 10px; }
+      .album-box { width: 78px; height: 78px; border-radius: 11px; }
+      .m-title { font-size: 13px; }
+      .m-artist { font-size: 10.5px; }
+      .lyrics-mini > div { flex-wrap: wrap; justify-content: center; gap: 8px; }
+      .lyrics-scroll { height: 195px; }
+      .interactive-card.size-lyrics-max .lyrics-scroll { height: 265px; }
+      .interactive-card.size-lyrics-max .lyric-line.active { font-size: 19px; }
+      .pwr-bar .pwr-btn { font-size: 9.5px; padding: 4px 4px; }
+      .specs-grid { grid-template-columns: repeat(2, 1fr); }
     }
   </style>
 </head>
@@ -1198,7 +1624,7 @@
       <a href="#light" data-i18n="navPerf">Performa</a>
       <a href="#install" data-i18n="navInstall">Pasang</a>
       <a href="#faq" data-i18n="navFaq">FAQ</a>
-      <a href="https://github.com/WaLMaN-s/arch-island/tree/feat/native-gtk" target="_blank" rel="noopener" style="color: var(--cyan-bright);">GitHub ↗</a>
+      <a href="https://github.com/WaLMaN-s/arch-island/tree/feat/native-gtk" target="_blank" rel="noopener" class="gh-link" style="color: var(--cyan-bright);">GitHub ↗</a>
       <div class="lang-switch" role="group" aria-label="Language switcher">
         <button class="lang-btn active" id="lang-id" onclick="setLang('id')">ID</button>
         <button class="lang-btn" id="lang-en" onclick="setLang('en')">EN</button>
@@ -1217,7 +1643,7 @@
       <h1 data-i18n-html="heroH1">Tepi atas layarmu, <span class="gradient-text">hidup &amp; native.</span></h1>
 
       <p class="lede" data-i18n-html="heroLede">
-        <b>Arch-dinamic</b> kini hadir dalam arsitektur <b>Native Rust + GTK4 + Cairo</b> super ringan untuk Arch Linux &amp; i3wm. Lengkap dengan Quick Settings gaya Fedora, <b>Audio Switcher</b>, <b>Night Light, Caffeine &amp; Auto-DND</b>, <b>Power Mode</b>, <b>Capture (Screenshot + Rekam MP4)</b>, <b>Share/Scan QR Wi-Fi</b>, <b>Musik + Synced Lyrics</b>, <b>Tasks</b>, <b>Kuliah</b>, hingga tab <b>📋 Clip</b>.
+        <b>Arch-dinamic</b> kini hadir dalam arsitektur <b>Native Rust + GTK4 + Cairo</b> super ringan untuk Arch Linux &amp; i3wm. Menempel rata di atas layar gaya <b>NotchNook</b> dengan concave ears, dual tema <b>Arch Glass &amp; Mac Dynamic Island</b>, Quick Settings gaya Fedora, <b>Audio Switcher</b>, <b>Night Light, Caffeine &amp; Auto-DND</b>, <b>Power Mode</b>, <b>Rekam Layar MP4</b>, <b>Share/Scan QR Wi-Fi</b>, <b>Musik + Synced Lyrics</b>, <b>Tasks</b>, <b>Kuliah</b>, hingga tab <b>📋 Clip</b>.
       </p>
 
       <div class="cta">
@@ -1226,11 +1652,15 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             <span data-i18n="ctaDownload">Download Native GTK4 di GitHub</span>
           </a>
+          <a href="https://github.com/WaLMaN-s/arch-island/releases/download/windows-latest/arch-island-setup.exe" class="btn-win">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 3.5l8.8-1.2v8.4H2V3.5zm9.9-1.4L22 .6v10.1H11.9V2.1zM2 11.8h8.8v8.4L2 19v-7.2zm9.9 0H22V22l-10.1-1.5v-8.7z"/></svg>
+            <span data-i18n="ctaDownloadWin">Download Windows (.exe)</span>
+          </a>
           <a href="#preview" class="btn-ghost">
             <span data-i18n="ctaSim">▶ Coba Simulator Interaktif</span>
           </a>
         </div>
-        <span class="cta-sub" data-i18n="ctaSub">Gratis • Open Source (MIT) • 94% Lebih Hemat RAM dari WebKit/Electron</span>
+        <span class="cta-sub" data-i18n="ctaSub">Gratis • Open Source (MIT) • Arch Linux (Native GTK4) &amp; Windows 10/11 (Tauri v2)</span>
       </div>
     </section>
 
@@ -1244,9 +1674,10 @@
               <span class="f-dot y"></span>
               <span class="f-dot g"></span>
             </div>
-            <span class="frame-hint" data-i18n="frameHint">arch-island native simulator • Coba panah ←/→, tombol P, Night Light, Power Mode, Audio ▾, Capture, &amp; tab Clip!</span>
+            <span class="frame-hint" data-i18n="frameHint">arch-island native simulator • Coba panah ←/→, tombol P, tema Mac (●), Night Light, Power Mode, Rekam Layar, &amp; tab Clip!</span>
           </div>
           <div class="sim-triggers">
+            <button class="sim-trig-btn" id="btn-sim-theme" onclick="toggleMacTheme()">● Mac Black</button>
             <button class="sim-trig-btn" onclick="triggerWaNotif()" data-i18n="btnSimWa">💬 Simulasi Notif WA</button>
             <button class="sim-trig-btn" id="btn-sim-proj" onclick="toggleSimProjector()">📽 Colok Proyektor</button>
             <button class="sim-trig-btn" id="btn-sim-mode" onclick="toggleIslandExpand()">↕ Compact / Expand</button>
@@ -1254,7 +1685,6 @@
         </div>
 
         <div class="desktop-stage" id="desktop-stage">
-          <div class="shutter-flash" id="shutter-flash"></div>
           <!-- Compact Top Notch -->
           <div class="sim-compact" id="sim-compact" onclick="onCompactClick(event)">
             <div class="sc-left" id="sc-left-slot">
@@ -1358,16 +1788,16 @@
                       <button class="qs-chev" onclick="openCtrlSub('bt')" title="Perangkat Bluetooth">›</button>
                     </div>
 
-                    <!-- Capture Pill (Screenshot + Rekam Layar) -->
+                    <!-- Screen Recorder Pill (Rekam Layar) -->
                     <div class="qs-pill" id="pill-rec">
                       <button class="qs-main" onclick="onRecMainClick()">
-                        <span class="qs-icon" id="rec-ico">📷</span>
+                        <span class="qs-icon" id="rec-ico">⏺</span>
                         <div class="qs-txt">
-                          <div class="qs-title" id="rec-title">Capture</div>
-                          <div class="qs-sub" id="rec-sub">Screenshot &amp; Rekam</div>
+                          <div class="qs-title" id="rec-title">Rekam Layar</div>
+                          <div class="qs-sub" id="rec-sub">Siap merekam</div>
                         </div>
                       </button>
-                      <button class="qs-chev" onclick="openCtrlSub('recorder')" title="Buka Capture (Screenshot &amp; Rekam Layar)">›</button>
+                      <button class="qs-chev" onclick="openCtrlSub('recorder')" data-i18n-title="recTip" title="Pengaturan Rekam Layar">›</button>
                     </div>
 
                     <!-- Mode Pesawat Pill -->
@@ -1382,11 +1812,12 @@
                     </div>
                   </div>
 
-                  <!-- 3-Chip Mini Strip: Night Light | Caffeine | DND -->
+                  <!-- 3-Chip Mini Strip + Theme Toggle Dot beside DND -->
                   <div class="mini-chips-row">
                     <button class="mini-chip-btn" id="chip-night" onclick="toggleNightLight()" data-i18n-title="nlTip" title="Filter layar hangat agar mata tidak lelah di malam hari">🌙 Night Light</button>
                     <button class="mini-chip-btn" id="chip-caf" onclick="toggleCaffeine()" data-i18n-title="cafTip" title="Tahan layar agar tidak sleep/mati otomatis">☕ Caffeine</button>
                     <button class="mini-chip-btn" id="chip-dnd" onclick="toggleDnd()" data-i18n-title="dndTip" title="Senyapkan popup notifikasi (riwayat tetap tersimpan)">🔕 DND</button>
+                    <button class="theme-dot-btn" id="btn-theme-dot" onclick="toggleMacTheme()" data-i18n-title="themeMacTip" title="Ganti tema ke Mac Dynamic Island (hitam)" aria-label="Toggle theme"></button>
                   </div>
 
                   <!-- 1-Line Power Mode Segmented Bar (powerprofilesctl) -->
@@ -1510,36 +1941,16 @@
                   <div class="flat-list" style="max-height:210px;" id="audio-list"></div>
                 </div>
 
-                <!-- Subpage: UNIFIED CAPTURE (SCREENSHOT + REKAM LAYAR) -->
+                <!-- Subpage: REKAM LAYAR (SCREEN RECORDER) -->
                 <div id="cs-recorder" class="subpage">
                   <div class="sub-hdr">
                     <button class="pill-sm" onclick="openCtrlSub('main')" data-i18n="backBtn">← Kembali</button>
-                    <div class="seg-bar" style="flex:1;grid-template-columns:1fr 1fr;">
-                      <button class="seg-btn active" id="cap-tab-ss" onclick="setCaptureTab('ss')">📷 Screenshot</button>
-                      <button class="seg-btn" id="cap-tab-rec" onclick="setCaptureTab('rec')" data-i18n="capTabRec">⏺ Rekam</button>
-                    </div>
-                    <button class="pill-sm" onclick="openCaptureFolder()" data-i18n-title="capFolderTip" title="Buka Folder Hasil">📂</button>
+                    <span class="sub-title" data-i18n="recSubTitle">⏺ Rekam Layar</span>
+                    <span style="flex:1;"></span>
+                    <button class="pill-sm" onclick="openRecFolder()" data-i18n-title="recOpenDirTip" title="Buka Folder Rekaman">📂</button>
                   </div>
 
-                  <!-- Capture Tab 1: Quick Screenshot -->
-                  <div id="cap-pane-ss" style="display:flex;flex-direction:column;gap:8px;">
-                    <div class="flat-sub" id="ss-status" data-i18n="ssHint">Otomatis disalin ke clipboard (Ctrl+V) &amp; disimpan PNG</div>
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                      <span class="sec-cap" data-i18n="ssDelayCap">Jeda Timer:</span>
-                      <div style="display:flex;gap:4px;">
-                        <button class="pill-sm active" id="ss-d0" onclick="setSsDelay(0)" data-i18n="ssDelay0">⚡ Langsung</button>
-                        <button class="pill-sm" id="ss-d3" onclick="setSsDelay(3)" data-i18n="ssDelay3">⏱ 3 Detik</button>
-                      </div>
-                    </div>
-                    <div class="mode-grid">
-                      <button class="mode-btn active" onclick="takeSimScreenshot(true)" data-i18n="ssBtnArea">✂ Screenshot Area</button>
-                      <button class="mode-btn" onclick="takeSimScreenshot(false)" data-i18n="ssBtnFull">🖥 Layar Penuh</button>
-                    </div>
-                    <button class="pill-sm" onclick="openCaptureFolder(true)" data-i18n="ssOpenDir">📂 Buka ~/Pictures/Screenshots</button>
-                  </div>
-
-                  <!-- Capture Tab 2: Screen Recorder -->
-                  <div id="cap-pane-rec" style="display:none;flex-direction:column;gap:8px;">
+                  <div style="display:flex;flex-direction:column;gap:8px;">
                     <div class="flat-row" style="background:rgba(255,255,255,0.035);">
                       <div>
                         <div class="sec-cap" data-i18n="recFolderCap">Folder Simpan</div>
@@ -1624,25 +2035,37 @@
                   </div>
                 </div>
 
-                <!-- Synced Lyrics View (opens when Album Art is clicked!) -->
-                <div id="ms-lyrics" style="display:none;flex-direction:column;gap:7px;">
-                  <div class="sub-hdr">
-                    <button class="pill-sm" onclick="toggleLyrics(false)" data-i18n="backBtn">← Kembali</button>
-                    <div style="flex:1;min-width:0;">
-                      <div class="flat-title" id="lyr-song" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Midnight City • M83</div>
-                      <div class="flat-sub" data-i18n="lyricsSub">🎤 Real-time Synced • Klik baris untuk loncat</div>
+                <!-- Synced Lyrics View (ytm-rs blurred album-art backdrop + half-screen expand!) -->
+                <div id="ms-lyrics" class="lyrics-backdrop-sim" style="display:none;">
+                  <div class="lyrics-bg-layer" id="lyrics-bg-layer"></div>
+                  <div class="lyrics-bg-scrim"></div>
+                  <div class="lyrics-fg">
+                    <div class="sub-hdr">
+                      <button class="pill-sm" onclick="onLyricsBack()" data-i18n="backBtn">← Kembali</button>
+                      <div style="flex:1;min-width:0;">
+                        <div class="flat-title" id="lyr-song" style="color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Midnight City • M83</div>
+                        <div class="flat-sub" style="color:rgba(255,255,255,0.78);" data-i18n="lyricsSub">🎤 Real-time Synced • Klik baris untuk loncat</div>
+                      </div>
+                      <button class="pill-sm" id="btn-lyr-max" onclick="toggleLyricsMax()" data-i18n-title="lyrMaxTip" title="Perbesar lirik setengah layar">⛶</button>
+                      <button class="pill-sm active" onclick="focusSpotifyToast()">↗ Spotify</button>
                     </div>
-                    <button class="pill-sm active" onclick="focusSpotifyToast()">↗ Spotify</button>
-                  </div>
-                  <div class="lyrics-scroll" id="lyrics-list"></div>
-                  <div class="lyrics-mini">
-                    <input type="range" min="0" max="100" value="24" class="sl-range" id="lyr-seek" oninput="seekMusic(this.value)" />
-                    <div style="display:flex;align-items:center;justify-content:space-between;">
-                      <span class="flat-sub" id="lyr-time" style="font-family:var(--mono);">0:58 / 4:03</span>
-                      <div style="display:flex;gap:8px;align-items:center;">
-                        <button class="m-btn" onclick="stepTrack(-1)">⏮</button>
-                        <button class="m-btn play" id="lyr-play-btn" onclick="togglePlay()">⏸</button>
-                        <button class="m-btn" onclick="stepTrack(1)">⏭</button>
+                    <div class="lyrics-scroll" id="lyrics-list"></div>
+                    <div class="lyrics-mini">
+                      <input type="range" min="0" max="100" value="24" class="sl-range" id="lyr-seek" oninput="seekMusic(this.value)" />
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                        <div style="display:flex;align-items:center;min-width:0;">
+                          <span class="flat-sub" id="lyr-time" style="color:rgba(255,255,255,0.82);font-family:var(--mono);">0:58 / 4:03</span>
+                          <span class="lyr-sync-grp">
+                            <button class="pill-sm" onclick="nudgeLyricsOffset(-0.5)" data-i18n-title="lyrDelayTip" title="Mundurkan lirik 0.5s (jika kecepatan)">−</button>
+                            <button class="pill-sm" id="lyr-offset-lbl" onclick="resetLyricsOffset()" data-i18n-title="lyrResetTip" title="Reset offset sinkronisasi ke 0.0s">0.0s</button>
+                            <button class="pill-sm" onclick="nudgeLyricsOffset(0.5)" data-i18n-title="lyrAdvTip" title="Majukan lirik 0.5s (jika telat)">+</button>
+                          </span>
+                        </div>
+                        <div style="display:flex;gap:8px;align-items:center;">
+                          <button class="m-btn" onclick="stepTrack(-1)">⏮</button>
+                          <button class="m-btn play" id="lyr-play-btn" onclick="togglePlay()">⏸</button>
+                          <button class="m-btn" onclick="stepTrack(1)">⏭</button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1726,9 +2149,9 @@
         </div>
 
         <div class="f-card">
-          <div class="f-icon">📷</div>
-          <h3 data-i18n="f3Title">Capture Terpadu: Screenshot &amp; Rekam Layar</h3>
-          <p data-i18n-html="f3Desc">Satu menu 2-tab untuk <b>Screenshot Cepat</b> (Area <code>maim -s</code> &amp; Layar Penuh, timer 3 detik, otomatis masuk clipboard <code>Ctrl+V</code> + simpan PNG) dan <b>Rekam Layar H.264 MP4</b> (pilih folder simpan, audio Sistem/Mic/Semua, 30/60 FPS, timer merah live).</p>
+          <div class="f-icon">⏺️</div>
+          <h3 data-i18n="f3Title">Rekam Layar H.264 MP4</h3>
+          <p data-i18n-html="f3Desc">Menu ringkas fokus pada <b>Rekam Layar MP4</b> (Layar Penuh maupun Area Pilihan): pilih folder simpan sebelum rekam, sumber audio (<b>Tanpa / Sistem / Mic / Semua</b>), <b>30/60 FPS</b>, <b>Auto-DND</b>, dan timer merah live di notch.</p>
         </div>
 
         <div class="f-card">
@@ -1751,8 +2174,8 @@
 
         <div class="f-card">
           <div class="f-icon">🎵</div>
-          <h3 data-i18n="f7Title">MPRIS &amp; Synced Lyrics di Album Art</h3>
-          <p data-i18n-html="f7Desc">Cover album <code>104×104</code> center-crop interaktif: hover memunculkan overlay <b>🎤 Lirik</b>, klik langsung meluas menampilkan lirik sinkron (<code>lrclib.net</code>) auto-scroll yang tiap barisnya bisa diklik untuk seek.</p>
+          <h3 data-i18n="f7Title">MPRIS &amp; Lirik Blur ala ytm-rs + Setengah Layar</h3>
+          <p data-i18n-html="f7Desc">Klik cover album <code>104×104</code> untuk membuka lirik berlatar <b>blur album art ala ytm-rs</b>, tombol <b><code>⛶</code> setengah layar</b> (menyembunyikan menu atas dengan <b>← Kembali</b> tetap aktif), sinkronisasi <b>220ms + durasi LRCLIB</b>, dan kontrol offset <b><code>− / +</code> 0.5s</b>.</p>
         </div>
 
         <div class="f-card">
@@ -1763,8 +2186,8 @@
 
         <div class="f-card">
           <div class="f-icon">⚡</div>
-          <h3 data-i18n="f9Title">Native Rust + GTK4 + Cairo</h3>
-          <p data-i18n-html="f9Desc">Tanpa WebKitGTK maupun Electron. Menggunakan <code>GSK_RENDERER=cairo</code>, auto-fit lebar &amp; tinggi dinamis di setiap tab/subpage, single-instance lock, dan autostart i3wm mulus begitu laptop menyala.</p>
+          <h3 data-i18n="f9Title">NotchNook Top-Flush &amp; Dual Theme</h3>
+          <p data-i18n-html="f9Desc">Menempel rata di atas layar (<code>y = 0</code>) dengan sudut <b>concave ears Cairo</b>, compact notch ramping, &amp; morph buka/kecil <b>60 FPS</b>. Klik tombol bulat di samping DND untuk beralih antara <b>Arch Glass</b> dan <b>Mac Dynamic Island (hitam)</b>.</p>
         </div>
       </div>
     </section>
@@ -1811,27 +2234,129 @@
       </div>
     </section>
 
-    <!-- INSTALL SECTION -->
+    <!-- INSTALL & COMPATIBILITY SECTION (SPLIT TABS: ARCH LINUX | WINDOWS) -->
     <section id="install" class="wrap install-sec">
-      <h2 class="sec-title" data-i18n="instTitle">Pasang di Arch Linux Anda</h2>
-      <p class="sec-lede" data-i18n-html="instLede">Kompilasi native GTK4, pasang otomatis ke <code>~/.local/bin/arch-island</code>, dan langsung jalan di i3wm.</p>
+      <h2 class="sec-title" data-i18n="instTitle">Pasang Arch-dinamic</h2>
+      <p class="sec-lede" data-i18n="instLede">Pilih sistem operasimu di bawah — Arch Linux + i3wm (Native GTK4) atau Windows 10/11 (Tauri v2 Preview).</p>
 
-      <div class="install-tabs">
-        <button class="inst-tab active" onclick="setInstallTab('native', this)" data-i18n="instTab1">⚡ Install Native GTK4 (Rekomendasi)</button>
-        <button class="inst-tab" onclick="setInstallTab('deps', this)" data-i18n="instTab2">📦 Dependensi Pacman</button>
-        <button class="inst-tab" onclick="setInstallTab('i3', this)" data-i18n="instTab3">🪟 Autostart i3wm</button>
+      <div class="os-tabs" role="tablist" aria-label="Operating system install tabs">
+        <button class="os-tab arch active" id="os-tab-arch" role="tab" aria-selected="true" onclick="switchInstallOs('arch')" data-i18n="osTabArch">🐧 Arch Linux (i3wm)</button>
+        <button class="os-tab win" id="os-tab-win" role="tab" aria-selected="false" onclick="switchInstallOs('win')" data-i18n="osTabWin">🪟 Windows 10/11</button>
       </div>
 
-      <div class="term-box">
-        <div class="term-cmd" id="install-cmd">git clone -b feat/native-gtk https://github.com/WaLMaN-s/arch-island.git && cd arch-island && ./scripts/update-native.sh</div>
-        <button class="term-copy" id="btn-copy-cmd" onclick="copyCmd()" data-i18n="copyBtn">Salin</button>
+      <!-- TAB 1: ARCH LINUX (i3wm) -->
+      <div class="os-pane active" id="os-pane-arch" role="tabpanel">
+        <div class="compat-grid">
+          <div class="compat-card ok">
+            <span class="compat-badge" data-i18n="cmpOkBadge">✓ Didukung Penuh</span>
+            <h3 data-i18n="cmpOkTitle">Arch Linux + i3wm (X11)</h3>
+            <p data-i18n-html="cmpOkDesc">Dibuat khusus untuk <b>i3wm</b> (posisi notch <code>y = 0</code>, auto-resize, fokus jendela click-to-tab via <code>i3-msg</code>, serta reset screensaver &amp; <code>xrandr</code> X11). Cocok juga di EndeavourOS, CachyOS, &amp; Garuda dengan i3wm.</p>
+          </div>
+
+          <div class="compat-card warn">
+            <span class="compat-badge" data-i18n="cmpWarnBadge">⚠ Sebagian / Uji Coba</span>
+            <h3 data-i18n="cmpWarnTitle">VM (VirtualBox/QEMU) &amp; WM X11 Lain</h3>
+            <p data-i18n-html="cmpWarnDesc">Bisa dicoba di <b>Virtual Machine</b> selama memakai sesi <b>X11 + i3wm</b>, tapi fitur hardware (Bluetooth, kecerahan, kamera QR, Sleep) mungkin tidak aktif di VM. Di WM X11 lain (bspwm/Openbox/AwesomeWM), penempatan otomatis <code>i3-msg</code> tidak berjalan.</p>
+          </div>
+
+          <div class="compat-card no">
+            <span class="compat-badge" data-i18n="cmpNoBadge">✕ Belum Didukung</span>
+            <h3 data-i18n="cmpNoTitle">Wayland (Hyprland / Sway / GNOME)</h3>
+            <p data-i18n-html="cmpNoDesc">Saat ini mengandalkan <b>X11 + XCB + <code>i3-msg</code> + <code>xrandr</code></b>, sehingga belum berjalan native di compositor Wayland maupun Desktop Environment seperti GNOME/KDE Wayland.</p>
+          </div>
+        </div>
+
+        <div class="install-steps">
+          <div class="step-card">
+            <div class="step-head">
+              <span class="step-num">1</span>
+              <h3 data-i18n="step1Title">Install Dependensi Pacman (Wajib + Fitur Lengkap)</h3>
+            </div>
+            <div class="term-box">
+              <div class="term-cmd" id="cmd-step-1">sudo pacman -S --needed base-devel rust cargo gtk4 pkgconf libxcb xcb-util-wm networkmanager bluez-utils power-profiles-daemon brightnessctl playerctl dunst xorg-xrandr qrencode ffmpeg maim slop xclip</div>
+              <button class="term-copy" onclick="copyStep('cmd-step-1', this)" data-i18n="copyBtn">Salin</button>
+            </div>
+            <p class="step-note" data-i18n-html="step1Note">Catatan: <code>base-devel</code>, <code>pkgconf</code>, <code>libxcb</code>, &amp; <code>xcb-util-wm</code> wajib untuk compile helper X11/XCB. Untuk Power Mode aktif, jalankan juga <code>sudo systemctl enable --now power-profiles-daemon</code>. Untuk Lock Screen di i3wm, pastikan <code>xss-lock</code> &amp; <code>i3lock</code> terpasang.</p>
+          </div>
+
+          <div class="step-card">
+            <div class="step-head">
+              <span class="step-num">2</span>
+              <h3 data-i18n="step2Title">Clone Repo, Build Native GTK4 &amp; Jalankan</h3>
+            </div>
+            <div class="term-box">
+              <div class="term-cmd" id="cmd-step-2">git clone -b feat/native-gtk https://github.com/WaLMaN-s/arch-island.git && cd arch-island && ./scripts/update-native.sh</div>
+              <button class="term-copy" onclick="copyStep('cmd-step-2', this)" data-i18n="copyBtn">Salin</button>
+            </div>
+            <p class="step-note" data-i18n-html="step2Note">Skrip <code>update-native.sh</code> otomatis mem-build binary release Rust (~3,7 MB), menyalin ke <code>~/.local/bin/arch-island</code>, dan langsung menjalankannya di i3wm.</p>
+          </div>
+
+          <div class="step-card">
+            <div class="step-head">
+              <span class="step-num">3</span>
+              <h3 data-i18n="step3Title">Tambahkan Autostart di ~/.config/i3/config</h3>
+            </div>
+            <div class="term-box">
+              <div class="term-cmd" id="cmd-step-3">exec_always --no-startup-id "pgrep -x arch-island >/dev/null || ~/.local/bin/arch-island"</div>
+              <button class="term-copy" onclick="copyStep('cmd-step-3', this)" data-i18n="copyBtn">Salin</button>
+            </div>
+            <p class="step-note" data-i18n-html="step3Note">Tempel di bagian bawah <code>~/.config/i3/config</code>, lalu tekan <code>Mod+Shift+R</code> untuk reload i3wm. Proteksi <i>single-instance lock</i> menjamin aplikasi tidak pernah jalan dobel.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: WINDOWS 10/11 (TAURI v2) -->
+      <div class="os-pane" id="os-pane-win" role="tabpanel">
+        <div class="win-dl-card">
+          <div class="win-dl-info">
+            <span class="win-dl-badge" data-i18n="winBadge">🪟 Windows 10/11 • Preview (feat/windows)</span>
+            <h3 data-i18n="winTitle">Download Langsung Island untuk Windows (.exe)</h3>
+            <p data-i18n-html="winDesc">Versi installer <b>tanpa izin Admin/UAC</b> (otomatis ada ceklis <code>Run Island</code> di Finish + tombol <code>🚀 Auto</code> di notch). Jika muncul biru <b>Windows SmartScreen</b>, klik <b>More info → Run anyway</b>.</p>
+          </div>
+          <div class="win-dl-actions">
+            <a href="https://github.com/WaLMaN-s/arch-island/releases/download/windows-latest/arch-island-setup.exe" class="win-dl-btn primary" data-i18n="winBtnSetup">⬇ Installer (.exe)</a>
+            <a href="https://github.com/WaLMaN-s/arch-island/releases/download/windows-latest/arch-island-windows.exe" class="win-dl-btn sub" data-i18n="winBtnPortable">⬇ Portable (.exe)</a>
+            <a href="https://github.com/WaLMaN-s/arch-island/releases/download/windows-latest/arch-island-windows.msi" class="win-dl-btn sub" data-i18n="winBtnMsi">⬇ MSI</a>
+            <a href="https://github.com/WaLMaN-s/arch-island/blob/feat/windows/windows-tauri/INSTALL_WINDOWS.md" target="_blank" rel="noopener" class="win-dl-btn sub" data-i18n="winBtnGuide">📖 Panduan</a>
+          </div>
+        </div>
+
+        <div class="install-steps">
+          <div class="step-card">
+            <div class="step-head">
+              <span class="step-num">1</span>
+              <h3 data-i18n="winStep1Title">Download &amp; Jalankan Installer (Tanpa Admin/UAC)</h3>
+            </div>
+            <p class="step-note" data-i18n-html="winStep1Note">Klik <b>Installer (.exe)</b> di atas lalu jalankan <code>arch-island-setup.exe</code> (atau pilih <b>Portable</b> jika hanya uji coba). Bila layar biru <b>Windows SmartScreen</b> muncul, klik <b>More info → Run anyway</b>.</p>
+          </div>
+
+          <div class="step-card">
+            <div class="step-head">
+              <span class="step-num">2</span>
+              <h3 data-i18n="winStep2Title">Centang "Run Island" &amp; Aktifkan Autostart 1-Klik</h3>
+            </div>
+            <p class="step-note" data-i18n-html="winStep2Note">Pada halaman <b>Finish</b> installer, biarkan ceklis <code>Run Island</code> aktif lalu klik <b>Finish</b>. Agar otomatis aktif setiap Windows nyala, cukup klik tombol <b><code>🚀 Auto</code></b> di tab <b>Controls</b> (tanpa ubah file config apa pun).</p>
+          </div>
+
+          <div class="step-card">
+            <div class="step-head">
+              <span class="step-num">3</span>
+              <h3 data-i18n="winStep3Title">Opsional: Sembunyikan Taskbar Bawaan atau Build Manual</h3>
+            </div>
+            <p class="step-note" data-i18n-html="winStep3Note">Klik kanan taskbar Windows → <b>Taskbar settings</b> → centang <b>Automatically hide the taskbar</b> agar tampilan makin bersih (taskbar asli tetap aman). Ingin build sendiri di PowerShell?</p>
+            <div class="term-box">
+              <div class="term-cmd" id="cmd-win-build">git clone -b feat/windows https://github.com/WaLMaN-s/arch-island.git && cd arch-island\windows-tauri && cargo tauri build</div>
+              <button class="term-copy" onclick="copyStep('cmd-win-build', this)" data-i18n="copyBtn">Salin</button>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
     <!-- FAQ -->
     <section id="faq" class="wrap">
       <h2 class="sec-title" data-i18n="faqTitle">Pertanyaan Umum (FAQ)</h2>
-      <p class="sec-lede" data-i18n="faqLede">Hal penting seputar arsitektur baru Native GTK4, QR Wi-Fi, Capture, Tab Clip, dan Power Mode.</p>
+      <p class="sec-lede" data-i18n="faqLede">Hal penting seputar arsitektur Native GTK4, dual tema NotchNook, QR Wi-Fi, Rekam Layar, Tab Clip, dan Power Mode.</p>
 
       <div class="faq-list">
         <details>
@@ -1843,8 +2368,8 @@
           <p data-i18n-html="faq2A">Saat kamu membuka <b>Wi-Fi › Scan QR</b>, aplikasi membaca frame kamera lewat <code>ffmpeg</code> dan mendecode secara lokal di CPU menggunakan crate pure-Rust <code>rqrr</code> (offline). Begitu QR terbaca atau panel ditutup, proses kamera langsung dimatikan dan lampu webcam mati seketika. Kamu juga bisa pilih <b>Scan Layar</b> (<code>maim -s</code>) tanpa menyalakan kamera.</p>
         </details>
         <details>
-          <summary data-i18n="faq3Q">Di mana hasil Capture (Screenshot &amp; Rekam Layar), Tasks, dan Jadwal Kuliah disimpan?</summary>
-          <p data-i18n-html="faq3A">Screenshot PNG otomatis disalin ke clipboard (<code>Ctrl+V</code>) sekaligus disimpan ke <code>~/Pictures/Screenshots/</code>. Hasil rekaman MP4 disimpan di folder pilihanmu (default <code>~/Videos/Recordings</code>, bisa diubah lewat <b>📁 Pilih Folder</b>). Tasks &amp; Jadwal Kuliah tersimpan lokal 100% offline di <code>~/.config/arch-island/</code>.</p>
+          <summary data-i18n="faq3Q">Di mana hasil Rekam Layar, Tasks, dan Jadwal Kuliah disimpan?</summary>
+          <p data-i18n-html="faq3A">Hasil rekaman MP4 disimpan langsung di folder pilihanmu (default <code>~/Videos/Recordings</code>, bisa diubah lewat <b>📁 Pilih Folder</b> sebelum merekam). Tasks &amp; Jadwal Kuliah tersimpan lokal 100% offline di <code>~/.config/arch-island/</code>, sedangkan preferensi tema di <code>~/.config/arch-island/theme.json</code>.</p>
         </details>
         <details>
           <summary data-i18n="faq4Q">Apakah Tab Clip (Riwayat Clipboard) aman &amp; bagaimana kerja Power Mode / Auto-DND?</summary>
@@ -1877,7 +2402,7 @@
     const I18N = {
       id: {
         docTitle: 'Arch-dinamic v2 — Native Rust + GTK4 Dynamic Island untuk Arch Linux & i3wm',
-        docDesc: 'Arch-dinamic mengubah tepi atas layar Arch Linux & i3wm menjadi Dynamic Island native Rust + GTK4 ultra-ringan (~22–40 MB RAM) dengan Control Center gaya Fedora, Audio Output Switcher, Night Light, Caffeine, Auto-DND, Power Mode, Capture (Screenshot + Rekam Layar MP4), Share/Scan QR Wi-Fi, Musik + Synced Lyrics, Tasks, Jadwal Kuliah, dan Tab Clip.',
+        docDesc: 'Arch-dinamic mengubah tepi atas layar Arch Linux & i3wm menjadi Dynamic Island native Rust + GTK4 ultra-ringan (~22–40 MB RAM) bergaya NotchNook top-flush dengan dual tema Arch Glass & Mac Dynamic Island, Control Center gaya Fedora, Audio Output Switcher, Night Light, Caffeine, Auto-DND, Power Mode, Rekam Layar MP4, Share/Scan QR Wi-Fi, Musik + Synced Lyrics, Tasks, Jadwal Kuliah, dan Tab Clip.',
         notchTitle: 'Klik untuk coba simulator interaktif',
         navSim: 'Simulator',
         navFeatures: 'Fitur',
@@ -1886,11 +2411,12 @@
         navFaq: 'FAQ',
         heroBadge: 'v2.0 Native Rust + GTK4 • Hanya ~22–40 MB RAM',
         heroH1: 'Tepi atas layarmu, <span class="gradient-text">hidup &amp; native.</span>',
-        heroLede: '<b>Arch-dinamic</b> kini hadir dalam arsitektur <b>Native Rust + GTK4 + Cairo</b> super ringan untuk Arch Linux &amp; i3wm. Lengkap dengan Quick Settings gaya Fedora, <b>Audio Switcher</b>, <b>Night Light, Caffeine &amp; Auto-DND</b>, <b>Power Mode</b>, <b>Capture (Screenshot + Rekam MP4)</b>, <b>Share/Scan QR Wi-Fi</b>, <b>Musik + Synced Lyrics</b>, <b>Tasks</b>, <b>Kuliah</b>, hingga tab <b>📋 Clip</b>.',
+        heroLede: '<b>Arch-dinamic</b> kini hadir dalam arsitektur <b>Native Rust + GTK4 + Cairo</b> super ringan untuk Arch Linux &amp; i3wm. Menempel rata di atas layar gaya <b>NotchNook</b> dengan concave ears, dual tema <b>Arch Glass &amp; Mac Dynamic Island</b>, Quick Settings gaya Fedora, <b>Audio Switcher</b>, <b>Night Light, Caffeine &amp; Auto-DND</b>, <b>Power Mode</b>, <b>Rekam Layar MP4</b>, <b>Share/Scan QR Wi-Fi</b>, <b>Musik + Synced Lyrics</b>, <b>Tasks</b>, <b>Kuliah</b>, hingga tab <b>📋 Clip</b>.',
         ctaDownload: 'Download Native GTK4 di GitHub',
+        ctaDownloadWin: 'Download Windows (.exe)',
         ctaSim: '▶ Coba Simulator Interaktif',
-        ctaSub: 'Gratis • Open Source (MIT) • 94% Lebih Hemat RAM dari WebKit/Electron',
-        frameHint: 'arch-island native simulator • Coba panah ←/→, tombol P, Night Light, Power Mode, Audio ▾, Capture, & tab Clip!',
+        ctaSub: 'Gratis • Open Source (MIT) • Arch Linux (Native GTK4) & Windows 10/11 (Tauri v2)',
+        frameHint: 'arch-island native simulator • Coba panah ←/→, tombol P, tema Mac (●), Night Light, Power Mode, Rekam Layar, & tab Clip!',
         btnSimWa: '💬 Simulasi Notif WA',
         projPlug: '📽 Colok Proyektor',
         projUnplug: '📽 Cabut Proyektor',
@@ -1920,15 +2446,17 @@
         qrSimBtn: '⚡ Simulasi Terbaca QR',
         btSubTitle: 'Perangkat Bluetooth',
         audioSubTitle: 'Output Audio',
-        capTabRec: '⏺ Rekam',
-        capFolderTip: 'Buka Folder Hasil',
-        ssHint: 'Otomatis disalin ke clipboard (Ctrl+V) & disimpan PNG',
-        ssDelayCap: 'Jeda Timer:',
-        ssDelay0: '⚡ Langsung',
-        ssDelay3: '⏱ 3 Detik',
-        ssBtnArea: '✂ Screenshot Area',
-        ssBtnFull: '🖥 Layar Penuh',
-        ssOpenDir: '📂 Buka ~/Pictures/Screenshots',
+        recTitle: 'Rekam Layar',
+        recSubIdle: 'Siap merekam',
+        recTip: 'Pengaturan Rekam Layar',
+        recSubTitle: '⏺ Rekam Layar',
+        recOpenDirTip: 'Buka Folder Rekaman',
+        themeMacTip: 'Ganti tema ke Mac Dynamic Island (hitam)',
+        themeGlassTip: 'Ganti tema ke Arch Glass',
+        themeBtnMac: '● Mac Black',
+        themeBtnGlass: '● Arch Glass',
+        themeMacToast: '● Tema diubah ke Mac Dynamic Island (hitam) — tersimpan',
+        themeGlassToast: '● Tema diubah ke Arch Glass — tersimpan',
         recFolderCap: 'Folder Simpan',
         recPickDir: '📁 Pilih Folder',
         recAudioCap: 'Sumber Audio',
@@ -1948,6 +2476,11 @@
         albumTip: 'Klik gambar album untuk lihat Lirik',
         lyricsWord: 'Lirik',
         lyricsSub: '🎤 Real-time Synced • Klik baris untuk loncat',
+        lyrMaxTip: 'Perbesar lirik setengah layar',
+        lyrMinTip: 'Kembali ke ukuran normal',
+        lyrDelayTip: 'Mundurkan lirik 0.5s (jika kecepatan)',
+        lyrAdvTip: 'Majukan lirik 0.5s (jika telat)',
+        lyrResetTip: 'Reset offset sinkronisasi ke 0.0s',
         taskPh: 'Ketik tugas baru lalu tekan Enter...',
         addBtn: '+ Tambah',
         clearDoneBtn: 'Hapus Selesai',
@@ -1966,20 +2499,20 @@
         f1Desc: 'Pil Quick Settings menyatu tanpa kotak bersarang untuk <b>Arch Network / Wi-Fi</b> (logo resmi Arch), Bluetooth hemat daya (mati default), <b>Audio Output Switcher (`▾`)</b> 1-klik pindah Speaker/Headset/HDMI via <code>pactl</code>, dan baris <b>Power Mode</b> (<code>Hemat | Seimbang | Performa</code> via <code>powerprofilesctl</code>).',
         f2Title: 'Night Light, Caffeine & Auto-DND',
         f2Desc: 'Strip 3 chip cepat: <b>Night Light</b> filter layar hangat (<code>xrandr --gamma</code>), <b>Caffeine</b> tahan sleep/screensaver (<code>systemd-inhibit</code> + XCB), dan <b>Do Not Disturb</b> yang otomatis aktif saat merekam layar atau presentasi proyektor (dengan badge <code>🔕</code>/<code>☕</code>/<code>🌿</code> di notch).',
-        f3Title: 'Capture Terpadu: Screenshot & Rekam Layar',
-        f3Desc: 'Satu menu 2-tab untuk <b>Screenshot Cepat</b> (Area <code>maim -s</code> &amp; Layar Penuh, timer 3 detik, otomatis masuk clipboard <code>Ctrl+V</code> + simpan PNG) dan <b>Rekam Layar H.264 MP4</b> (pilih folder simpan, audio Sistem/Mic/Semua, 30/60 FPS, timer merah live).',
+        f3Title: 'Rekam Layar H.264 MP4',
+        f3Desc: 'Menu ringkas fokus pada <b>Rekam Layar MP4</b> (Layar Penuh maupun Area Pilihan): pilih folder simpan sebelum rekam, sumber audio (<b>Tanpa / Sistem / Mic / Semua</b>), <b>30/60 FPS</b>, <b>Auto-DND</b>, dan timer merah live di notch.',
         f4Title: 'Share & Scan QR Wi-Fi (2 Arah)',
         f4Desc: 'Bagikan Wi-Fi aktif dalam bentuk QR code (<code>nmcli</code> + <code>qrencode</code>), atau scan QR langsung dari <b>kamera laptop live</b> (<code>ffmpeg</code> + pure-Rust <code>rqrr</code>) maupun drag area layar (<code>maim</code>) lalu auto-connect.',
         f5Title: 'Tab Clip — Riwayat Clipboard Mini',
         f5Desc: 'Tab mandiri tepat di samping Kuliah dengan listener clipboard native GTK4 (<b>0% CPU saat idle</b>). Menyimpan <b>15 teks terakhir di RAM</b> (privasi aman, bersih otomatis saat reboot) — klik item mana pun untuk langsung <code>Ctrl+V</code>.',
         f6Title: 'Display & Proyektor Otomatis',
         f6Desc: 'Hanya muncul saat monitor atau proyektor eksternal dicolokkan. Satu klik untuk <b>Mirror, Extend Kanan/Kiri, Laptop Saja, atau Proyektor Saja</b> (<code>xrandr</code>/<code>autorandr</code>) plus auto-recenter Island &amp; Auto-DND.',
-        f7Title: 'MPRIS & Synced Lyrics di Album Art',
-        f7Desc: 'Cover album <code>104×104</code> center-crop interaktif: hover memunculkan overlay <b>🎤 Lirik</b>, klik langsung meluas menampilkan lirik sinkron (<code>lrclib.net</code>) auto-scroll yang tiap barisnya bisa diklik untuk seek.',
+        f7Title: 'MPRIS & Lirik Blur ala ytm-rs + Setengah Layar',
+        f7Desc: 'Klik cover album <code>104×104</code> untuk membuka lirik berlatar <b>blur album art ala ytm-rs</b>, tombol <b><code>⛶</code> setengah layar</b> (menyembunyikan menu atas dengan <b>← Kembali</b> tetap aktif), sinkronisasi <b>220ms + durasi LRCLIB</b>, dan kontrol offset <b><code>− / +</code> 0.5s</b>.',
         f8Title: 'Tasks, Kuliah, Notif Click-to-Tab & Panah Penuh',
         f8Desc: 'TodoList (pengingat tiap 1 jam), Jadwal Kuliah (notif H-1 20:00), notifikasi WA/browser click-to-tab via <code>dunstctl</code>, serta navigasi keyboard langsung <b>Controls ↔ Music ↔ Tasks ↔ Kuliah ↔ Clip ↔ Power</b> (<code>←</code>/<code>→</code>/<code>P</code>/<code>Esc</code>).',
-        f9Title: 'Native Rust + GTK4 + Cairo',
-        f9Desc: 'Tanpa WebKitGTK maupun Electron. Menggunakan <code>GSK_RENDERER=cairo</code>, auto-fit lebar &amp; tinggi dinamis di setiap tab/subpage, single-instance lock, dan autostart i3wm mulus begitu laptop menyala.',
+        f9Title: 'NotchNook Top-Flush & Dual Theme',
+        f9Desc: 'Menempel rata di atas layar (<code>y = 0</code>) dengan sudut <b>concave ears Cairo</b>, compact notch ramping, &amp; morph buka/kecil <b>60 FPS</b>. Klik tombol bulat di samping DND untuk beralih antara <b>Arch Glass</b> dan <b>Mac Dynamic Island (hitam)</b>.',
         perfTitle: '94% lebih ringan. Tetap 100% fitur.',
         perfLede: 'Direwrite penuh ke Native Rust 2024 + GTK4 (<code>GSK_RENDERER=cairo</code>) untuk memangkas beban memori ratusan megabyte dari browser engine.',
         spec1: 'Private Dirty RAM (Live)',
@@ -1988,21 +2521,48 @@
         spec4: 'Offline JSON Lokal',
         ramV2: 'Arch-dinamic v2 (Native Rust + GTK4 + Cairo)',
         ramV1: 'Arsitektur v1 (Tauri + WebKitGTK WebView)',
-        instTitle: 'Pasang di Arch Linux Anda',
-        instLede: 'Kompilasi native GTK4, pasang otomatis ke <code>~/.local/bin/arch-island</code>, dan langsung jalan di i3wm.',
-        instTab1: '⚡ Install Native GTK4 (Rekomendasi)',
-        instTab2: '📦 Dependensi Pacman',
-        instTab3: '🪟 Autostart i3wm',
+        instTitle: 'Pasang Arch-dinamic',
+        instLede: 'Pilih sistem operasimu di bawah — Arch Linux + i3wm (Native GTK4) atau Windows 10/11 (Tauri v2 Preview).',
+        osTabArch: '🐧 Arch Linux (i3wm)',
+        osTabWin: '🪟 Windows 10/11',
+        winBadge: '🪟 Windows 10/11 • Preview (feat/windows)',
+        winTitle: 'Download Langsung Island untuk Windows (.exe)',
+        winDesc: 'Versi installer <b>tanpa izin Admin/UAC</b> (otomatis ada ceklis <code>Run Island</code> di Finish + tombol <code>🚀 Auto</code> di notch). Jika muncul biru <b>Windows SmartScreen</b>, klik <b>More info → Run anyway</b>.',
+        winBtnSetup: '⬇ Installer (.exe)',
+        winBtnPortable: '⬇ Portable (.exe)',
+        winBtnMsi: '⬇ MSI',
+        winBtnGuide: '📖 Panduan',
+        winStep1Title: 'Download & Jalankan Installer (Tanpa Admin/UAC)',
+        winStep1Note: 'Klik <b>Installer (.exe)</b> di atas lalu jalankan <code>arch-island-setup.exe</code> (atau pilih <b>Portable</b> jika hanya uji coba). Bila layar biru <b>Windows SmartScreen</b> muncul, klik <b>More info → Run anyway</b>.',
+        winStep2Title: 'Centang "Run Island" & Aktifkan Autostart 1-Klik',
+        winStep2Note: 'Pada halaman <b>Finish</b> installer, biarkan ceklis <code>Run Island</code> aktif lalu klik <b>Finish</b>. Agar otomatis aktif setiap Windows nyala, cukup klik tombol <b><code>🚀 Auto</code></b> di tab <b>Controls</b> (tanpa ubah file config apa pun).',
+        winStep3Title: 'Opsional: Sembunyikan Taskbar Bawaan atau Build Manual',
+        winStep3Note: 'Klik kanan taskbar Windows → <b>Taskbar settings</b> → centang <b>Automatically hide the taskbar</b> agar tampilan makin bersih (taskbar asli tetap aman). Ingin build sendiri di PowerShell?',
+        cmpOkBadge: '✓ Didukung Penuh',
+        cmpOkTitle: 'Arch Linux + i3wm (X11)',
+        cmpOkDesc: 'Dibuat khusus untuk <b>i3wm</b> (posisi notch <code>y = 0</code>, auto-resize, fokus jendela click-to-tab via <code>i3-msg</code>, serta reset screensaver &amp; <code>xrandr</code> X11). Cocok juga di EndeavourOS, CachyOS, &amp; Garuda dengan i3wm.',
+        cmpWarnBadge: '⚠ Sebagian / Uji Coba',
+        cmpWarnTitle: 'VM (VirtualBox/QEMU) & WM X11 Lain',
+        cmpWarnDesc: 'Bisa dicoba di <b>Virtual Machine</b> selama memakai sesi <b>X11 + i3wm</b>, tapi fitur hardware (Bluetooth, kecerahan, kamera QR, Sleep) mungkin tidak aktif di VM. Di WM X11 lain (bspwm/Openbox/AwesomeWM), penempatan otomatis <code>i3-msg</code> tidak berjalan.',
+        cmpNoBadge: '✕ Belum Didukung',
+        cmpNoTitle: 'Wayland (Hyprland / Sway / GNOME)',
+        cmpNoDesc: 'Saat ini mengandalkan <b>X11 + XCB + <code>i3-msg</code> + <code>xrandr</code></b>, sehingga belum berjalan native di compositor Wayland maupun Desktop Environment seperti GNOME/KDE Wayland.',
+        step1Title: 'Install Dependensi Pacman (Wajib + Fitur Lengkap)',
+        step1Note: 'Catatan: <code>base-devel</code>, <code>pkgconf</code>, <code>libxcb</code>, &amp; <code>xcb-util-wm</code> wajib untuk compile helper X11/XCB. Untuk Power Mode aktif, jalankan juga <code>sudo systemctl enable --now power-profiles-daemon</code>. Untuk Lock Screen di i3wm, pastikan <code>xss-lock</code> &amp; <code>i3lock</code> terpasang.',
+        step2Title: 'Clone Repo, Build Native GTK4 & Jalankan',
+        step2Note: 'Skrip <code>update-native.sh</code> otomatis mem-build binary release Rust (~3,7 MB), menyalin ke <code>~/.local/bin/arch-island</code>, dan langsung menjalankannya di i3wm.',
+        step3Title: 'Tambahkan Autostart di ~/.config/i3/config',
+        step3Note: 'Tempel di bagian bawah <code>~/.config/i3/config</code>, lalu tekan <code>Mod+Shift+R</code> untuk reload i3wm. Proteksi <i>single-instance lock</i> menjamin aplikasi tidak pernah jalan dobel.',
         copyBtn: 'Salin',
         copiedBtn: 'Tersalin ✓',
         faqTitle: 'Pertanyaan Umum (FAQ)',
-        faqLede: 'Hal penting seputar arsitektur baru Native GTK4, QR Wi-Fi, Capture, Tab Clip, dan Power Mode.',
+        faqLede: 'Hal penting seputar arsitektur Native GTK4, dual tema NotchNook, QR Wi-Fi, Rekam Layar, Tab Clip, dan Power Mode.',
         faq1Q: 'Kenapa v2 pindah dari Tauri/WebKit ke Native Rust + GTK4?',
         faq1A: 'WebKitGTK memuat engine browser penuh (~722 MB RSS) bahkan saat idle. Dengan rewrite native Rust + GTK4 + Cairo (<code>GSK_RENDERER=cairo</code>), konsumsi RAM turun lebih dari 94% menjadi hanya <b>~22 MB Private Dirty / ~40 MB PSS</b> dengan fitur yang justru lebih lengkap.',
         faq2Q: 'Bagaimana cara kerja Scan QR Wi-Fi dan apakah kameranya aman?',
         faq2A: 'Saat kamu membuka <b>Wi-Fi › Scan QR</b>, aplikasi membaca frame kamera lewat <code>ffmpeg</code> dan mendecode secara lokal di CPU menggunakan crate pure-Rust <code>rqrr</code> (offline). Begitu QR terbaca atau panel ditutup, proses kamera langsung dimatikan dan lampu webcam mati seketika. Kamu juga bisa pilih <b>Scan Layar</b> (<code>maim -s</code>) tanpa menyalakan kamera.',
-        faq3Q: 'Di mana hasil Capture (Screenshot & Rekam Layar), Tasks, dan Jadwal Kuliah disimpan?',
-        faq3A: 'Screenshot PNG otomatis disalin ke clipboard (<code>Ctrl+V</code>) sekaligus disimpan ke <code>~/Pictures/Screenshots/</code>. Hasil rekaman MP4 disimpan di folder pilihanmu (default <code>~/Videos/Recordings</code>, bisa diubah lewat <b>📁 Pilih Folder</b>). Tasks &amp; Jadwal Kuliah tersimpan lokal 100% offline di <code>~/.config/arch-island/</code>.',
+        faq3Q: 'Di mana hasil Rekam Layar, Tasks, dan Jadwal Kuliah disimpan?',
+        faq3A: 'Hasil rekaman MP4 disimpan langsung di folder pilihanmu (default <code>~/Videos/Recordings</code>, bisa diubah lewat <b>📁 Pilih Folder</b> sebelum merekam). Tasks &amp; Jadwal Kuliah tersimpan lokal 100% offline di <code>~/.config/arch-island/</code>, sedangkan preferensi tema di <code>~/.config/arch-island/theme.json</code>.',
         faq4Q: 'Apakah Tab Clip (Riwayat Clipboard) aman & bagaimana kerja Power Mode / Auto-DND?',
         faq4A: '<b>Tab Clip</b> menggunakan listener native GTK4 (0% CPU saat idle) dan menyimpan maksimal <b>15 salinan hanya di RAM</b> — tidak pernah ditulis ke disk sehingga password/token tidak tertinggal setelah reboot. <b>Power Mode</b> memakai <code>powerprofilesctl</code> tanpa perlu <code>sudo</code>, Bluetooth default mati saat boot demi hemat baterai, dan <b>Auto-DND</b> otomatis menyenyapkan popup saat merekam layar atau presentasi proyektor.',
         faq5Q: 'Kenapa menu Display / Proyektor tidak selalu terlihat di Control Center?',
@@ -2015,7 +2575,6 @@
         statusOff: 'Mati',
         airSubOn: 'Mode Pesawat',
         notConnected: 'Tidak terhubung',
-        capSubIdle: 'Screenshot & Rekam',
         recSubActive: 'Sedang merekam...',
         recStopBig: '⏹ Stop & Simpan Rekaman',
         dndActiveLbl: '🔕 DND Aktif',
@@ -2057,14 +2616,6 @@
         clipCopiedToast: '📋 Disalin ulang ke clipboard (Ctrl+V)',
         clipClearedStatus: 'Riwayat clipboard dibersihkan',
         clipClearedToast: '🗑 Riwayat clipboard RAM dibersihkan',
-        ssCopiedStatus: '✓ Disalin (Ctrl+V) & disimpan:',
-        ssNotifTitle: 'Screenshot Disalin & Tersimpan',
-        ssNotifBody: 'Tinggal Ctrl+V • ~/Pictures/Screenshots/',
-        ssTimerStatus: '⏱ Mengambil screenshot dalam {s} detik...',
-        ssTimerToast: '⏱ Timer {s} detik berjalan...',
-        ssAreaLbl: 'Area (maim -s)',
-        ssFullLbl: 'Layar Penuh (maim)',
-        ssDoneToast: 'disalin ke clipboard & ~/Pictures/Screenshots/',
         openFolderToast: '📂 Membuka folder',
         recFolderToast: '📁 Folder simpan diubah ke',
         recStartToast: '🔴 Merekam',
@@ -2106,7 +2657,7 @@
       },
       en: {
         docTitle: 'Arch-dinamic v2 — Native Rust + GTK4 Dynamic Island for Arch Linux & i3wm',
-        docDesc: 'Arch-dinamic turns the top edge of Arch Linux & i3wm into an ultra-lightweight native Rust + GTK4 Dynamic Island (~22–40 MB RAM) with Fedora-style Control Center, Audio Output Switcher, Night Light, Caffeine, Auto-DND, Power Mode, Unified Capture (Screenshot + MP4 Recorder), Wi-Fi QR Share/Scan, Music + Synced Lyrics, Tasks, Class Schedule, and Clip Tab.',
+        docDesc: 'Arch-dinamic turns the top edge of Arch Linux & i3wm into an ultra-lightweight native Rust + GTK4 Dynamic Island (~22–40 MB RAM) with a NotchNook top-flush silhouette, dual Arch Glass & Mac Dynamic Island themes, Fedora-style Control Center, Audio Output Switcher, Night Light, Caffeine, Auto-DND, Power Mode, H.264 MP4 Screen Recorder, Wi-Fi QR Share/Scan, Music + Synced Lyrics, Tasks, Class Schedule, and Clip Tab.',
         notchTitle: 'Click to try the interactive simulator',
         navSim: 'Simulator',
         navFeatures: 'Features',
@@ -2115,11 +2666,12 @@
         navFaq: 'FAQ',
         heroBadge: 'v2.0 Native Rust + GTK4 • Only ~22–40 MB RAM',
         heroH1: 'The top of your screen, <span class="gradient-text">alive &amp; native.</span>',
-        heroLede: '<b>Arch-dinamic</b> now runs on an ultra-lightweight <b>Native Rust + GTK4 + Cairo</b> architecture for Arch Linux &amp; i3wm. Complete with Fedora-style Quick Settings, <b>Audio Output Switcher</b>, <b>Night Light, Caffeine &amp; Auto-DND</b>, <b>Power Mode</b>, <b>Capture (Screenshot + MP4 Recorder)</b>, <b>Wi-Fi QR Share/Scan</b>, <b>Music + Synced Lyrics</b>, <b>Tasks</b>, <b>Classes</b>, and a dedicated <b>📋 Clip</b> tab.',
+        heroLede: '<b>Arch-dinamic</b> now runs on an ultra-lightweight <b>Native Rust + GTK4 + Cairo</b> architecture for Arch Linux &amp; i3wm. Featuring a top-flush <b>NotchNook</b> silhouette with concave ears, dual <b>Arch Glass &amp; Mac Dynamic Island</b> themes, Fedora-style Quick Settings, <b>Audio Output Switcher</b>, <b>Night Light, Caffeine &amp; Auto-DND</b>, <b>Power Mode</b>, <b>MP4 Screen Recorder</b>, <b>Wi-Fi QR Share/Scan</b>, <b>Music + Synced Lyrics</b>, <b>Tasks</b>, <b>Classes</b>, and a dedicated <b>📋 Clip</b> tab.',
         ctaDownload: 'Download Native GTK4 on GitHub',
+        ctaDownloadWin: 'Download Windows (.exe)',
         ctaSim: '▶ Try Interactive Simulator',
-        ctaSub: 'Free • Open Source (MIT) • 94% Lower RAM vs WebKit/Electron',
-        frameHint: 'arch-island native simulator • Try ←/→ arrows, P key, Night Light, Power Mode, Audio ▾, Capture & Clip tab!',
+        ctaSub: 'Free • Open Source (MIT) • Arch Linux (Native GTK4) & Windows 10/11 (Tauri v2)',
+        frameHint: 'arch-island native simulator • Try ←/→ arrows, P key, Mac theme (●), Night Light, Power Mode, Recorder & Clip tab!',
         btnSimWa: '💬 Simulate WA Notif',
         projPlug: '📽 Plug Projector',
         projUnplug: '📽 Unplug Projector',
@@ -2149,15 +2701,17 @@
         qrSimBtn: '⚡ Simulate QR Detected',
         btSubTitle: 'Bluetooth Devices',
         audioSubTitle: 'Audio Output',
-        capTabRec: '⏺ Record',
-        capFolderTip: 'Open Output Folder',
-        ssHint: 'Auto-copied to clipboard (Ctrl+V) & saved as PNG',
-        ssDelayCap: 'Timer Delay:',
-        ssDelay0: '⚡ Instant',
-        ssDelay3: '⏱ 3 Secs',
-        ssBtnArea: '✂ Area Screenshot',
-        ssBtnFull: '🖥 Fullscreen',
-        ssOpenDir: '📂 Open ~/Pictures/Screenshots',
+        recTitle: 'Screen Record',
+        recSubIdle: 'Ready to record',
+        recTip: 'Screen Recorder Settings',
+        recSubTitle: '⏺ Screen Record',
+        recOpenDirTip: 'Open Recordings Folder',
+        themeMacTip: 'Switch to Mac Dynamic Island (black) theme',
+        themeGlassTip: 'Switch to Arch Glass theme',
+        themeBtnMac: '● Mac Black',
+        themeBtnGlass: '● Arch Glass',
+        themeMacToast: '● Theme switched to Mac Dynamic Island (black) — saved',
+        themeGlassToast: '● Theme switched to Arch Glass — saved',
         recFolderCap: 'Save Folder',
         recPickDir: '📁 Pick Folder',
         recAudioCap: 'Audio Source',
@@ -2177,6 +2731,11 @@
         albumTip: 'Click album art to view Synced Lyrics',
         lyricsWord: 'Lyrics',
         lyricsSub: '🎤 Real-time Synced • Click any line to seek',
+        lyrMaxTip: 'Expand lyrics to half-screen',
+        lyrMinTip: 'Restore normal size',
+        lyrDelayTip: 'Delay lyrics by 0.5s (if too fast)',
+        lyrAdvTip: 'Advance lyrics by 0.5s (if too slow)',
+        lyrResetTip: 'Reset sync offset to 0.0s',
         taskPh: 'Type a new task and press Enter...',
         addBtn: '+ Add',
         clearDoneBtn: 'Clear Done',
@@ -2195,20 +2754,20 @@
         f1Desc: 'Unified borderless Quick Settings pills for <b>Arch Network / Wi-Fi</b> (official Arch logo), battery-friendly Bluetooth (off by default), <b>1-click Audio Output Switcher (`▾`)</b> via <code>pactl</code>, and an inline <b>Power Mode</b> bar (<code>Saver | Balanced | Performance</code> via <code>powerprofilesctl</code>).',
         f2Title: 'Night Light, Caffeine & Auto-DND',
         f2Desc: 'Sleek 3-chip bar: <b>Night Light</b> warm screen filter (<code>xrandr --gamma</code>), <b>Caffeine</b> keep-awake via <code>systemd-inhibit</code> + XCB screensaver reset, and <b>Do Not Disturb</b> that auto-enables while recording or presenting on a projector (with <code>🔕</code>/<code>☕</code>/<code>🌿</code> notch pills).',
-        f3Title: 'Unified Capture: Quick Screenshot & MP4 Recorder',
-        f3Desc: 'One 2-tab menu for <b>Quick Screenshot</b> (Area <code>maim -s</code> &amp; Fullscreen, 3s timer, auto-copied to clipboard <code>Ctrl+V</code> + saved PNG) and <b>H.264 MP4 Screen Recording</b> (custom save folder, System/Mic/Both audio, 30/60 FPS, live red notch timer).',
+        f3Title: 'H.264 MP4 Screen Recorder',
+        f3Desc: 'Focused, clutter-free <b>MP4 Screen Recorder</b> (Fullscreen or Region): pick your save folder before recording, audio source (<b>None / System / Mic / Both</b>), <b>30/60 FPS</b>, <b>Auto-DND</b>, and a live red notch timer.',
         f4Title: '2-Way Wi-Fi QR Share & Scan',
         f4Desc: 'Share your active Wi-Fi as a scannable QR code (<code>nmcli</code> + <code>qrencode</code>), or scan any QR via <b>live laptop webcam</b> (<code>ffmpeg</code> + pure-Rust <code>rqrr</code>) or screen region drag (<code>maim</code>) with instant auto-connect.',
         f5Title: 'Clip Tab — Mini Clipboard History',
         f5Desc: 'Dedicated top-level tab right next to Classes with a native GTK4 clipboard listener (<b>0% idle CPU</b>). Keeps your last <b>15 snippets in RAM only</b> (privacy-safe, auto-cleared on reboot) — click any row to re-copy.',
         f6Title: 'Contextual Display & Projector Control',
         f6Desc: 'Stays hidden until an external monitor or projector is plugged in. One click for <b>Mirror, Extend Right/Left, Laptop Only, or External Only</b> (<code>xrandr</code>/<code>autorandr</code>) with auto-recentering &amp; Auto-DND.',
-        f7Title: 'MPRIS & Click-Album-Art Synced Lyrics',
-        f7Desc: 'Interactive <code>104×104</code> center-cropped album art: hover reveals the <b>🎤 Lyrics</b> overlay, click smoothly expands live auto-scrolling lyrics (<code>lrclib.net</code>) where every line is clickable to seek.',
+        f7Title: 'MPRIS & ytm-rs Blurred Lyrics + Half-Screen',
+        f7Desc: 'Click the <code>104×104</code> album art for a <b>ytm-rs blurred cover backdrop</b>, <b><code>⛶</code> half-screen expand</b> (hides the top tab bar while keeping <b>← Back</b>), <b>220ms LRCLIB duration-matched sync</b>, and <b><code>− / +</code> 0.5s</b> offset buttons.',
         f8Title: 'Tasks, Classes, Click-to-Tab Notifs & Full Arrows',
         f8Desc: 'TodoList (hourly reminder), Class Schedule (H-1 20:00 alerts), WhatsApp/browser click-to-tab via <code>dunstctl</code>, plus direct keyboard loop <b>Controls ↔ Music ↔ Tasks ↔ Classes ↔ Clip ↔ Power</b> (<code>←</code>/<code>→</code>/<code>P</code>/<code>Esc</code>).',
-        f9Title: 'Native Rust + GTK4 + Cairo',
-        f9Desc: 'Zero WebKitGTK or Electron bloat. Powered by <code>GSK_RENDERER=cairo</code>, dynamic content-fit width &amp; height on every tab/subpage, single-instance locking, and seamless i3wm autostart on boot.',
+        f9Title: 'NotchNook Top-Flush & Dual Themes',
+        f9Desc: 'Sits flush at the top edge (<code>y = 0</code>) with inverted <b>Cairo concave ears</b>, a slimmer compact notch, &amp; <b>60 FPS</b> two-way expand/shrink morph. Click the dot beside DND to toggle between <b>Arch Glass</b> and <b>Mac Dynamic Island (black)</b>.',
         perfTitle: '94% lighter. Still 100% of the features.',
         perfLede: 'Rewritten from scratch in Native Rust 2024 + GTK4 (<code>GSK_RENDERER=cairo</code>) to eliminate hundreds of megabytes of browser-engine overhead.',
         spec1: 'Private Dirty RAM (Live)',
@@ -2217,21 +2776,48 @@
         spec4: 'Local Offline JSON',
         ramV2: 'Arch-dinamic v2 (Native Rust + GTK4 + Cairo)',
         ramV1: 'v1 Architecture (Tauri + WebKitGTK WebView)',
-        instTitle: 'Install on Your Arch Linux Setup',
-        instLede: 'Compile native GTK4, auto-install to <code>~/.local/bin/arch-island</code>, and run directly on i3wm.',
-        instTab1: '⚡ Install Native GTK4 (Recommended)',
-        instTab2: '📦 Pacman Dependencies',
-        instTab3: '🪟 i3wm Autostart',
+        instTitle: 'Install Arch-dinamic',
+        instLede: 'Pick your operating system below — Arch Linux + i3wm (Native GTK4) or Windows 10/11 (Tauri v2 Preview).',
+        osTabArch: '🐧 Arch Linux (i3wm)',
+        osTabWin: '🪟 Windows 10/11',
+        winBadge: '🪟 Windows 10/11 • Preview (feat/windows)',
+        winTitle: 'Direct Download Island for Windows (.exe)',
+        winDesc: '<b>No Admin/UAC</b> NSIS installer (includes the <code>Run Island</code> Finish checkbox + <code>🚀 Auto</code> startup toggle). On blue <b>Windows SmartScreen</b>, click <b>More info → Run anyway</b>.',
+        winBtnSetup: '⬇ Installer (.exe)',
+        winBtnPortable: '⬇ Portable (.exe)',
+        winBtnMsi: '⬇ MSI',
+        winBtnGuide: '📖 Guide',
+        winStep1Title: 'Download & Run Installer (No Admin/UAC)',
+        winStep1Note: 'Click <b>Installer (.exe)</b> above and run <code>arch-island-setup.exe</code> (or pick <b>Portable</b> for quick testing). If blue <b>Windows SmartScreen</b> appears, click <b>More info → Run anyway</b>.',
+        winStep2Title: 'Check "Run Island" & Enable 1-Click Autostart',
+        winStep2Note: 'On the installer <b>Finish</b> page, keep <code>Run Island</code> checked and click <b>Finish</b>. To start automatically on Windows login, simply toggle <b><code>🚀 Auto</code></b> in the <b>Controls</b> tab (no config files needed).',
+        winStep3Title: 'Optional: Auto-Hide Windows Taskbar or Build Manually',
+        winStep3Note: 'Right-click the Windows taskbar → <b>Taskbar settings</b> → enable <b>Automatically hide the taskbar</b> for a cleaner look (your taskbar stays intact). Want to build from PowerShell?',
+        cmpOkBadge: '✓ Fully Supported',
+        cmpOkTitle: 'Arch Linux + i3wm (X11)',
+        cmpOkDesc: 'Built specifically for <b>i3wm</b> (top-flush <code>y = 0</code> notch placement, auto-resize, click-to-tab focus via <code>i3-msg</code>, X11 screensaver reset &amp; <code>xrandr</code>). Also works on EndeavourOS, CachyOS &amp; Garuda running i3wm.',
+        cmpWarnBadge: '⚠ Partial / Testing',
+        cmpWarnTitle: 'VMs (VirtualBox/QEMU) & Other X11 WMs',
+        cmpWarnDesc: 'Can be tested in a <b>Virtual Machine</b> as long as you run an <b>X11 + i3wm</b> session, though hardware controls (Bluetooth, brightness, QR webcam, Sleep) may be unavailable inside VMs. Other X11 WMs (bspwm/Openbox/AwesomeWM) lack automatic <code>i3-msg</code> positioning.',
+        cmpNoBadge: '✕ Not Supported Yet',
+        cmpNoTitle: 'Wayland (Hyprland / Sway / GNOME)',
+        cmpNoDesc: 'Currently relies on <b>X11 + XCB + <code>i3-msg</code> + <code>xrandr</code></b>, so it does not run natively on Wayland compositors or GNOME/KDE Wayland sessions yet.',
+        step1Title: 'Install Pacman Dependencies (Required + Full Features)',
+        step1Note: 'Note: <code>base-devel</code>, <code>pkgconf</code>, <code>libxcb</code> &amp; <code>xcb-util-wm</code> are required to compile the X11/XCB helper. For Power Mode, run <code>sudo systemctl enable --now power-profiles-daemon</code>. For i3wm Lock Screen, make sure <code>xss-lock</code> &amp; <code>i3lock</code> are installed.',
+        step2Title: 'Clone Repo, Build Native GTK4 & Launch',
+        step2Note: 'The <code>update-native.sh</code> script compiles the Rust release binary (~3.7 MB), copies it to <code>~/.local/bin/arch-island</code>, and launches it immediately in i3wm.',
+        step3Title: 'Add Autostart to ~/.config/i3/config',
+        step3Note: 'Paste at the bottom of <code>~/.config/i3/config</code>, then press <code>Mod+Shift+R</code> to reload i3wm. A built-in <i>single-instance lock</i> ensures it never launches twice.',
         copyBtn: 'Copy',
         copiedBtn: 'Copied ✓',
         faqTitle: 'Frequently Asked Questions',
-        faqLede: 'Key details about the Native GTK4 architecture, Wi-Fi QR, Capture, Clip Tab, and Power Mode.',
+        faqLede: 'Key details about the Native GTK4 architecture, dual NotchNook themes, Wi-Fi QR, Screen Recorder, Clip Tab, and Power Mode.',
         faq1Q: 'Why did v2 migrate from Tauri/WebKit to Native Rust + GTK4?',
         faq1A: 'WebKitGTK loads a full browser engine (~722 MB RSS) even while idle. Rewriting natively in Rust + GTK4 + Cairo (<code>GSK_RENDERER=cairo</code>) cut RAM usage by over 94% down to <b>~22 MB Private Dirty / ~40 MB PSS</b> while adding even more features.',
         faq2Q: 'How does Wi-Fi QR Scan work and is the webcam safe?',
         faq2A: 'Opening <b>Wi-Fi › Scan QR</b> reads frames locally via <code>ffmpeg</code> and decodes offline on CPU with pure-Rust <code>rqrr</code>. The moment a QR is decoded or the panel closes, the camera process terminates and the webcam LED turns off immediately. You can also use <b>Scan Screen</b> (<code>maim -s</code>) without touching the webcam.',
-        faq3Q: 'Where are Capture files (Screenshots & Recordings), Tasks, and Classes saved?',
-        faq3A: 'PNG screenshots are copied straight to clipboard (<code>Ctrl+V</code>) and saved to <code>~/Pictures/Screenshots/</code>. MP4 recordings go to your chosen folder (default <code>~/Videos/Recordings</code>, changeable via <b>📁 Pick Folder</b>). Tasks &amp; Classes live 100% offline in <code>~/.config/arch-island/</code>.',
+        faq3Q: 'Where are Screen Recordings, Tasks, and Classes saved?',
+        faq3A: 'MP4 recordings are saved straight to your chosen folder (default <code>~/Videos/Recordings</code>, changeable via <b>📁 Pick Folder</b> before recording). Tasks &amp; Classes live 100% offline in <code>~/.config/arch-island/</code>, and theme preference is stored in <code>~/.config/arch-island/theme.json</code>.',
         faq4Q: 'Is the Clip Tab (Clipboard History) private & how do Power Mode / Auto-DND work?',
         faq4A: '<b>Clip Tab</b> uses a native GTK4 listener (0% idle CPU) and stores up to <b>15 items in RAM only</b> — never written to disk, so sensitive passwords/tokens vanish on reboot. <b>Power Mode</b> runs <code>powerprofilesctl</code> without <code>sudo</code>, Bluetooth defaults to off on boot to save battery, and <b>Auto-DND</b> silences popups while recording or presenting.',
         faq5Q: 'Why is the Display / Projector banner not always visible in Control Center?',
@@ -2244,7 +2830,6 @@
         statusOff: 'Off',
         airSubOn: 'Airplane Mode',
         notConnected: 'Disconnected',
-        capSubIdle: 'Screenshot & Record',
         recSubActive: 'Recording...',
         recStopBig: '⏹ Stop & Save Recording',
         dndActiveLbl: '🔕 DND On',
@@ -2286,14 +2871,6 @@
         clipCopiedToast: '📋 Re-copied to clipboard (Ctrl+V)',
         clipClearedStatus: 'Clipboard history cleared',
         clipClearedToast: '🗑 RAM clipboard history cleared',
-        ssCopiedStatus: '✓ Copied (Ctrl+V) & saved:',
-        ssNotifTitle: 'Screenshot Copied & Saved',
-        ssNotifBody: 'Ready to Ctrl+V • ~/Pictures/Screenshots/',
-        ssTimerStatus: '⏱ Taking screenshot in {s} secs...',
-        ssTimerToast: '⏱ {s}-second timer running...',
-        ssAreaLbl: 'Area (maim -s)',
-        ssFullLbl: 'Fullscreen (maim)',
-        ssDoneToast: 'copied to clipboard & ~/Pictures/Screenshots/',
         openFolderToast: '📂 Opening folder',
         recFolderToast: '📁 Save folder changed to',
         recStartToast: '🔴 Recording',
@@ -2350,6 +2927,8 @@
       tab: 'controls',
       ctrlSub: 'main',
       lyricsOpen: false,
+      lyricsMax: false,
+      lyricsOffset: 0,
       wifiOn: true,
       ssid: 'OPPUNG TOBA-5G',
       wifiPass: 'ArchLinux#2026',
@@ -2372,10 +2951,9 @@
       powerProfile: 'balanced',
       projectorPlugged: false,
       displayModeKey: 'mirror',
+      macTheme: false,
       volMuted: false,
       micMuted: false,
-      captureTab: 'ss',
-      ssDelay: 0,
       recording: false,
       recSecs: 0,
       recFolderIdx: 0,
@@ -2482,12 +3060,6 @@
       { ssid: 'Hotspot-HP', sig: 51, sec: 'WPA3' }
     ];
 
-    const INSTALL_SNIPPETS = {
-      native: 'git clone -b feat/native-gtk https://github.com/WaLMaN-s/arch-island.git && cd arch-island && ./scripts/update-native.sh',
-      deps: 'sudo pacman -S --needed gtk4 rust cargo networkmanager bluez-utils power-profiles-daemon brightnessctl playerctl dunst xorg-xrandr qrencode ffmpeg maim slop xclip',
-      i3: 'exec_always --no-startup-id "pgrep -x arch-island >/dev/null || ~/.local/bin/arch-island"'
-    };
-
     function escHtml(s) {
       return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     }
@@ -2571,22 +3143,26 @@
       }
     }
 
-    /* Card Size Morph */
+    /* Card Size Morph — Top-Flush NotchNook (Compact ↔ Expanded share y = 0) */
     function syncCardSize() {
       const card = document.getElementById('island-card');
-      card.classList.remove('size-controls', 'size-music', 'size-lyrics', 'size-tasks', 'size-kuliah', 'size-clip');
+      const compact = document.getElementById('sim-compact');
+      const notifOpen = simState.notifCountdown > 0;
+      card.classList.remove('size-controls', 'size-music', 'size-lyrics', 'size-lyrics-max', 'size-tasks', 'size-kuliah', 'size-clip');
       if (simState.tab === 'music') {
-        card.classList.add(simState.lyricsOpen ? 'size-lyrics' : 'size-music');
+        card.classList.add(simState.lyricsOpen ? (simState.lyricsMax ? 'size-lyrics-max' : 'size-lyrics') : 'size-music');
       } else {
         card.classList.add('size-' + simState.tab);
       }
-      card.classList.toggle('collapsed', !simState.expanded);
+      card.classList.toggle('collapsed', !simState.expanded || notifOpen);
+      if (compact) compact.classList.toggle('hidden', simState.expanded || notifOpen);
     }
 
     function setTab(tabName) {
       simState.tab = tabName;
       if (tabName !== 'music') {
         simState.lyricsOpen = false;
+        simState.lyricsMax = false;
         document.getElementById('ms-player').style.display = 'block';
         document.getElementById('ms-lyrics').style.display = 'none';
       }
@@ -2690,7 +3266,6 @@
       if (sub === 'wifi') renderWifiList();
       if (sub === 'bt') renderBtList();
       if (sub === 'audio') renderAudioList();
-      if (sub === 'recorder' && simState.recording) setCaptureTab('rec');
       if (sub === 'qr-share') {
         document.getElementById('qrs-ssid').textContent = simState.wifiOn ? simState.ssid : t('notConnected');
         simState.qrPassShown = false;
@@ -2741,7 +3316,7 @@
       ap.classList.toggle('active-amber', simState.airplane);
       document.getElementById('air-sub').textContent = simState.airplane ? t('statusOn') : t('statusOff');
 
-      // Capture (Screenshot + Screen Recorder)
+      // Screen Recorder (Rekam Layar)
       const rp = document.getElementById('pill-rec');
       const scRec = document.getElementById('sc-rec-pill');
       const hdrRec = document.getElementById('hdr-rec');
@@ -2761,9 +3336,9 @@
         hdrRec.classList.add('on');
       } else {
         rp.classList.remove('active-red');
-        document.getElementById('rec-ico').textContent = '📷';
-        document.getElementById('rec-title').textContent = 'Capture';
-        document.getElementById('rec-sub').textContent = t('capSubIdle');
+        document.getElementById('rec-ico').textContent = '⏺';
+        document.getElementById('rec-title').textContent = t('recTitle');
+        document.getElementById('rec-sub').textContent = t('recSubIdle');
         document.getElementById('rec-start-row').style.display = 'grid';
         document.getElementById('rec-stop-big').style.display = 'none';
         scRec.classList.remove('on');
@@ -2805,6 +3380,20 @@
           el.classList.add('on', 'amber');
         }
       });
+
+      // Theme Toggle Dot (Arch Glass <-> Mac Dynamic Island)
+      const stage = document.getElementById('desktop-stage');
+      const themeDot = document.getElementById('btn-theme-dot');
+      const themeBtn = document.getElementById('btn-sim-theme');
+      if (stage) stage.classList.toggle('mac-theme', simState.macTheme);
+      if (themeDot) {
+        themeDot.classList.toggle('mac-active', simState.macTheme);
+        themeDot.title = simState.macTheme ? t('themeGlassTip') : t('themeMacTip');
+      }
+      if (themeBtn) {
+        themeBtn.classList.toggle('active', simState.macTheme);
+        themeBtn.textContent = simState.macTheme ? t('themeBtnGlass') : t('themeBtnMac');
+      }
 
       // Conditional Display / Proyektor Banner
       const db = document.getElementById('disp-banner');
@@ -2856,6 +3445,12 @@
       syncControlPills();
       showToast(simState.autoDnd ? t('autoDndOnToast') : t('autoDndOffToast'));
     }
+    function toggleMacTheme() {
+      simState.macTheme = !simState.macTheme;
+      try { localStorage.setItem('arch_dinamic_mac_theme', simState.macTheme ? '1' : '0'); } catch (_) {}
+      syncControlPills();
+      showToast(simState.macTheme ? t('themeMacToast') : t('themeGlassToast'));
+    }
     function setPowerProfile(prof) {
       simState.powerProfile = prof;
       syncControlPills();
@@ -2881,46 +3476,9 @@
       showToast(`${t('audioSwitchToast')} ${simState.audioSinks[idx].name}`);
     }
 
-    /* Capture (Screenshot + Screen Recorder) Helpers */
-    function setCaptureTab(tab) {
-      simState.captureTab = tab;
-      document.getElementById('cap-tab-ss').classList.toggle('active', tab === 'ss');
-      document.getElementById('cap-tab-rec').classList.toggle('active', tab === 'rec');
-      document.getElementById('cap-pane-ss').style.display = tab === 'ss' ? 'flex' : 'none';
-      document.getElementById('cap-pane-rec').style.display = tab === 'rec' ? 'flex' : 'none';
-    }
-    function openCaptureFolder(forceSs) {
-      if (forceSs || simState.captureTab === 'ss') {
-        showToast(`${t('openFolderToast')} ~/Pictures/Screenshots`);
-      } else {
-        showToast(`${t('openFolderToast')} ${simState.recFolder}`);
-      }
-    }
-    function setSsDelay(sec) {
-      simState.ssDelay = sec;
-      document.getElementById('ss-d0').classList.toggle('active', sec === 0);
-      document.getElementById('ss-d3').classList.toggle('active', sec === 3);
-    }
-    function takeSimScreenshot(isArea) {
-      const st = document.getElementById('ss-status');
-      const runShot = () => {
-        const flash = document.getElementById('shutter-flash');
-        flash.classList.add('flash');
-        setTimeout(() => flash.classList.remove('flash'), 170);
-        const now = new Date();
-        const ts = String(now.getHours()).padStart(2, '0') + String(now.getMinutes()).padStart(2, '0') + String(now.getSeconds()).padStart(2, '0');
-        const fname = `arch-ss-${ts}.png`;
-        st.textContent = `${t('ssCopiedStatus')} ${fname}`;
-        pushNotif(t('ssNotifTitle'), `${t('ssNotifBody')}${fname}`, 'Capture', 'info', '📷');
-        showToast(`📷 ${isArea ? t('ssAreaLbl') : t('ssFullLbl')} ${t('ssDoneToast')}${fname}`);
-      };
-      if (simState.ssDelay > 0) {
-        st.textContent = t('ssTimerStatus').replace('{s}', simState.ssDelay);
-        showToast(t('ssTimerToast').replace('{s}', simState.ssDelay));
-        setTimeout(runShot, 900);
-      } else {
-        runShot();
-      }
+    /* Screen Recorder Folder Helper */
+    function openRecFolder() {
+      showToast(`${t('openFolderToast')} ${simState.recFolder}`);
     }
 
     /* Tab 5: Mini Clipboard History Simulator */
@@ -3185,6 +3743,7 @@
 
       clearInterval(simState.notifTimer);
       simState.notifCountdown = 50;
+      syncCardSize();
       prog.style.width = '100%';
       simState.notifTimer = setInterval(() => {
         simState.notifCountdown -= 1;
@@ -3203,8 +3762,9 @@
     function dismissNotif(e) {
       if (e) e.stopPropagation();
       clearInterval(simState.notifTimer);
+      simState.notifCountdown = 0;
       document.getElementById('sim-compact-notif').classList.add('hidden');
-      document.getElementById('sim-compact').classList.remove('hidden');
+      syncCardSize();
     }
     function focusSpotifyToast() {
       showToast(t('spotifyToast'));
@@ -3240,7 +3800,10 @@
     function renderLyricsLines(forceScroll) {
       const tr = TRACKS[simState.trackIdx];
       let activeIdx = 0;
-      tr.lyrics.forEach((l, i) => { if (l.t <= simState.posSec) activeIdx = i; });
+      const effPos = Math.max(0, simState.posSec + simState.lyricsOffset);
+      tr.lyrics.forEach((l, i) => { if (l.t <= effPos) activeIdx = i; });
+      const bgLayer = document.getElementById('lyrics-bg-layer');
+      if (bgLayer) bgLayer.style.background = tr.bg;
       const list = document.getElementById('lyrics-list');
 
       if (lastLyricsTrackIdx !== simState.trackIdx) {
@@ -3268,10 +3831,45 @@
     }
     function toggleLyrics(open) {
       simState.lyricsOpen = open;
+      if (!open) simState.lyricsMax = false;
+      const maxBtn = document.getElementById('btn-lyr-max');
+      if (maxBtn) {
+        maxBtn.textContent = simState.lyricsMax ? '⤡' : '⛶';
+        maxBtn.title = simState.lyricsMax ? t('lyrMinTip') : t('lyrMaxTip');
+      }
       document.getElementById('ms-player').style.display = open ? 'none' : 'block';
-      document.getElementById('ms-lyrics').style.display = open ? 'flex' : 'none';
+      document.getElementById('ms-lyrics').style.display = open ? 'block' : 'none';
       syncCardSize();
       if (open) renderLyricsLines(true);
+    }
+    function toggleLyricsMax() {
+      simState.lyricsMax = !simState.lyricsMax;
+      const maxBtn = document.getElementById('btn-lyr-max');
+      if (maxBtn) {
+        maxBtn.textContent = simState.lyricsMax ? '⤡' : '⛶';
+        maxBtn.title = simState.lyricsMax ? t('lyrMinTip') : t('lyrMaxTip');
+      }
+      syncCardSize();
+      renderLyricsLines(true);
+    }
+    function onLyricsBack() {
+      if (simState.lyricsMax) {
+        toggleLyricsMax();
+      } else {
+        toggleLyrics(false);
+      }
+    }
+    function nudgeLyricsOffset(delta) {
+      simState.lyricsOffset = Math.max(-10, Math.min(10, Math.round((simState.lyricsOffset + delta) * 10) / 10));
+      const lbl = document.getElementById('lyr-offset-lbl');
+      if (lbl) lbl.textContent = simState.lyricsOffset === 0 ? '0.0s' : `${simState.lyricsOffset > 0 ? '+' : ''}${simState.lyricsOffset.toFixed(1)}s`;
+      renderLyricsLines(true);
+    }
+    function resetLyricsOffset() {
+      simState.lyricsOffset = 0;
+      const lbl = document.getElementById('lyr-offset-lbl');
+      if (lbl) lbl.textContent = '0.0s';
+      renderLyricsLines(true);
     }
     function togglePlay() {
       simState.playing = !simState.playing;
@@ -3406,21 +4004,33 @@
       renderKuliah();
     }
 
-    /* Install Snippet Tabs & Copy */
-    function setInstallTab(key, btn) {
-      document.querySelectorAll('.inst-tab').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      document.getElementById('install-cmd').textContent = INSTALL_SNIPPETS[key];
+    /* Install OS Tab Switcher (Arch Linux <-> Windows) */
+    function switchInstallOs(os) {
+      const isWin = os === 'win';
+      const tabArch = document.getElementById('os-tab-arch');
+      const tabWin = document.getElementById('os-tab-win');
+      const paneArch = document.getElementById('os-pane-arch');
+      const paneWin = document.getElementById('os-pane-win');
+      if (tabArch) { tabArch.classList.toggle('active', !isWin); tabArch.setAttribute('aria-selected', String(!isWin)); }
+      if (tabWin) { tabWin.classList.toggle('active', isWin); tabWin.setAttribute('aria-selected', String(isWin)); }
+      if (paneArch) paneArch.classList.toggle('active', !isWin);
+      if (paneWin) paneWin.classList.toggle('active', isWin);
     }
-    function copyCmd() {
-      const text = document.getElementById('install-cmd').textContent;
-      const btn = document.getElementById('btn-copy-cmd');
+
+    /* Install Step Copy Buttons */
+    function copyStep(elId, btn) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      const text = el.textContent.trim();
       pushSimClip(text);
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(text).then(() => {
-          btn.textContent = t('copiedBtn');
-          setTimeout(() => { btn.textContent = t('copyBtn'); }, 1800);
-        }).catch(() => {});
+      const done = () => {
+        btn.textContent = t('copiedBtn');
+        setTimeout(() => { btn.textContent = t('copyBtn'); }, 1800);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => {});
+      } else {
+        done();
       }
     }
 
@@ -3514,6 +4124,7 @@
     /* Boot */
     let savedLang = 'id';
     try { savedLang = localStorage.getItem('arch_dinamic_lang') || 'id'; } catch (_) {}
+    try { simState.macTheme = localStorage.getItem('arch_dinamic_mac_theme') === '1'; } catch (_) {}
     setLang(savedLang, true);
     updateSliders();
     syncCardSize();

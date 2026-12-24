@@ -1,6 +1,14 @@
 unsafe extern "C" {
     fn arch_island_set_skip_taskbar(target_pid: u32);
+    fn arch_island_set_keep_awake(enable: i32);
     fn arch_island_reset_screensaver();
+}
+
+/// Enables/disables X11 ScreenSaver & DPMS (monitor off) while saving & restoring originals.
+pub fn set_keep_awake(enabled: bool) {
+    unsafe {
+        arch_island_set_keep_awake(if enabled { 1 } else { 0 });
+    }
 }
 
 /// Resets X11 screensaver / DPMS idle timer (used by Caffeine mode without needing xset)
