@@ -98,7 +98,7 @@ pub fn set_caffeine(enabled: bool) {
         std::thread::spawn(move || {
             x11::reset_screensaver();
             while !stop_bg.load(Ordering::Relaxed) {
-                for _ in 0..30 {
+                for _ in 0..20 {
                     if stop_bg.load(Ordering::Relaxed) {
                         return;
                     }
